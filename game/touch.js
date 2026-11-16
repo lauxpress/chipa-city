@@ -24,7 +24,7 @@
   // ---------------------------------------------------------------- estilos
   const css = document.createElement('style');
   css.textContent = `
-  #tc { position: fixed; inset: 0; z-index: 60; pointer-events: none; font-family: 'Press Start 2P', ui-monospace, monospace; }
+  #tc { position: fixed; inset: 0; z-index: 60; pointer-events: none; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; }
   #tc * { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   #tc-stick { position: fixed; left: 0; bottom: 0; width: 50vw; height: 62vh; pointer-events: auto; touch-action: none; }
   #tc-base { position: fixed; width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%; display: none;
@@ -32,39 +32,46 @@
   #tc-knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%;
     background: rgba(240,192,48,.85); border: 3px solid #000; box-shadow: 0 0 0 2px rgba(244,240,216,.8); }
   #tc-ghost { position: fixed; left: 34px; bottom: 34px; width: 110px; height: 110px; border-radius: 50%;
-    border: 3px dashed rgba(244,240,216,.35); color: rgba(244,240,216,.5); font-size: 8px; display: flex; align-items: center;
-    justify-content: center; text-align: center; line-height: 1.6; }
+    border: 3px dashed rgba(244,240,216,.35); color: rgba(244,240,216,.5); font-size: 13px; display: flex; align-items: center;
+    justify-content: center; text-align: center; line-height: 1.3; }
   #tc-btns { position: fixed; right: 14px; bottom: 18px; width: 200px; height: 190px; }
   .tc-b { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; display: flex; align-items: center;
     justify-content: center; text-align: center; color: #fff; text-shadow: 2px 2px 0 #000; border: 3px solid #000;
-    box-shadow: 0 0 0 2px rgba(244,240,216,.75), 3px 4px 0 rgba(0,0,0,.45); line-height: 1.5; }
-  .tc-b.big { width: 84px; height: 84px; font-size: 9px; }
+    box-shadow: 0 0 0 2px rgba(244,240,216,.75), 3px 4px 0 rgba(0,0,0,.45); line-height: 1.15; }
+  .tc-b.big { width: 84px; height: 84px; font-size: 15px; }
   .tc-b.a { right: 0; bottom: 40px; background: rgba(224,32,46,.82); }
   .tc-b.b { right: 96px; bottom: 0; background: rgba(32,64,176,.82); }
-  .tc-b.sm { width: 46px; height: 46px; font-size: 7px; background: rgba(20,20,28,.72); border-radius: 12px; }
+  .tc-b.sm { width: 52px; height: 42px; font-size: 10px; letter-spacing: -.2px; background: rgba(20,20,28,.72); border-radius: 12px; }
+  .tc-b.sm.vida { background: rgba(31,122,76,.82); }
   .tc-b.down { filter: brightness(1.5); transform: scale(.93); }
-  #tc-top { position: fixed; right: 12px; top: 156px; display: flex; flex-direction: column; gap: 8px; }
+  /* dos columnas para que entren los 7 botones; debajo del reloj (vida.js) y del minimapa */
+  #tc-top { position: fixed; right: 12px; top: 222px; display: grid; grid-template-columns: 52px 52px; gap: 6px; }
   #tc-top .tc-b { position: static; }
-  #tc-toggle { position: fixed; z-index: 61; left: 10px; top: 104px; width: 40px; height: 32px;
+  #tc-toggle { position: fixed; z-index: 61; left: 10px; top: 140px; width: 40px; height: 32px;
     border-radius: 8px; font-size: 18px; line-height: 1; pointer-events: auto; touch-action: none; background: rgba(20,20,28,.7);
     border: 2px solid rgba(244,240,216,.6); display: flex; align-items: center; justify-content: center; }
   #tc-toggle.off { opacity: .55; }
   body.tc-on { touch-action: none; overscroll-behavior: none; }
   /* lo que estaba abajo pasa arriba para dejar lugar a los controles */
   body.tc-on #hint { display: none; }
-  body.tc-on #minimap { top: 62px; bottom: auto; right: 10px; width: 88px; height: 88px; }
+  /* top 124px: debajo de las estrellas y del reloj #v-clock de vida.js */
+  body.tc-on #minimap { top: 124px; bottom: auto; right: 10px; width: 88px; height: 88px; }
   body.tc-on #weapon { left: 12px; bottom: 160px; white-space: nowrap; }
   body.tc-on #speed { left: 12px; transform: none; bottom: 196px; }
   body.tc-on #credit { left: 8px; transform: none; max-width: 46vw; font-size: 8px; text-align: left; }
-  body.tc-on #baresand { left: 10px; bottom: auto; top: 76px; }
+  body.tc-on #baresand { left: 10px; bottom: auto; top: 102px; }
   body.tc-on #baresand img { height: 18px; }
   body.tc-on #m-prompt, body.tc-on #m-sub, body.tc-on #m-dlg { bottom: 222px; left: 10px; right: 10px; }
-  @media (max-width: 860px) { body.tc-on #m-hud { top: 156px; left: 10px; right: 66px; max-width: none; width: auto; } }
+  @media (max-width: 860px) { body.tc-on #m-hud { top: 184px; left: 10px; right: 124px; max-width: none; width: auto; } }
   @media (max-height: 520px) {
     #tc-stick { height: 100vh; width: 40vw; }
-    #tc-top { top: 8px; right: auto; left: 50%; transform: translateX(-50%); flex-direction: row; }
-    body.tc-on #m-prompt, body.tc-on #m-sub, body.tc-on #m-dlg { bottom: 70px; left: 170px; right: 230px; }
-    body.tc-on #weapon { left: 50%; transform: translateX(-50%); bottom: 44px; } body.tc-on #speed { left: 50%; transform: translateX(-50%); bottom: 18px; }
+    /* celular acostado: botones chicos en 2 filas abajo, entre el joystick y los botones grandes */
+    #tc-top { top: auto; bottom: 8px; right: auto; left: 156px; grid-template-columns: repeat(4, 44px); gap: 5px; }
+    .tc-b.sm { width: 44px; height: 38px; font-size: 9px; }
+    body.tc-on #minimap { top: 120px; right: 12px; width: 80px; height: 80px; }
+    body.tc-on #m-hud { top: 56px; left: auto; right: 104px; max-width: calc(100vw - 360px); }
+    body.tc-on #m-prompt, body.tc-on #m-sub, body.tc-on #m-dlg { bottom: 104px; left: 170px; right: 230px; }
+    body.tc-on #weapon { left: 12px; transform: none; bottom: 150px; } body.tc-on #speed { left: 12px; transform: none; bottom: 176px; }
   }`;
   document.head.appendChild(css);
 
@@ -112,7 +119,9 @@
   const inCar = () => !!(window.Chipa && Chipa.player && Chipa.player.car);
   const LAYOUTS = {
     world: { big: [['Space', () => inCar() ? 'FRENO' : 'TIRO'], ['Enter', () => inCar() ? 'BAJAR' : 'SUBIR']],
-             small: [['Tab', 'MISIÓN'], ['KeyM', 'MAPA'], ['KeyQ', 'ARMA-'], ['KeyE', 'ARMA+'], ['Escape', 'ESC']] },
+             small: [['Tab', 'MISIÓN'], ['KeyM', 'MAPA'], ['KeyQ', 'ARMA-'], ['KeyE', 'ARMA+'], ['Escape', 'ESC'],
+             // vida.js: T empieza/deja una changa, G abre el cuaderno (solo en el modo normal)
+             ['KeyT', 'CHANGA', 'vida'], ['KeyG', 'CUADERNO', 'vida']] },
     scene: { big: [['Space', 'ACCIÓN'], ['Enter', 'OK']],
              small: [['KeyQ', '↺'], ['KeyE', '↻'], ['KeyH', 'AYUDA'], ['Escape', 'SALIR']] },
     futbol: { big: [['Space', 'PATEAR'], ['KeyX', 'PASE']],
@@ -146,8 +155,8 @@
     const ctx = context();
     if (ctx !== layout) {
       layout = ctx; releaseAll();
-      top.innerHTML = ''; smallEls = LAYOUTS[ctx].small.map(([code, l]) => {
-        const el = document.createElement('div'); el.className = 'tc-b sm'; el.textContent = lbl(l);
+      top.innerHTML = ''; smallEls = LAYOUTS[ctx].small.map(([code, l, extra]) => {
+        const el = document.createElement('div'); el.className = 'tc-b sm' + (extra ? ' ' + extra : ''); el.textContent = lbl(l);
         bindBtn(el, () => code); top.appendChild(el); return el;
       });
     }
@@ -159,6 +168,8 @@
   document.addEventListener('pointerdown', e => {
     if (!on || !e.target.closest) return;
     if (e.target.closest('#m-dlg')) { key('Space', true); setTimeout(() => key('Space', false), 60); }
+    // el cuaderno de vida.js (G) tapa toda la pantalla: tocar el fondo oscuro lo cierra
+    if (e.target.id === 'v-book') { key('KeyG', true); setTimeout(() => key('KeyG', false), 60); }
   });
 
   // ---------------------------------------------------------------- prender / apagar

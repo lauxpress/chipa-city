@@ -28,7 +28,7 @@
       #v-clock { position: fixed; top: 66px; right: 14px; font: 700 13px/1.5 system-ui, sans-serif; color: #fff; text-align: right; pointer-events: none;
         background: rgba(18,22,34,.62); border-radius: 10px; padding: 5px 10px; z-index: 5; }
       #v-clock b { font-size: 17px; letter-spacing: .5px; } #v-clock i { font-style: normal; opacity: .85; display: block; font-size: 11px; }
-      #v-card { position: fixed; left: 50%; bottom: 70px; transform: translate(-50%, 20px); width: min(520px, 92vw); background: rgba(18,22,34,.92); color: #fff;
+      #v-card { position: fixed; left: 50%; bottom: 118px; transform: translate(-50%, 20px); width: max(300px, min(520px, 92vw, calc(100vw - 410px))); background: rgba(18,22,34,.92); color: #fff;
         border-radius: 14px; border-left: 6px solid #f0c030; padding: 12px 16px; font: 500 14px/1.45 system-ui, sans-serif; opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; z-index: 30; }
       #v-card.on { opacity: 1; transform: translate(-50%, 0); } #v-card small { display: block; color: #f0c030; font-weight: 800; letter-spacing: 1px; font-size: 11px; }
       #v-card b { display: block; font-size: 17px; margin-bottom: 3px; }
@@ -67,20 +67,21 @@
         }
       }
     }
-    // en la siesta y de madrugada se van yendo los vecinos que no se ven
+    // en la siesta y de madrugada la calle queda casi vacía. El juego repone vecinos hasta 70 (PED_TARGET) apareciendo
+    // a 420-820 px de la cámara, así que se sacan los que están lejos del centro de la pantalla: nunca llegan a verse.
     function despoblar() {
       const t = tramo(S.hora); if (t !== 'siesta' && t !== 'madrugada') return;
+      const cam = C.cam, piso = t === 'siesta' ? 8 : 5, R2 = 300 * 300;
       let n = 0; for (const p of C.peds) if (!p.dead && !p.cop && !p.mission) n++;
-      const cam = C.cam;
-      for (let i = C.peds.length - 1; i >= 0 && n > 12; i--) {
+      for (let i = C.peds.length - 1; i >= 0 && n > piso; i--) {
         const p = C.peds[i];
-        if (p.dead || p.cop || p.mission || p.vida || d2(p.x, p.y, cam.x, cam.y) < 520 * 520) continue;
+        if (p.dead || p.cop || p.mission || p.vida || d2(p.x, p.y, cam.x, cam.y) < R2) continue;
         C.peds.splice(i, 1); n--;
       }
     }
 
     // ------------------------------------------------------------ lugares con historia
-    const bldXY = name => { const b = C.BLD.find(b => b.name === name); return b ? [(b.minx + b.maxx) / 2, (b.miny + b.maxy) / 2] : null; };
+    const bldXY = name => { const b = C.BLD.find(b => b.name === name); return b ? [(b.minx + b.maxx) / 2, (b.miny + b.maxy) / 2, [b.minx, b.miny, b.maxx, b.maxy]] : null; };
     const placeXY = name => { const q = (MD.places || []).find(q => q[0] === name); return q ? [(q[1] + 0.5) * TS, (q[2] + 0.5) * TS] : null; };
     const poiXY = k => { const q = MD.poi && MD.poi[k]; return q ? [(q[0] + 0.5) * TS, (q[1] + 0.5) * TS] : null; };
     const puenteXY = () => { try { const g = window.__game, b = g.BRIDGES[0], q = g.bridgePoint(b, 60); return [q.x, q.y]; } catch (e) { return null; } };
@@ -113,11 +114,14 @@
       ['dpec', 'La DPEC', bldXY('Dirección Provincial de Energía (DPEC)'), 'Cuando hay tormenta, en el grupo del barrio preguntan todos lo mismo: "¿a ustedes también se les cortó?".'],
       ['museo', 'Museo Histórico', bldXY('Museo Histórico de Corrientes "Tte. de Gdor. Manuel Cabral de Melo y Alpoin"'), 'Lo que se encuentra se devuelve acá. Es de todos.'],
       ['bonpland', 'Museo Bonpland', bldXY('Museo de Ciencias Naturales "Amado Bonpland"'), 'Amado Bonpland, el botánico francés que viajó con Humboldt, pasó sus últimos años en la provincia estudiando la yerba mate.'],
-    ].filter(l => l[2]).map(l => ({ id: l[0], name: l[1], x: l[2][0], y: l[2][1], text: l[3] }));
+    ].filter(l => l[2]).map(l => ({ id: l[0], name: l[1], x: l[2][0], y: l[2][1], box: l[2][2] || null, text: l[3] }));
     function lugares() {
       const o = pos();
       for (const l of LUGARES) {
-        if (S.lugares[l.id] || d2(o.x, o.y, l.x, l.y) > 150 * 150) continue;
+        if (S.lugares[l.id]) continue;
+        // edificios: distancia al rectángulo (las iglesias y la catedral son grandes y la vereda queda lejos del centro)
+        const b = l.box, dx = b ? Math.max(b[0] - o.x, 0, o.x - b[2]) : o.x - l.x, dy = b ? Math.max(b[1] - o.y, 0, o.y - b[3]) : o.y - l.y;
+        if (dx * dx + dy * dy > (b ? 110 : 150) * (b ? 110 : 150)) continue;
         S.lugares[l.id] = 1; save(); P.score += 100; beep(660, 0.1); setTimeout(() => beep(880, 0.14), 110);
         card('DESCUBRISTE · +$100 · ' + Object.keys(S.lugares).length + '/' + LUGARES.length, l.name, l.text, 9);
       }
@@ -155,18 +159,25 @@
     function objetos() {
       const o = pos(), near = 820 * 820;
       for (const c of CHIPAS) {
-        if (S.chipas[c.i]) continue;
-        const d = d2(o.x, o.y, c.x, c.y);
-        if (d < near) { if (!c.prop) c.prop = prop(c.x, c.y, chipaSpr); if (!C.peds.includes(c.prop)) C.peds.push(c.prop); c.prop.z = 2 + Math.sin(performance.now() / 300 + c.i) * 1.5; }
-        if (d < 16 * 16) {
-          S.chipas[c.i] = 1; save(); const k = C.peds.indexOf(c.prop); if (k >= 0) C.peds.splice(k, 1);
-          const n = Object.keys(S.chipas).length; P.score += 50; lastMin = -1; beep(880, 0.07); setTimeout(() => beep(1320, 0.12), 80);
-          const pr = PREMIOS[n];
-          if (pr) { if (pr[0]) P.ammo[pr[0]] = (P.ammo[pr[0]] || 0) + pr[1]; card('CHIPÁ DE ORO ' + n + '/' + CHIPAS.length, '¡Premio!', pr[2], 7); }
-          else C.showMsg('CHIPÁ DE ORO ' + n + '/' + CHIPAS.length + ' · +$50', 2);
-        }
+        if (S.chipas[c.i] || d2(o.x, o.y, c.x, c.y) >= near) continue;
+        if (!c.prop) c.prop = prop(c.x, c.y, chipaSpr);
+        if (!C.peds.includes(c.prop)) C.peds.push(c.prop);
       }
       for (const v of VENDEDORAS) if (d2(o.x, o.y, v.x, v.y) < near && !C.peds.includes(v)) C.peds.push(v);
+    }
+    // se revisa en cada paso (no cada 0.35 s): en auto se pasan 70 px en ese tiempo y el chipá se salteaba
+    function recoger() {
+      const o = pos(), rr = (P.car ? 30 : 18) * (P.car ? 30 : 18);
+      for (const c of CHIPAS) {
+        if (S.chipas[c.i] || !c.prop) continue;
+        c.prop.z = 2 + Math.sin(performance.now() / 300 + c.i) * 1.5;
+        if (d2(o.x, o.y, c.x, c.y) >= rr) continue;
+        S.chipas[c.i] = 1; save(); const k = C.peds.indexOf(c.prop); if (k >= 0) C.peds.splice(k, 1);
+        const n = Object.keys(S.chipas).length; P.score += 50; lastMin = -1; beep(880, 0.07); setTimeout(() => beep(1320, 0.12), 80);
+        const pr = PREMIOS[n];
+        if (pr) { if (pr[0]) P.ammo[pr[0]] = (P.ammo[pr[0]] || 0) + pr[1]; card('CHIPÁ DE ORO ' + n + '/' + CHIPAS.length, '¡Premio!', pr[2], 7); }
+        else C.showMsg('CHIPÁ DE ORO ' + n + '/' + CHIPAS.length + ' · +$50', 2);
+      }
     }
     C.hooks.interact.push(car => {
       if (car || busy()) return false;
@@ -232,9 +243,14 @@
     }
     function destino(x, y, minM, maxM) { // una esquina manejable a cierta distancia
       const G = C.graph;
-      for (let t = 0; t < 60; t++) {
-        const e = pick(G.DRIVE_EDGES), nx = G.nx[G.ea[e]], ny = G.ny[G.ea[e]], d = Math.sqrt(d2(x, y, nx, ny));
-        if (d > m2px(minM) && d < m2px(maxM)) return [nx, ny];
+      // se filtran TODAS las esquinas (son pocas): con muestreo al azar casi nunca caía una en el anillo
+      for (let ampl = 1; ampl <= 4; ampl *= 2) {
+        const lo = m2px(minM) / (ampl > 1 ? ampl : 1), hi = m2px(maxM) * ampl, ok = [];
+        for (const e of G.DRIVE_EDGES) {
+          const nx = G.nx[G.ea[e]], ny = G.ny[G.ea[e]], d = Math.sqrt(d2(x, y, nx, ny));
+          if (d > lo && d < hi) ok.push(e);
+        }
+        if (ok.length) { const e = pick(ok); return [G.nx[G.ea[e]], G.ny[G.ea[e]]]; }
       }
       return null;
     }
@@ -247,7 +263,7 @@
         job = { kind: 'reparto', left: 5, total: 5, t: 0, pay: 0 }; nextDrop();
         card('CHANGA', 'Reparto de chipá', 'Cinco pedidos. Cuanto más rápido, más propina. <b style="display:inline;font-size:14px">T</b> para dejar.', 5);
       } else {
-        const q = destino(c.x, c.y, 60, 260); if (!q) return;
+        const q = destino(c.x, c.y, 60, 260); if (!q) { C.showMsg('NO HAY PASAJEROS POR ACÁ', 2); return; }
         const h = pick(HUMOR);
         job = { kind: 'remis', fase: 'buscar', name: pick(NOMBRES), humor: h, x: q[0], y: q[1], t: 0 };
         setMarker(q[0], q[1], '#30c0e8', 'PASAJERO');
@@ -276,7 +292,7 @@
       if (job.kind === 'remis') {
         if (job.fase === 'buscar') {
           jobEl.innerHTML = 'REMÍS · buscá a <em>' + job.name + '</em> · ' + Math.round(d / m2px(1)) + ' m';
-          if (d < 34 && spd < 12) {
+          if (d < 34 && spd < 25) {
             const q = destino(c.x, c.y, 250, 800); if (!q) { endJob(false); return; }
             job.fase = 'llevar'; job.dist = Math.sqrt(d2(c.x, c.y, q[0], q[1])); job.x = q[0]; job.y = q[1]; job.t = 0; job.hp0 = c.hp;
             job.limit = (14 + job.dist / m2px(8)) * job.humor[1];
@@ -285,7 +301,7 @@
           }
         } else {
           jobEl.innerHTML = 'REMÍS · llevá a <em>' + job.name + '</em> · ' + Math.round(d / m2px(1)) + ' m · ' + (falta ? falta + ' s' : '<em>¡tarde!</em>');
-          if (d < 34 && spd < 12) {
+          if (d < 34 && spd < 25) {
             const base = Math.round(job.dist / m2px(1) * 0.9), prop = falta > 0 ? Math.round(base * 0.5) : 0, golpe = Math.max(0, Math.round((job.hp0 - c.hp) * 4));
             const total = Math.max(40, base + prop - golpe); cobrar(total);
             card('REMÍS · +$' + total, job.name, falta > 0 ? (golpe ? '"Llegamos… pero me dejaste la cadera en la esquina."' : '"¡Un lujo! Tomá, para el tereré."') : '"Tarde, pero llegamos. La próxima voy caminando."', 5);
@@ -294,8 +310,8 @@
         }
       } else {
         jobEl.innerHTML = 'REPARTO · pedido <em>' + (job.total - job.left + 1) + '/' + job.total + '</em> · ' + Math.round(d / m2px(1)) + ' m · ' + (falta ? falta + ' s' : '<em>¡se enfría!</em>');
-        if (d < 30 && spd < 14) {
-          const n = 60 + (falta > 0 ? falta * 6 : 0); job.pay += n; cobrar(n); job.left--;
+        if (d < 34 && spd < 80) {
+          const n = 60 + (falta > 0 ? Math.min(60, Math.round(falta * 1.5)) : 0); job.pay += n; cobrar(n); job.left--;
           if (job.left <= 0) { card('REPARTO · +$' + job.pay, 'Canasto vacío', 'Cinco de cinco. La patrona dice que mañana hay más.', 5); endJob(true); return; }
           C.showMsg('ENTREGADO · +$' + n, 1.5); nextDrop();
         }
@@ -315,7 +331,8 @@
     }
     C.hooks.keydown.push(e => {
       if (bookOn) { if (e.code === 'KeyG' || e.code === 'Escape' || e.code === 'Enter') book(false); return true; }
-      if (e.repeat || busy()) return false;
+      if (e.repeat) return false;
+      if (busy()) { if (e.code === 'KeyT' && C.missions && C.missions.active && !C.modal) C.showMsg('TERMINÁ LA MISIÓN PRIMERO', 2); return false; }
       if (e.code === 'KeyG') { book(true); return true; }
       if (e.code === 'KeyT') { if (job) endJob(false, 'CHANGA CANCELADA'); else startJob(); return true; }
       return false;
@@ -324,7 +341,7 @@
     // ------------------------------------------------------------ ciclo
     let slow = 0, tip = 25;
     C.hooks.update.push(dt => {
-      reloj(dt); changa(dt); charla(dt);
+      reloj(dt); changa(dt); charla(dt); recoger();
       slow -= dt; if (slow <= 0) { slow = 0.35; lugares(); objetos(); despoblar(); }
       if (tip > 0) { tip -= dt; if (tip <= 0 && !busy()) card('CIUDAD VIVA', 'Hay cosas para hacer', 'Con <b style="display:inline;font-size:14px">T</b> arriba de un auto hacés de remís (en moto, reparto). Buscá los 40 chipás de oro y los lugares con historia. <b style="display:inline;font-size:14px">G</b> abre el cuaderno.', 9); }
     });
@@ -335,6 +352,8 @@
       if (cardT > 0) { cardT -= dt; if (cardT <= 0) cardEl.className = ''; }
       const jugando = C.state === 'play' && !C.modal;
       clockEl.style.display = jugando ? '' : 'none'; if (!jugando) { jobEl.style.display = 'none'; cardEl.className = ''; }
+      // el diálogo de las misiones ocupa el mismo lugar de abajo: mientras está abierto se esconde la tarjeta
+      const md = document.getElementById('m-dlg'); if (md && cardEl.className && getComputedStyle(md).display !== 'none') cardEl.className = '';
       requestAnimationFrame(raf);
     })(last);
     { const r = R3(); if (r && r.setDay) r.setDay(S.hora); }

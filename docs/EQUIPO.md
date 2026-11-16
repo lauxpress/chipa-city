@@ -4,10 +4,12 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 
 ## El juego hoy
 
-- Top-down estilo GTA 1/2 sobre el mapa real de Corrientes (OSM + Microsoft + Google Open Buildings). Corre en el navegador sin build ni dependencias externas (Three.js r149 está en `game/vendor/three.min.js`).
+- Estilo GTA 1/2 sobre el mapa real de Corrientes (OSM + Microsoft + Google Open Buildings), dibujado en 3D de bloques con la cámara inclinada 31° desde el sur. Corre en el navegador sin build ni dependencias externas (Three.js r149 está en `game/vendor/three.min.js`).
+- Autos, motos, colectivos, policía y peatones son cubos de un solo `InstancedMesh` (no sprites).
 - `game/map.js` — datos generados por `tools/build_map.py` (`window.MAPDATA`: tiles RLE, red vial, edificios, props, puentes, recorridos de colectivos).
 - `game/game.js` — lógica (IIFE): tiles de 2,25 m = 12 px (`TS = 12`, 5,33 px por metro en horizontal), autos, peatones, policía, armas, HUD, minimapa, chunks de piso dibujados en canvas 2D.
-- `game/render3d.js` — render 3D con Three.js (cámara perspectiva cenital, FOV 32): piso = canvases de chunk como textura, edificios extruidos, landmarks, puente, faroles, props. Escala vertical: `FLOOR = 10` px por 3 m (`MPX = 10/3` px por metro en altura).
+- `game/render3d.js` — render 3D con Three.js (cámara perspectiva inclinada 31° desde el sur, FOV 32): piso = canvases de chunk como textura, edificios extruidos, landmarks, puente, faroles, props. Escala vertical: `FLOOR = 10` px por 3 m (`MPX = 10/3` px por metro en altura).
+- `game/vida.js` — vida de ciudad: reloj (un día = 24 min) con siesta y noche, 28 lugares con historia, 40 chipás de oro, vendedoras de chipá, changas libres (T) y cuaderno (G). Se carga después de game.js y usa solo `window.Chipa`.
 - `game/landmarks.js` — fichas de edificios emblemáticos (por nombre de OSM o puestos a mano en build_map.py).
 - `game/index.html` — canvases `#screen` (2D) y `#screen3d` (WebGL), HUD en DOM, título.
 - Para probar: `python -m http.server 8765 --directory game` → http://localhost:8765 (ya suele estar corriendo).
@@ -35,8 +37,18 @@ Se crea al final de game.js (evento `chipa-ready`). Los módulos nuevos se carga
 | `ll2px(lat, lon)` → `[x, y]`, `px2ll(x, y)`, `metersToPx(m)` | coordenadas |
 | `isDown(...codes)`, `wasHit(...codes)` | teclado (KeyboardEvent.code) |
 | `teleport(x, y)` | mueve al jugador (o su auto) y la cámara |
+| `vida` | API de vida de ciudad (`vida.js`): `S` (estado guardado), `LUGARES`, `CHIPAS`, `VENDEDORAS`, `setHora(h)`, `say(quien, texto, segs)` (globo de texto sobre un peatón), `job` (changa activa) y `startJob()` |
 
 Vehículos nuevos: agregá la entrada a `Chipa.VTYPE` (`{w, l, maxv, acc, grip}` en px) y pasá tu propio sprite en `makeCar(..., {type, spr})`. El sprite es un canvas de `w × l` px mirando hacia la derecha (+x)… copiá la convención de `carSprite` en game.js.
+
+### Convenciones nuevas del render
+
+- Un peatón se dibuja como muñeco 3D si su `spr` tiene el campo `o` (colores: `shirt`, `pants`, `skin`, `hair`) y no tiene `mission: true`.
+- Los peatones con `mission: true` se dibujan como cartelito parado, mirando a la cámara.
+- `stand: true` en un peatón `dead` lo dibuja de pie (así están hechas las vendedoras de chipá).
+- `canasto: true` le agrega un canasto al peatón.
+- Un auto creado con `makeCar(..., {spr})` queda con `custom: true` y se dibuja como camión genérico con su sprite en el techo, salvo los tipos conocidos (sedan, pickup, police, sport, zcar, moto, bus, remis).
+- `R3.setDay(h)` cambia la luz según la hora (0 a 24). Lo llama `vida.js`.
 
 ## Reparto de archivos (para no pisarnos)
 
@@ -48,6 +60,7 @@ Vehículos nuevos: agregá la entrada a `Chipa.VTYPE` (`{w, l, maxv, acc, grip}`
 | Fútbol | `game/futbol.js` | game.js, render3d.js, index.html |
 | Gráficos | `game/render3d.js`; en `game/game.js` SOLO las secciones TEXTURAS, EDIFICIOS (dibujo 2D de techos) y CHUNKS (`buildChunk`, `getChunk`) | el resto de game.js |
 | Mapa | `tools/build_map.py`, `game/landmarks.js`, `game/map.js` (regenerado) | game.js, render3d.js |
+| Vida de ciudad | `game/vida.js` | `game.js`, `render3d.js` |
 | Orquestador | el resto de `game/game.js` (IA, cámara, API), integración | — |
 
 Nadie hace commits: el orquestador integra y commitea. Si necesitás algo de un archivo ajeno, dejalo anotado en tu informe final ("pedido al orquestador: ...").

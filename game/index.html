@@ -6,159 +6,165 @@
 <title>Chipa City</title>
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root { --hud: #f4f0d8; --shadow: #000; --accent: #f0c030; --red: #ff4060; --sky: #30c0e8; }
+  :root { --hud: #f4f0d8; --shadow: #000; --accent: #f0c030; --red: #ff4060; --sky: #30c0e8;
+          /* contorno + sombra suave: se lee sobre cualquier fondo sin verse pixelado */
+          --ts: 0 2px 0 #000, 0 -1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 3px 6px rgba(0,0,0,.45); }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #0c0a10; overflow: hidden; }
-  body { font-family: 'Press Start 2P', ui-monospace, monospace; color: var(--hud); user-select: none; }
+  body { font-family: 'Fredoka', system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 600; color: var(--hud); user-select: none; }
   #screen, #screen3d { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
-  #screen { image-rendering: pixelated; }
   #screen3d { display: none; }
-  .hud { position: fixed; text-shadow: 2px 2px 0 var(--shadow), -1px -1px 0 var(--shadow); pointer-events: none; }
+  .hud { position: fixed; text-shadow: var(--ts); pointer-events: none; letter-spacing: .3px; }
   #street { top: 12px; left: 12px; display: flex; flex-direction: column; gap: 6px; text-shadow: none; }
   /* carteles de calle al estilo de los de la Municipalidad de Corrientes */
-  .cs { display: flex; align-items: stretch; gap: 3px; filter: drop-shadow(3px 3px 0 rgba(0,0,0,.55)); }
-  .cs-plate { background: #1f7a4c; border: 2px solid #f4f4f0; border-radius: 4px; padding: 0 10px 6px; min-width: 180px; color: #fff; }
+  .cs { display: flex; align-items: stretch; gap: 3px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
+  .cs-plate { background: #1f7a4c; border: 2px solid #f4f4f0; border-radius: 8px; padding: 0 12px 7px; min-width: 190px; color: #fff; }
   .cs-top { background: #f4f4f0; color: #1f7a4c; margin: 0 -10px 5px; padding: 3px 8px 2px; display: flex; align-items: center; gap: 6px;
             font: 700 7px/1.1 system-ui, sans-serif; text-transform: none; letter-spacing: .2px; }
   .cs-top b { display: block; font-size: 9px; letter-spacing: .6px; color: #1f7a4c; }
   .cs-top span:last-child { display: flex; flex-direction: column; }
   .cs-seal { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle, #f4f4f0 30%, #1f7a4c 32%, #1f7a4c 55%, #d8b03c 57%); flex: none; }
-  .cs-name { font-size: 11px; line-height: 1.5; white-space: nowrap; }
-  .cs-num { font-size: 8px; opacity: .95; margin-top: 2px; letter-spacing: 1px; }
-  .cs-arrow { background: #1f7a4c; border: 2px solid #f4f4f0; border-radius: 4px; color: #fff; font: 700 20px/1 system-ui, sans-serif;
+  .cs-name { font-size: 18px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+  .cs-num { font-size: 12px; font-weight: 600; opacity: .95; margin-top: 1px; letter-spacing: .8px; }
+  .cs-arrow { background: #1f7a4c; border: 2px solid #f4f4f0; border-radius: 8px; color: #fff; font: 700 20px/1 system-ui, sans-serif;
               display: flex; align-items: center; padding: 0 8px; }
-  #score { top: 14px; right: 16px; font-size: 18px; }
-  #wanted { top: 42px; right: 14px; display: flex; gap: 3px; filter: drop-shadow(2px 2px 0 #000); }
+  #score { top: 10px; right: 16px; font-size: 26px; font-weight: 700; line-height: 1.1; }
+  #wanted { top: 44px; right: 14px; display: flex; gap: 3px; filter: drop-shadow(0 2px 0 #000); }
   .star { display: inline-block; width: 16px; height: 16px; background: #4a4650;
           clip-path: polygon(50% 0, 62% 36%, 100% 36%, 69% 58%, 81% 96%, 50% 73%, 19% 96%, 31% 58%, 0 36%, 38% 36%); }
   .star.on { background: var(--accent); }
   #wanted.chase .on { animation: blink .5s steps(2) infinite; }
-  #weapon { bottom: 62px; left: 16px; font-size: 12px; line-height: 2; }
+  #weapon { bottom: 62px; left: 16px; font-size: 18px; font-weight: 600; line-height: 1.5; }
   /* firma: logo de Baresand abajo a la izquierda, con link a su página */
   #baresand { position: fixed; left: 12px; bottom: 10px; z-index: 20; display: block; line-height: 0; padding: 6px 10px;
-              background: rgba(37, 39, 41, .82); border: 1px solid rgba(198, 155, 84, .55); border-radius: 6px; opacity: .85;
+              background: rgba(37, 39, 41, .82); border: 1px solid rgba(198, 155, 84, .55); border-radius: 10px; opacity: .85;
               transition: opacity .2s, border-color .2s; }
   #baresand:hover, #baresand:focus-visible { opacity: 1; border-color: #c69b54; }
   #baresand img { height: 30px; width: auto; display: block; }
-  #speed { bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 14px; }
-  #msg { top: 38%; left: 16px; right: 16px; text-align: center; line-height: 1.4; font-size: clamp(14px, 3.4vw, 40px); color: var(--accent); opacity: 0; transition: opacity .25s; }
-  #msg.big { color: var(--red); font-size: clamp(28px, 7vw, 80px); }
-  #hint { bottom: 108px; left: 16px; font-size: 8px; opacity: .7; }
-  #minimap { position: fixed; right: 16px; bottom: 16px; width: 240px; height: 240px; image-rendering: pixelated;
-             border: 3px solid #000; outline: 2px solid var(--hud); background: #000; display: none; }
+  #speed { bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 20px; font-weight: 700; }
+  /* mensaje central: más chico y con borde grueso, para que no tape la acción */
+  #msg { top: 30%; left: 16px; right: 16px; text-align: center; line-height: 1.25; font-weight: 700; font-size: clamp(16px, 2.4vw, 28px); color: var(--accent);
+         -webkit-text-stroke: 5px #000; paint-order: stroke fill; text-shadow: 0 3px 8px rgba(0,0,0,.55); opacity: 0; transition: opacity .25s; }
+  #msg.big { color: var(--red); font-size: clamp(26px, 5vw, 54px); -webkit-text-stroke: 8px #000; }
+  #hint { bottom: 124px; left: 16px; font-size: 12px; opacity: .8; }
+  #minimap { position: fixed; right: 16px; bottom: 16px; width: 240px; height: 240px;
+             border: 3px solid #000; outline: 2px solid var(--hud); border-radius: 14px; background: #000; display: none; }
   #bigmap { position: fixed; inset: 0; width: 100vw; height: 100vh; display: none; background: rgba(8,6,12,.92); }
   #title { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
            gap: 18px; background: rgba(8,6,12,.72); text-align: center; padding: 16px; }
   #title h1 { margin: 0; line-height: 0; }
-  #title h1 img { width: min(560px, 86vw); height: auto; image-rendering: pixelated; filter: drop-shadow(0 6px 0 rgba(0,0,0,.45)); }
-  #title .sub { font-size: clamp(10px, 1.6vw, 14px); color: var(--sky); }
-  #title .keys { font-size: clamp(8px, 1.2vw, 11px); line-height: 2.2; text-align: left; background: rgba(0,0,0,.5); padding: 14px 20px; border: 2px solid #444; }
-  #title .keys b { color: var(--accent); font-weight: normal; }
-  #title .start { font-size: clamp(11px, 1.6vw, 16px); animation: blink 1s steps(2) infinite; }
-  #title .credit { font-size: 8px; opacity: .7; }
+  #title h1 img { width: min(560px, 86vw); height: auto; image-rendering: pixelated; /* logo pixel art: se deja como está */ filter: drop-shadow(0 6px 0 rgba(0,0,0,.45)); }
+  #title .sub { font-size: clamp(15px, 2.2vw, 21px); font-weight: 600; color: var(--sky); text-shadow: var(--ts); }
+  #title .keys { font-size: clamp(12px, 1.6vw, 17px); line-height: 1.75; text-align: left; background: rgba(0,0,0,.5); padding: 14px 22px; border: 2px solid #4a4a58; border-radius: 14px; }
+  #title .keys b { color: var(--accent); font-weight: 700; }
+  #title .start { font-size: clamp(16px, 2.4vw, 24px); font-weight: 700; text-shadow: var(--ts); animation: blink 1s steps(2) infinite; }
+  #title .credit { font-size: 11px; opacity: .7; }
   @keyframes blink { 50% { opacity: 0; } }
   #credit { position: fixed; left: 50%; bottom: 2px; transform: translateX(-50%); font-family: system-ui, sans-serif; font-size: 10px; opacity: .55; pointer-events: none; }
   /* ---- misiones (missions.js crea los elementos) ---- */
-  .mhud { position: fixed; pointer-events: none; text-shadow: 2px 2px 0 #000; z-index: 25; }
+  .mhud { position: fixed; pointer-events: none; text-shadow: var(--ts); z-index: 25; }
   /* Zonas del HUD del juego que hay que respetar: arriba-izq carteles de calle (~260x130), arriba-der plata y estrellas (~110x60),
      abajo-izq arma + logo de Baresand (~140x120), abajo-der minimapa (240x240, 120x120 en pantallas chicas). */
   #m-hud { top: 12px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(520px, calc(100vw - 580px)); min-width: 220px;
-           background: rgba(10,8,16,.82); border: 2px solid #f4f0d8; box-shadow: 4px 4px 0 rgba(0,0,0,.6); padding: 8px 12px 9px; text-align: center; }
-  #m-hud .m-title { font-size: 7px; color: var(--accent); letter-spacing: 1px; margin-bottom: 6px; text-transform: uppercase; }
-  #m-hud .m-obj { font-size: 10px; line-height: 1.6; text-transform: uppercase; white-space: pre-line; }
-  #m-hud .m-row { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 6px; font-size: 9px; }
+           background: rgba(10,8,16,.8); border: 2px solid rgba(244,240,216,.85); border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,.45); padding: 8px 14px 9px; text-align: center; }
+  #m-hud .m-title { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: 1.2px; margin-bottom: 3px; text-transform: uppercase; }
+  #m-hud .m-obj { font-size: 16px; line-height: 1.3; white-space: pre-line; }
+  #m-hud .m-row { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 5px; font-size: 14px; }
   #m-hud .m-arrow { display: inline-block; color: var(--accent); font-family: system-ui, sans-serif; font-size: 16px; line-height: 1; }
   #m-hud .m-time { color: #fff; } #m-hud .m-time.red, .red { color: var(--red) !important; }
-  #m-hud .m-extra { font-size: 7px; line-height: 1.7; margin-top: 5px; color: #cfe8d8; }
+  #m-hud .m-extra { font-size: 12px; line-height: 1.4; margin-top: 4px; color: #cfe8d8; }
   #m-hud .m-extra:empty, #m-hud .m-time:empty, #m-hud .m-dist:empty { display: none; }
-  #m-banner { top: 24%; left: 16px; right: 16px; text-align: center; font-size: clamp(16px, 3.2vw, 34px); color: var(--accent); line-height: 1.5; }
-  #m-banner small { font-size: .45em; color: #f4f0d8; letter-spacing: 2px; }
-  #m-banner.small { font-size: clamp(12px, 2vw, 20px); } #m-banner.red { color: var(--red); }
+  #m-banner { top: 22%; left: 16px; right: 16px; text-align: center; font-size: clamp(22px, 3.4vw, 40px); font-weight: 700; color: var(--accent); line-height: 1.2; }
+  #m-banner small { font-size: .5em; color: #f4f0d8; letter-spacing: 1.5px; }
+  #m-banner.small { font-size: clamp(16px, 2.2vw, 26px); } #m-banner.red { color: var(--red); }
   /* abajo: cartel de ENTER, subtítulos y diálogos van entre la columna del arma (izq) y el minimapa (der) */
   #m-prompt, #m-sub, #m-dlg { left: 150px; right: 276px; width: auto; margin: 0 auto; transform: none; }
-  #m-prompt { bottom: 24px; width: max-content; max-width: calc(100vw - 426px); font-size: 9px; line-height: 1.6; background: rgba(10,8,16,.75); padding: 7px 10px; border: 2px solid #ff9f3f; text-align: center; }
-  #m-prompt b { color: #ff9f3f; font-weight: normal; }
+  #m-prompt { bottom: 24px; width: max-content; max-width: calc(100vw - 426px); font-size: 15px; line-height: 1.35; background: rgba(10,8,16,.78); padding: 7px 14px; border: 2px solid #ff9f3f; border-radius: 12px; text-align: center; }
+  #m-prompt b { color: #ff9f3f; font-weight: 700; }
   /* la barra de progreso va adentro del recuadro de objetivo (missions.js la mueve ahí) */
-  #m-bar { position: static; margin: 8px auto 0; width: min(260px, 100%); text-align: center; font-size: 8px; }
-  .m-bar-out { margin-top: 6px; height: 12px; border: 2px solid #f4f0d8; background: #000; box-shadow: 3px 3px 0 rgba(0,0,0,.6); }
-  .m-bar-in { height: 100%; width: 0; background: var(--accent); }
-  #m-sub { bottom: 40px; width: max-content; max-width: min(640px, calc(100vw - 426px)); font-size: 9px; line-height: 1.7; text-align: center;
-           background: rgba(10,8,16,.7); padding: 8px 12px; }
-  #m-sub b { color: var(--sky); font-weight: normal; }
+  #m-bar { position: static; margin: 8px auto 0; width: min(260px, 100%); text-align: center; font-size: 12px; }
+  .m-bar-out { margin-top: 5px; height: 12px; border: 2px solid #f4f0d8; border-radius: 8px; overflow: hidden; background: #000; box-shadow: 0 2px 4px rgba(0,0,0,.5); }
+  .m-bar-in { height: 100%; width: 0; background: var(--accent); border-radius: 6px; }
+  #m-sub { bottom: 40px; width: max-content; max-width: min(640px, calc(100vw - 426px)); font-size: 16px; line-height: 1.35; text-align: center;
+           background: rgba(10,8,16,.72); padding: 8px 14px; border-radius: 12px; }
+  #m-sub b { color: var(--sky); font-weight: 700; }
   #m-dlg { position: fixed; z-index: 30; bottom: 24px; max-width: 680px; display: flex; gap: 12px; align-items: flex-start;
-           background: rgba(10,8,16,.94); border: 3px solid #f4f0d8; box-shadow: 5px 5px 0 rgba(0,0,0,.6); padding: 12px; }
-  #m-dlg .m-face { width: 96px; height: 96px; image-rendering: pixelated; border: 2px solid #000; outline: 2px solid #f4f0d8; flex: none; }
+           background: rgba(10,8,16,.94); border: 3px solid #f4f0d8; border-radius: 16px; box-shadow: 0 6px 14px rgba(0,0,0,.5); padding: 12px; }
+  #m-dlg .m-face { width: 96px; height: 96px; image-rendering: pixelated; border: 2px solid #000; outline: 2px solid #f4f0d8; border-radius: 10px; flex: none; }
   #m-dlg .m-body { flex: 1; min-width: 0; }
-  #m-dlg .m-name { display: inline-block; background: #1f7a4c; border: 2px solid #f4f4f0; border-radius: 4px; padding: 4px 8px; font-size: 9px; color: #fff; margin-bottom: 9px; filter: drop-shadow(2px 2px 0 rgba(0,0,0,.55)); }
-  #m-dlg .m-text { font-size: 11px; line-height: 1.75; min-height: 56px; white-space: pre-wrap; text-shadow: 2px 2px 0 #000; }
+  #m-dlg .m-name { display: inline-block; background: #1f7a4c; border: 2px solid #f4f4f0; border-radius: 8px; padding: 3px 10px; font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 8px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+  #m-dlg .m-text { font-size: 18px; line-height: 1.4; min-height: 56px; white-space: pre-wrap; text-shadow: 0 2px 0 #000; }
   #m-dlg .m-opts { margin-top: 6px; }
-  #m-dlg .m-opt { font-size: 10px; line-height: 2; color: #bbb; } #m-dlg .m-opt.on { color: var(--accent); }
-  #m-dlg .m-next { position: absolute; right: 10px; bottom: 6px; font-size: 10px; color: var(--accent); animation: blink .8s steps(2) infinite; }
+  #m-dlg .m-opt { font-size: 16px; line-height: 1.7; color: #bbb; } #m-dlg .m-opt.on { color: var(--accent); }
+  #m-dlg .m-next { position: absolute; right: 10px; bottom: 6px; font-size: 16px; color: var(--accent); animation: blink .8s steps(2) infinite; }
   .m-panel { position: fixed; z-index: 40; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 32px));
-             background: #1f7a4c; border: 3px solid #f4f4f0; border-radius: 6px; box-shadow: 6px 6px 0 rgba(0,0,0,.6); padding: 0 16px 14px; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,.5); }
+             background: #1f7a4c; border: 3px solid #f4f4f0; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 18px rgba(0,0,0,.5); padding: 0 16px 14px; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.45); }
   .m-plate-top { background: #f4f4f0; color: #1f7a4c; margin: 0 -16px 12px; padding: 5px 10px 4px; display: flex; align-items: center; gap: 8px;
                  font: 700 8px/1.1 system-ui, sans-serif; text-shadow: none; }
   .m-plate-top b { display: block; font-size: 11px; letter-spacing: .6px; }
   .m-plate-top span:last-child { display: flex; flex-direction: column; }
-  .m-card-title { font-size: 15px; line-height: 1.5; margin: 4px 0 8px; }
-  .m-card-tag { font-size: 9px; line-height: 1.7; color: #e0f0e4; margin-bottom: 12px; }
-  .m-card-row { display: flex; justify-content: space-between; align-items: center; font-size: 9px; padding: 6px 0; border-top: 1px dashed rgba(255,255,255,.35); }
-  .m-stars { display: flex; gap: 3px; filter: drop-shadow(2px 2px 0 #000); } .m-pay { color: var(--accent); }
+  .m-card-title { font-size: 25px; font-weight: 700; line-height: 1.2; margin: 4px 0 8px; }
+  .m-card-tag { font-size: 15px; line-height: 1.4; color: #e0f0e4; margin-bottom: 12px; }
+  .m-card-row { display: flex; justify-content: space-between; align-items: center; font-size: 15px; padding: 6px 0; border-top: 1px dashed rgba(255,255,255,.35); }
+  .m-stars { display: flex; gap: 3px; filter: drop-shadow(0 2px 0 #000); } .m-pay { color: var(--accent); }
   .m-btns { display: flex; gap: 12px; justify-content: center; margin: 14px 0 8px; }
-  .m-btn { font-size: 11px; padding: 8px 12px; border: 2px solid #f4f4f0; background: rgba(0,0,0,.25); }
-  .m-btn.on { background: var(--accent); color: #000; text-shadow: none; box-shadow: 3px 3px 0 #000; }
-  .m-keys { font-size: 7px; text-align: center; opacity: .8; line-height: 1.8; margin-top: 8px; }
+  .m-btn { font-size: 18px; font-weight: 700; padding: 6px 16px; border: 2px solid #f4f4f0; border-radius: 12px; background: rgba(0,0,0,.25); }
+  .m-btn.on { background: var(--accent); color: #000; text-shadow: none; box-shadow: 0 3px 0 #000; }
+  .m-keys { font-size: 12px; text-align: center; opacity: .85; line-height: 1.5; margin-top: 8px; }
   #m-list { width: min(620px, calc(100vw - 32px)); }
   .m-li-wrap { max-height: min(56vh, 460px); overflow: auto; }
-  .m-li { display: flex; gap: 10px; align-items: center; padding: 7px 6px; font-size: 9px; border-top: 1px dashed rgba(255,255,255,.3); }
+  .m-li { display: flex; gap: 10px; align-items: center; padding: 6px 6px; font-size: 15px; border-top: 1px dashed rgba(255,255,255,.3); }
   .m-li.on { background: rgba(0,0,0,.3); outline: 2px solid var(--accent); }
-  .m-li-n { width: 22px; text-align: right; color: var(--accent); }
-  .m-li-t { flex: 1; line-height: 1.6; } .m-li-t small { display: block; font-size: 7px; opacity: .75; }
-  .m-li-s { font-size: 7px; white-space: nowrap; }
+  .m-li-n { width: 28px; text-align: right; color: var(--accent); }
+  .m-li-t { flex: 1; line-height: 1.3; } .m-li-t small { display: block; font-size: 12px; opacity: .8; }
+  .m-li-s { font-size: 12px; white-space: nowrap; }
   .m-li.bloqueada { opacity: .55; } .m-li.disponible .m-li-s { color: var(--accent); } .m-li.completada .m-li-s { color: #a0ffb8; }
   #m-confirm { width: min(420px, calc(100vw - 32px)); padding-top: 14px; text-align: center; }
   #m-done, #m-fail { top: 26%; left: 16px; right: 16px; text-align: center; }
-  .m-big { font-size: clamp(22px, 5vw, 56px); color: var(--accent); text-shadow: 4px 4px 0 #000, -2px -2px 0 #000; line-height: 1.3; }
+  .m-big { font-size: clamp(30px, 6vw, 64px); font-weight: 700; color: var(--accent); -webkit-text-stroke: 8px #000; paint-order: stroke fill; text-shadow: 0 4px 8px rgba(0,0,0,.5); line-height: 1.15; }
   .m-big.red { color: var(--red); }
-  .m-money { font-size: clamp(16px, 3vw, 30px); color: #a0ffb8; margin: 10px 0 8px; }
-  .m-bonus { font-size: 10px; line-height: 2; } .m-bonus.dim { opacity: .7; } .m-bonus.new { color: var(--sky); }
-  .m-reason { font-size: clamp(10px, 1.6vw, 14px); line-height: 1.7; margin: 12px auto; max-width: 720px; }
-  #m-fail .m-keys { font-size: 10px; animation: blink 1s steps(2) infinite; }
+  .m-money { font-size: clamp(22px, 3.6vw, 38px); font-weight: 700; color: #a0ffb8; margin: 10px 0 8px; }
+  .m-bonus { font-size: 16px; line-height: 1.5; } .m-bonus.dim { opacity: .7; } .m-bonus.new { color: var(--sky); }
+  .m-reason { font-size: clamp(15px, 2vw, 21px); line-height: 1.35; margin: 12px auto; max-width: 720px; }
+  #m-fail .m-keys { font-size: 16px; animation: blink 1s steps(2) infinite; }
   /* con un diálogo o un menú de misión abierto se esconden la ayuda y el velocímetro (quedan debajo de la caja) */
   body.m-talking #hint, body.m-talking #speed { visibility: hidden; }
+  /* si hay una changa en curso (#v-job de vida.js, arriba al centro), el objetivo de misión baja para no pisarlo */
+  body:has(#v-job[style*="block"]) #m-hud { top: 62px; }
   /* pantallas medianas: el objetivo pasa a la derecha, debajo de la plata y las estrellas; lo de abajo sube por encima del minimapa */
   @media (max-width: 860px) {
-    #m-hud { top: 68px; left: auto; right: 12px; transform: none; max-width: calc(100vw - 300px); min-width: 0; }
+    /* top 122px: debajo del reloj de vida.js (#v-clock, arriba a la derecha bajo las estrellas) */
+    #m-hud { top: 122px; left: auto; right: 12px; transform: none; max-width: calc(100vw - 300px); min-width: 0; }
     #m-prompt, #m-sub, #m-dlg { left: 16px; right: 16px; bottom: 268px; max-width: min(680px, calc(100vw - 32px)); }
   }
   /* celulares: minimapa chico; el objetivo va debajo de los carteles de calle, a lo ancho */
   @media (max-width: 640px) {
     #minimap { width: 120px; height: 120px; } #hint { display: none; } #baresand img { height: 22px; } #weapon { bottom: 50px; }
-    #m-hud { top: 150px; left: 12px; right: 12px; max-width: none; width: auto; padding: 6px 8px; }
-    #m-hud .m-obj { font-size: 9px; }
+    #m-hud { top: 168px; left: 12px; right: 12px; max-width: none; width: auto; padding: 6px 8px; }
+    #m-hud .m-obj { font-size: 14px; }
     #m-prompt, #m-sub, #m-dlg { bottom: 148px; }
-    #m-dlg { padding: 8px; gap: 8px; } #m-dlg .m-face { width: 56px; height: 56px; } #m-dlg .m-text { font-size: 9px; min-height: 40px; }
+    #m-dlg { padding: 8px; gap: 8px; } #m-dlg .m-face { width: 56px; height: 56px; } #m-dlg .m-text { font-size: 14px; min-height: 40px; }
     #m-prompt { white-space: normal; }
-    .m-panel { padding: 0 10px 10px; } .m-card-title { font-size: 12px; } .m-li { font-size: 8px; }
+    .m-panel { padding: 0 10px 10px; } .m-card-title { font-size: 20px; } .m-li { font-size: 13px; }
   }
   /* pantallas bajas (celular acostado): minimapa chico y todo más compacto */
   @media (max-height: 520px) {
     #minimap { width: 120px; height: 120px; } #hint { display: none; }
     #m-prompt, #m-sub, #m-dlg { bottom: 12px; left: 150px; right: 150px; }
-    #m-dlg .m-face { width: 48px; height: 48px; } #m-dlg .m-text { font-size: 9px; min-height: 32px; line-height: 1.6; }
+    #m-dlg .m-face { width: 48px; height: 48px; } #m-dlg .m-text { font-size: 14px; min-height: 32px; line-height: 1.3; }
     .m-li-wrap { max-height: 46vh; } #m-banner, #m-done, #m-fail { top: 18%; }
   }
   @media (max-height: 520px) and (min-width: 861px) { #m-hud { top: 8px; } }
-  @media (max-height: 520px) and (max-width: 640px) { #m-prompt, #m-sub, #m-dlg { left: 128px; right: 140px; } #m-hud { top: 68px; left: auto; right: 12px; max-width: calc(100vw - 268px); } }
+  @media (max-height: 520px) and (max-width: 640px) { #m-prompt, #m-sub, #m-dlg { left: 128px; right: 140px; } #m-hud { top: 122px; left: auto; right: 12px; max-width: calc(100vw - 268px); } }
 </style>
 </head>
 <body>
 <canvas id="screen"></canvas>
 <canvas id="screen3d"></canvas>
 <div class="hud" id="street"></div>
-<div class="hud" id="hint">ENTER: subir/bajar · M: mapa · H: ayuda</div>
+<div class="hud" id="hint">ENTER: subir/bajar · M: mapa · T: changa · G: cuaderno · H: ayuda</div>
 <div class="hud" id="score">$0</div>
 <div class="hud" id="wanted"></div>
 <div class="hud" id="weapon"></div>
@@ -171,13 +177,14 @@
 
 <div id="title">
   <h1><img src="logo.svg" alt="CHIPA CITY"></h1>
-  <div class="sub">8 bits · mapa real de Corrientes</div>
+  <div class="sub">Mapa real de Corrientes · ciudad viva</div>
   <div class="keys">
     <b>FLECHAS / WASD</b> caminar · manejar<br>
     <b>ENTER / F</b> robar auto · bajarse<br>
     <b>ESPACIO</b> disparar (a pie) · freno de mano (en auto)<br>
     <b>Q / E</b> cambiar arma<br>
     <b>CANA</b> si hacés lío te busca la cana: perdelos 8 segundos para bajar una estrella<br>
+    <b>T</b> empezar / dejar una changa (remís en auto, reparto en moto) · <b>G</b> cuaderno<br>
     <b>M</b> mapa de la ciudad · <b>N</b> sonido · <b>H</b> esta ayuda
   </div>
   <div class="start">PRESIONÁ ENTER PARA EMPEZAR</div>

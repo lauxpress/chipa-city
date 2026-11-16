@@ -4,7 +4,7 @@
 
 _(carpeta del proyecto: taragui-turbo)_
 
-Juego top-down estilo 8 bits sobre el **mapa real de Corrientes** (microcentro, Costanera y Puente General Belgrano), con autos, tráfico, peatones y armas. Corre en el navegador, sin instalar nada.
+Juego en **3D de bloques** sobre el **mapa real de Corrientes** (microcentro, Costanera y Puente General Belgrano), visto desde arriba con la cámara inclinada y sin pixelado. Tiene autos, tráfico, peatones, armas, misiones y una ciudad que vive sola: el reloj, la siesta y la noche. Corre en el navegador, sin instalar nada.
 
 ## Jugar
 
@@ -20,6 +20,9 @@ Juego top-down estilo 8 bits sobre el **mapa real de Corrientes** (microcentro, 
 | Enter / F | robar auto · bajarse |
 | Espacio | disparar (a pie) · freno de mano (en auto) |
 | Q / E | cambiar arma |
+| T | changa: en auto, remís · en moto, reparto de chipá |
+| ENTER (a pie, junto a una vendedora) | comprar chipá ($50, cura) |
+| G | cuaderno de la ciudad |
 | M | mapa de la ciudad |
 | N | sonido on/off |
 | H | ayuda |
@@ -66,6 +69,17 @@ Las estrellas se prenden a 1, 4, 9, 16 y 25 de calor.
 - **Policías a pie:** cuando el patrullero llega y estás quieto, se bajan dos. Desde 2 estrellas disparan. Si te alcanzan a pie o con el auto parado: **¡TE AGARRÓ LA CANA!** Perdés las armas y el 30% de la plata.
 - **Perderlos:** 8 segundos sin ningún policía cerca baja una estrella.
 
+## Cosas para hacer en la ciudad
+
+Aunque no hagas misiones, la ciudad sigue funcionando:
+
+- **Reloj:** un día entero dura 24 minutos. De una a cuatro y media es la siesta, y hay poca gente en la calle. De noche se prenden los faroles.
+- **28 lugares con historia:** la Casa de Gobierno, la Cruz de los Milagros, el Teatro Vera, el Puente, el Chamamé y otros. Cuando pasás cerca de uno, se desbloquea su ficha en el cuaderno.
+- **40 chipás de oro** escondidos por toda la ciudad. Al juntar algunos, aparecen premios.
+- **Vendedoras de chipá** en las plazas: a pie, junto a una de ellas, ENTER te vende un chipá por $50 y te cura.
+- **Changas:** con T arriba de un auto hacés de remís (llevá al pasajero antes de que se impaciente). Arriba de una moto hacés el reparto de chipá: cinco pedidos.
+- **Cuaderno (G):** muestra los lugares descubiertos, los chipás de oro, las changas hechas y lo ganado.
+
 ## Regenerar el mapa
 
 ```
@@ -87,8 +101,9 @@ El área está definida en `BBOX` en los tres scripts (si la cambiás mucho, rev
 ## Motor 3D
 
 Si el navegador tiene WebGL, el juego se dibuja en 3D con Three.js (incluido en `game/vendor/`, licencia MIT, funciona sin internet):
-cámara cenital con perspectiva, edificios levantados con su altura, fachadas pixel art (casas con rejas, comercios con
-cartel y persiana, departamentos con balcones, medianeras) y techos con tanques y aires. La lógica del juego sigue en 2D.
+cámara inclinada que mira desde el sur, edificios levantados con su altura, fachadas dibujadas en alta (casas con rejas,
+comercios con cartel, persiana y toldo, departamentos con balcones, medianeras), techos de teja y de chapa con pendiente,
+terrazas con tanques y aires, y autos y gente armados con bloques. La lógica del juego sigue en 2D.
 Con `#2d` al final de la URL se fuerza el modo plano.
 
 El **Puente General Belgrano** es una estructura propia: tablero elevado (35 m) con rampas, pilas, barandas, sombra sobre
