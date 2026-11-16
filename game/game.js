@@ -1259,7 +1259,7 @@ function pedSprites(o, gun = false) {
   g.fillStyle = o.shirt; g.fillRect(2, 3, 7, 5);
   g.fillStyle = o.skin; g.fillRect(0, 3, 2, 1); g.fillRect(9, 4, 2, 1);
   g.fillStyle = o.hair; g.fillRect(4, 0, 3, 3);
-  return { frames: [frame(0), frame(1), frame(0), frame(2)], dead: d };
+  return { frames: [frame(0), frame(1), frame(0), frame(2)], dead: d, o }; // o: los colores, para el muñeco 3D
 }
 const randomOutfit = () => ({ shirt: pick(SHIRTS), pants: pick(PANTS), skin: pick(SKIN), hair: pick(HAIR) });
 const OUTFIT_SPRITES = [];
@@ -1419,7 +1419,7 @@ function randomType(traffic) {
 function makeCar(x, y, a, o = {}) {
   const type = o.type || randomType(false), color = o.color || pick(CAR_COLORS), vt = VTYPE[type] || VTYPE.sedan;
   const c = { x, y, a, vx: 0, vy: 0, spin: 0, type, color, spr: o.spr || carSprite(type, color), w: vt.w, l: vt.l, maxv: vt.maxv, acc: vt.acc, grip: vt.grip,
-    hp: 100, z: 0, mode: o.mode || 'phys', npc: !!o.npc, burn: 0, wreck: false, e: -1, s: 0, spd: 0, stuck: 0, ignore: 0,
+    hp: 100, z: 0, mode: o.mode || 'phys', npc: !!o.npc, custom: !!o.spr, burn: 0, wreck: false, e: -1, s: 0, spd: 0, stuck: 0, ignore: 0,
     skidL: null, skidR: null, vf: 0, vr: 0, smoke: 0 };
   cars.push(c); return c;
 }
@@ -1678,6 +1678,7 @@ function spawnBuses() {
   }
 }
 function visible(x, y, m = 40) {
+  if (view.gw) return Math.abs(x - view.cx) < view.gw / 2 + m && Math.abs(y - view.cy) < view.gh / 2 + m; // 3D: rectángulo que ve la cámara inclinada
   return Math.abs(x - cam.x) < view.w / 2 + m && Math.abs(y - cam.y) < view.h / 2 + m;
 }
 function spawnAI() {
@@ -2269,7 +2270,7 @@ function drawBigMap() {
 }
 
 // ============================================================ RENDER
-const VIEW_H = USE3D ? 380 : 300, ZMIN = 0.55; // en 3D se ve un poco más de ciudad
+const VIEW_H = USE3D ? 270 : 300, ZMIN = 0.55; // en 3D la cámara inclinada ya muestra más ciudad hacia el fondo
 const [buf, bctx] = canvas(16, 16);
 const view = { w: 600, h: 300, scale: 1 };
 let baseScale = 1, shake = 0;

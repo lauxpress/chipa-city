@@ -12,7 +12,8 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #0c0a10; overflow: hidden; }
   body { font-family: 'Press Start 2P', ui-monospace, monospace; color: var(--hud); user-select: none; }
-  #screen, #screen3d { position: fixed; inset: 0; width: 100vw; height: 100vh; image-rendering: pixelated; display: block; }
+  #screen, #screen3d { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #screen { image-rendering: pixelated; }
   #screen3d { display: none; }
   .hud { position: fixed; text-shadow: 2px 2px 0 var(--shadow), -1px -1px 0 var(--shadow); pointer-events: none; }
   #street { top: 12px; left: 12px; display: flex; flex-direction: column; gap: 6px; text-shadow: none; }

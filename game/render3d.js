@@ -6,7 +6,7 @@ window.createRender3D = function (G) {
   if (!T) return null;
   let renderer;
   try {
-    renderer = new T.WebGLRenderer({ canvas: G.canvas, antialias: false, powerPreference: 'high-performance' });
+    renderer = new T.WebGLRenderer({ canvas: G.canvas, antialias: true, powerPreference: 'high-performance' });
   } catch (e) { console.warn('WebGL no disponible, sigo en 2D', e); return null; }
   renderer.setClearColor(0x2a5aa8, 1);
   renderer.outputEncoding = T.LinearEncoding;
@@ -23,10 +23,10 @@ window.createRender3D = function (G) {
   // El sol baja por el noroeste (hemisferio sur): las sombras caen hacia el sureste, como en el 2D.
   // Todo en coordenadas de Three: x = este, y = norte, z = arriba (el mundo 2D tiene la y hacia el sur).
   const LIGHT = {
-    el: 34 * Math.PI / 180, az: 128 * Math.PI / 180,     // elevación y acimut (desde el este, antihorario)
-    sun: new T.Color(1.0, 0.82, 0.6), sunI: 1.25,
-    sky: new T.Color(0.62, 0.72, 0.92), ground: new T.Color(0.52, 0.44, 0.34), hemiI: 0.78,
-    fog: new T.Color(0.98, 0.8, 0.62), fogMax: 0.16, fogH: 70,
+    el: 46 * Math.PI / 180, az: 128 * Math.PI / 180,     // elevación y acimut (desde el este, antihorario)
+    sun: new T.Color(1.0, 0.93, 0.8), sunI: 1.12,
+    sky: new T.Color(0.74, 0.84, 1.0), ground: new T.Color(0.62, 0.56, 0.48), hemiI: 0.86,
+    fog: new T.Color(0.86, 0.92, 1.0), fogMax: 0.07, fogH: 70,
   };
   const SUNDIR = new T.Vector3(Math.cos(LIGHT.el) * Math.cos(LIGHT.az), Math.cos(LIGHT.el) * Math.sin(LIGHT.az), Math.sin(LIGHT.el)).normalize();
   const sun = new T.DirectionalLight(LIGHT.sun, LIGHT.sunI);
@@ -62,7 +62,8 @@ window.createRender3D = function (G) {
   // ------------------------------------------------------------ post-proceso propio (sin EffectComposer)
   // escena -> target de baja resolución (pixel nítido) -> neblina + nubes + luz volumétrica + bloom + gradación -> pantalla
   const RT_TYPE = GL2 ? T.HalfFloatType : T.UnsignedByteType;
-  const POST = { pixel: 0, bloom: 0.55, vol: 0.22, clouds: 0.2, vignette: 0.32, exposure: 1.0, enabled: true };
+  const POST = { pixel: 1, bloom: 0.32, vol: 0.10, clouds: 0.16, vignette: 0.18, exposure: 1.04, enabled: true, msaa: 4 };
+  const TILT = 31 * Math.PI / 180; // la cámara mira desde el sur, inclinada: se ven las fachadas (3D de los 2000)
   function rt(w, h, nearestF) {
     const f = nearestF ? T.NearestFilter : T.LinearFilter;
     return new T.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { minFilter: f, magFilter: f, type: RT_TYPE, depthBuffer: false, stencilBuffer: false });
@@ -70,7 +71,7 @@ window.createRender3D = function (G) {
   let rtScene = null, rtVol = null, rtB = [], devW = 1, devH = 1, inW = 1, inH = 1, pixK = 1;
   function makeTargets() {
     for (const r of [rtScene, rtVol, ...rtB]) if (r) r.dispose();
-    rtScene = new T.WebGLRenderTarget(inW, inH, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, type: RT_TYPE, stencilBuffer: false });
+    rtScene = new T.WebGLRenderTarget(inW, inH, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, type: RT_TYPE, stencilBuffer: false, samples: GL2 ? POST.msaa : 0 });
     rtScene.depthTexture = new T.DepthTexture(inW, inH);
     rtScene.depthTexture.type = T.UnsignedIntType;
     rtVol = rt(inW >> 1, inH >> 1);
@@ -100,14 +101,15 @@ window.createRender3D = function (G) {
       return step(c.z - 0.0015, unpackRGBAToDepth(texture2D(uShadowMap, c.xy)));
     }`;
   const shadowUniforms = () => ({ uShadowMap: { value: null }, uShadowMatrix: { value: sun.shadow.matrix }, uHasShadow: { value: 0 }, uSunDir: { value: SUNDIR }, uTime: { value: 0 } });
-  const camUniforms = () => ({ tDepth: { value: null }, uNear: { value: 4 }, uFar: { value: 9000 }, uTanY: { value: TAN }, uAspect: { value: 1 }, uCamPos: { value: new T.Vector3() } });
+  const CAM_R = new T.Vector3(1, 0, 0), CAM_U = new T.Vector3(0, 1, 0), CAM_F = new T.Vector3(0, 0, -1);
+  const camUniforms = () => ({ tDepth: { value: null }, uNear: { value: 4 }, uFar: { value: 9000 }, uTanY: { value: TAN }, uAspect: { value: 1 }, uCamPos: { value: new T.Vector3() }, uCamR: { value: CAM_R }, uCamU: { value: CAM_U }, uCamF: { value: CAM_F } });
   const GLSL_WPOS = `
-    uniform sampler2D tDepth; uniform float uNear, uFar, uTanY, uAspect; uniform vec3 uCamPos;
+    uniform sampler2D tDepth; uniform float uNear, uFar, uTanY, uAspect; uniform vec3 uCamPos, uCamR, uCamU, uCamF;
     vec3 worldAt(vec2 uv, out float vz) {
       float d = texture2D(tDepth, uv).x;
       vz = -perspectiveDepthToViewZ(d, uNear, uFar);
       vec2 ndc = uv * 2.0 - 1.0;
-      return vec3(uCamPos.x + ndc.x * vz * uTanY * uAspect, uCamPos.y + ndc.y * vz * uTanY, uCamPos.z - vz);
+      return uCamPos + uCamR * (ndc.x * vz * uTanY * uAspect) + uCamU * (ndc.y * vz * uTanY) + uCamF * vz;
     }`;
   // luz volumétrica: la neblina baja (los primeros ~35 m) se ilumina donde le da el sol y queda oscura en la sombra de los edificios
   const volMat = fsMat(`
@@ -171,7 +173,7 @@ window.createRender3D = function (G) {
       col *= uExp;
       col = mix(col, 0.8 + 0.2 * (1.0 - exp(-(col - 0.8) / 0.2)), step(0.8, col));
       float l = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(vec3(l), col, 1.12);
+      col = mix(vec3(l), col, 1.24);
       col *= mix(vec3(0.94, 0.99, 1.06), vec3(1.05, 1.0, 0.92), smoothstep(0.15, 0.75, l));
       col = col * col * (3.0 - 2.0 * col) * 0.22 + col * 0.78;
       vec2 q = vUv - 0.5; q.x *= uIn.x / uIn.y * 0.75;
@@ -191,8 +193,9 @@ window.createRender3D = function (G) {
   const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
   let frame = 0;
 
-  // ------------------------------------------------------------ texturas pixel art (blancas: se tiñen por vértice)
+  // ------------------------------------------------------------ texturas (blancas: se tiñen por vértice), en alta y suavizadas
   function cv(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); return c; }
+  function hd(w, h, fn, S) { S = S || 8; const c = document.createElement('canvas'); c.width = w * S; c.height = h * S; const g = c.getContext('2d'); g.scale(S, S); fn(g); return c; }
   const R = (g, col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
   const lcg = s => () => ((s = (s * 16807) % 2147483647) / 2147483647);
   function win(g, x, y, w, h, reja) {
@@ -200,54 +203,63 @@ window.createRender3D = function (G) {
     R(g, '#7a92b0', x, y, 2, 1); R(g, '#7a92b0', x, y, 1, 2);
     if (reja) for (let i = x + 1; i < x + w; i += 2) R(g, '#e6e6e6', i, y, 1, h);
   }
-  // cada textura = un piso de alto (12 px = 3 m) y varios módulos de 16 px (3 m) de ancho
+  // ventana: marco blanco, vidrio celeste con un brillo en diagonal
+  function glass(g, x, y, w, h, cross) {
+    R(g, '#7e848e', x - 0.55, y - 0.55, w + 1.1, h + 1.1); R(g, '#f6f6f2', x - 0.35, y - 0.35, w + 0.7, h + 0.7);
+    const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#a6d6f6'); gr.addColorStop(1, '#4c8ed2');
+    g.fillStyle = gr; g.fillRect(x, y, w, h);
+    g.fillStyle = 'rgba(255,255,255,.42)'; g.beginPath(); g.moveTo(x + w * 0.12, y); g.lineTo(x + w * 0.42, y); g.lineTo(x + w * 0.16, y + h); g.lineTo(x, y + h); g.lineTo(x, y + h * 0.45); g.closePath(); g.fill();
+    if (cross) { R(g, '#f6f6f2', x + w / 2 - 0.18, y, 0.36, h); R(g, '#f6f6f2', x, y + h * 0.45, w, 0.32); }
+  }
+  // cada textura = un piso de alto (12 unidades = 3 m) y varios módulos de 16 (3 m) de ancho
   const FAC = {
-    casa: { w: 64, c: cv(64, 12, g => {
-      R(g, '#fff', 0, 0, 64, 12); R(g, '#dcdcdc', 0, 0, 64, 1); R(g, '#9c9c9c', 0, 10, 64, 2);
-      for (let m = 0; m < 4; m++) {
-        const x = m * 16;
-        if (m === 1) { R(g, '#5a3a20', x + 4, 2, 8, 10); R(g, '#8a5a34', x + 5, 3, 6, 9); R(g, '#e0c060', x + 9, 7, 1, 1); }
-        else { win(g, x + 3, 3, 10, 6, true); R(g, '#c8c8c8', x + 2, 9, 12, 1); }
-      }
+    casa: { w: 64, c: hd(64, 12, g => {
+      R(g, '#fff', 0, 0, 64, 12); R(g, '#e2e2e2', 0, 0, 64, 0.7); R(g, '#b4b4b4', 0, 10.4, 64, 1.6);
+      glass(g, 3.5, 3, 9, 5.2, true); R(g, '#cfcfcf', 3, 8.5, 10, 0.6);
+      R(g, '#f6f6f2', 20.4, 2.5, 7.2, 7.9); R(g, '#8a5a34', 21, 3.1, 6, 7.3); R(g, '#74482a', 21.7, 3.8, 4.6, 2.5); R(g, '#74482a', 21.7, 7, 4.6, 2.7);
+      R(g, '#f2d264', 25.8, 6.6, 0.6, 0.6); R(g, '#9c9c9c', 19.6, 10.4, 8.8, 1.6); R(g, '#3a3a40', 29.2, 3.2, 0.9, 0.5); R(g, '#ffe9a0', 29.3, 3.7, 0.7, 1);
+      glass(g, 35.5, 3, 9, 5.2, true); R(g, '#7a5030', 35, 8.5, 10, 1.2); R(g, '#4c9a3c', 35.3, 7.8, 9.4, 0.9);
+      for (let i = 0; i < 6; i++) R(g, i % 2 ? '#f0d040' : '#e84a5a', 35.8 + i * 1.5, 7.6, 0.7, 0.7);
+      glass(g, 52, 3.4, 8, 4.6, false); for (let x = 52.9; x < 60; x += 1.3) R(g, '#2c2c32', x, 3.4, 0.28, 4.6); R(g, '#2c2c32', 52, 5.6, 8, 0.28);
     }) },
-    comercio: { w: 64, c: cv(64, 12, g => {
+    comercio: { w: 64, c: hd(64, 12, g => {
       R(g, '#fff', 0, 0, 64, 12);
-      R(g, '#d83838', 0, 0, 32, 3); R(g, '#2a6ad8', 32, 0, 32, 3);
-      for (let x = 3; x < 30; x += 4) R(g, '#fff', x, 1, 2, 1);
-      for (let x = 35; x < 62; x += 3) R(g, '#ffe080', x, 1, 2, 1);
-      R(g, '#444', 1, 4, 30, 8); R(g, '#3a5a7a', 2, 5, 28, 7); R(g, '#6a8aaa', 3, 5, 6, 1); R(g, '#2a3a4a', 13, 6, 6, 6);
-      R(g, '#6e6e6e', 33, 4, 30, 8); for (let y = 5; y < 12; y += 2) R(g, '#a8a8a8', 34, y, 28, 1);
+      R(g, '#e23c3c', 0, 0, 32, 3); R(g, '#fff', 4, 0.9, 11, 1.2); R(g, '#fff', 17, 0.9, 6, 1.2); R(g, '#ffd84a', 26, 0.8, 2.4, 1.4);
+      R(g, '#34343a', 1.4, 3.6, 29.2, 8.4); glass(g, 2.4, 4.4, 17, 6.4, false); R(g, '#2a2a30', 2, 11, 18, 1);
+      glass(g, 21.6, 4.4, 8, 7.2, false); R(g, '#f6f6f2', 22.4, 7.6, 0.5, 1.6);
+      R(g, '#2a6ad8', 32, 0, 32, 3); for (let x = 35; x < 61; x += 3.2) R(g, '#ffe07a', x, 0.9, 2.2, 1.2);
+      R(g, '#5c6068', 33.4, 3.6, 29.2, 8.4); R(g, '#9aa0a8', 34, 4.2, 28, 7.8); for (let y = 4.9; y < 12; y += 0.95) R(g, '#7c828a', 34, y, 28, 0.3);
+      R(g, '#4a4e56', 47, 10.6, 2, 0.8);
     }) },
-    depto: { w: 32, c: cv(32, 12, g => {
-      R(g, '#fff', 0, 0, 32, 12);
-      win(g, 2, 2, 12, 6, false); R(g, '#e8e8e8', 1, 7, 14, 1);
-      for (let x = 1; x < 15; x += 2) R(g, '#cfcfcf', x, 8, 1, 3);
-      R(g, '#a8a8a8', 0, 11, 16, 1);
-      win(g, 18, 2, 11, 7, false); R(g, '#c8c8cc', 24, 9, 5, 2); R(g, '#8a8a90', 25, 9, 1, 2);
+    depto: { w: 32, c: hd(32, 12, g => {
+      R(g, '#fff', 0, 0, 32, 12); R(g, '#cdcdcd', 0, 11.3, 32, 0.7);
+      glass(g, 2.5, 2.2, 11, 7.4, true); R(g, '#d6d6d6', 0.8, 9.7, 14.4, 0.8);
+      R(g, '#565c66', 0.8, 6.5, 14.4, 0.36); for (let x = 1; x < 15.2; x += 1.2) R(g, '#565c66', x, 6.5, 0.24, 3.2);
+      glass(g, 19, 2.6, 10, 5.4, true); R(g, '#cfcfcf', 18.5, 8.3, 11, 0.5);
+      R(g, '#e8eaee', 25, 9.1, 4.4, 2); R(g, '#9aa0a8', 25.5, 9.5, 3.4, 1.1);
     }) },
-    casa2: { w: 32, c: cv(32, 12, g => {
-      R(g, '#fff', 0, 0, 32, 12); R(g, '#dcdcdc', 0, 0, 32, 1);
-      win(g, 5, 3, 7, 6, false); R(g, '#8a7058', 3, 3, 2, 6); R(g, '#8a7058', 12, 3, 2, 6);
-      win(g, 21, 4, 5, 4, false);
+    casa2: { w: 32, c: hd(32, 12, g => {
+      R(g, '#fff', 0, 0, 32, 12); R(g, '#e2e2e2', 0, 0, 32, 0.7);
+      glass(g, 4.8, 3, 7.6, 5.4, true); R(g, '#7c6a58', 3.1, 2.7, 1.2, 6); R(g, '#7c6a58', 12.9, 2.7, 1.2, 6);
+      glass(g, 21.5, 4, 5, 3.6, false);
     }) },
-    trasera: { w: 32, c: cv(32, 12, g => {
-      R(g, '#fff', 0, 0, 32, 12); win(g, 5, 3, 6, 4, true); R(g, '#9a9a9a', 24, 0, 1, 12); R(g, '#d8d8d8', 0, 11, 32, 1);
+    trasera: { w: 32, c: hd(32, 12, g => {
+      R(g, '#fff', 0, 0, 32, 12); glass(g, 5, 3.4, 6, 4, false); R(g, '#9a9a9a', 24, 0, 0.6, 12); R(g, '#d6d6d6', 0, 11.2, 32, 0.8);
     }) },
-    medianera: { w: 32, c: cv(32, 12, g => {
-      R(g, '#ececec', 0, 0, 32, 12); const r = lcg(7);
-      for (let i = 0; i < 40; i++) R(g, r() < 0.5 ? '#d6d6d6' : '#f8f8f8', Math.floor(r() * 32), Math.floor(r() * 12), 1 + Math.floor(r() * 2), 1);
-      R(g, '#d0d0d0', 9, 0, 1, 12);
+    medianera: { w: 32, c: hd(32, 12, g => {
+      R(g, '#f0f0f0', 0, 0, 32, 12); const r = lcg(7);
+      for (let i = 0; i < 26; i++) { g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.35)'; g.fillRect(r() * 32, r() * 12, 1 + r() * 4, 0.6 + r()); }
     }) },
   };
   const ROOFTEX = {
-    chapa: cv(16, 16, g => { R(g, '#fff', 0, 0, 16, 16); for (let x = 1; x < 16; x += 2) R(g, '#c4c4c4', x, 0, 1, 16); }),
-    teja: cv(16, 16, g => {
+    chapa: hd(16, 16, g => { R(g, '#fff', 0, 0, 16, 16); for (let x = 0; x < 16; x += 1.6) { R(g, '#cdcdcd', x, 0, 0.5, 16); R(g, '#e8e8e8', x + 0.5, 0, 0.3, 16); } R(g, '#bdbdbd', 0, 7.9, 16, 0.25); }),
+    teja: hd(16, 16, g => {
       R(g, '#fff', 0, 0, 16, 16);
-      for (let y = 3; y < 16; y += 4) { R(g, '#a4a4a4', 0, y, 16, 1); R(g, '#f6f6f6', 0, y - 3, 16, 1); }
-      for (let y = 0; y < 16; y += 4) for (let x = (y / 4 % 2) * 2; x < 16; x += 4) R(g, '#c8c8c8', x, y + 1, 1, 2);
+      for (let k = 0; k < 6; k++) { const y = k * 16 / 6; R(g, '#b4b4b4', 0, y + 2.2, 16, 0.47); R(g, '#f2f2f2', 0, y, 16, 0.4);
+        for (let x = (k % 2) * 1; x < 16; x += 2) R(g, '#d4d4d4', x, y + 0.4, 0.3, 1.8); }
     }),
-    losa: cv(16, 16, g => { R(g, '#fff', 0, 0, 16, 16); const r = lcg(3); for (let i = 0; i < 30; i++) R(g, r() < 0.6 ? '#d6d6d6' : '#ececec', Math.floor(r() * 16), Math.floor(r() * 16), 1, 1); }),
-    membrana: cv(16, 16, g => { R(g, '#fff', 0, 0, 16, 16); R(g, '#e0e0e0', 15, 0, 1, 16); R(g, '#f0f0f0', 0, 8, 16, 1); }),
+    losa: hd(16, 16, g => { R(g, '#fff', 0, 0, 16, 16); const r = lcg(3); for (let i = 0; i < 40; i++) { g.fillStyle = r() < 0.6 ? 'rgba(0,0,0,.06)' : 'rgba(0,0,0,.03)'; g.fillRect(r() * 16, r() * 16, 0.6 + r() * 1.6, 0.6 + r() * 1.6); } }),
+    membrana: hd(16, 16, g => { R(g, '#fff', 0, 0, 16, 16); R(g, '#dedede', 15.7, 0, 0.3, 16); R(g, '#e6e6e6', 0, 7.85, 16, 0.3); }),
   };
   const DECK = cv(64, 32, g => {
     R(g, '#76767c', 0, 0, 64, 32); const r = lcg(11);
@@ -256,10 +268,27 @@ window.createRender3D = function (G) {
     R(g, '#e0c040', 31, 0, 2, 14);
   });
   const rep = c => { const t = nearest(new T.CanvasTexture(c)); t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
+  const smooth = c => { const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter;
+    if (GL2) { t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); } else { t.minFilter = T.LinearFilter; t.generateMipmaps = false; }
+    return t; };
+  // "ventana" hacia el jugador: lo que queda entre la cámara y él (paredes y techos al sur) se cala con un tramado
+  function seeThrough(m) {
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uPly = U_PLY;
+      sh.vertexShader = 'varying vec3 vSeeW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vSeeW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'uniform vec3 uPly;\nvarying vec3 vSeeW;\n' + sh.fragmentShader.replace('void main() {', `void main() {
+        if (vSeeW.z > uPly.z + 5.0 && vSeeW.y < uPly.y - 2.0) {
+          vec3 rd = vSeeW - cameraPosition; float tt = (uPly.z + 5.0 - cameraPosition.z) / rd.z;
+          vec2 hit = cameraPosition.xy + rd.xy * tt; float dp = length((hit - uPly.xy) * vec2(1.0, 0.8));
+          if (dp < 30.0) { float k = 1.0 - smoothstep(15.0, 30.0, dp);
+            if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < k * 0.9) discard; } }`);
+    };
+    m.customProgramCacheKey = () => 'see'; return m;
+  }
   const mats = {};
-  const facMat = k => mats[k] || (mats[k] = new T.MeshLambertMaterial({ map: rep(FAC[k].c), vertexColors: true, side: T.DoubleSide }));
-  const roofMat = k => mats['r_' + k] || (mats['r_' + k] = new T.MeshLambertMaterial({ map: rep(ROOFTEX[k]), vertexColors: true, side: T.DoubleSide }));
-  const plainMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const facMat = k => mats[k] || (mats[k] = seeThrough(new T.MeshLambertMaterial({ map: smooth(FAC[k].c), vertexColors: true, side: T.DoubleSide })));
+  const roofMat = k => mats['r_' + k] || (mats['r_' + k] = seeThrough(new T.MeshLambertMaterial({ map: smooth(ROOFTEX[k]), vertexColors: true, side: T.DoubleSide })));
+  const plainMat = seeThrough(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
   const deckMat = new T.MeshLambertMaterial({ map: rep(DECK), side: T.DoubleSide });
   const lineMat = new T.LineBasicMaterial({ vertexColors: true });
   const groundShadowMat = new T.MeshBasicMaterial({ color: 0x0a0018, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide });
@@ -307,8 +336,9 @@ window.createRender3D = function (G) {
   }
 
   // ------------------------------------------------------------ edificios
-  const PAINT_CASA = ['#f2efe6', '#efe2c4', '#e8d3a8', '#f0c8a8', '#d8e6ee', '#d4e8cc', '#f2d0d0', '#e6e0f0', '#d8c8a8', '#e0e0e0', '#f4e4a0', '#c8dcd0'].map(rgb);
-  const PAINT_DEPTO = ['#e8e4dc', '#d8d4cc', '#c8c4bc', '#e0d4c0', '#bcc4cc', '#d0c8c0', '#e4dcd0'].map(rgb);
+  const PAINT_CASA = ['#f6f1e4', '#f7dfa6', '#f4c690', '#f2a98c', '#bfe0f2', '#bfe6b8', '#f7c4cc', '#d9cdf2', '#f9ec9c', '#a8dccc', '#ffffff', '#f0b86a', '#8fc7e8', '#e88a7a'].map(rgb);
+  const AWNING = ['#e23c3c', '#2a6ad8', '#2f9a55', '#f0a020', '#8a4ac8', '#1aa6b8'].map(rgb);
+  const PAINT_DEPTO = ['#f0ece2', '#e2ddd2', '#d6e2ea', '#eedcc0', '#c9d2dc', '#e6d2c6', '#f2e8d0', '#cfe0d2'].map(rgb);
   const PAINT_MED = ['#c8c2b8', '#b8b2a8', '#d4c8b8', '#c4a088'].map(rgb);
   const BCENT = new Map();
   for (const bd of G.BLD) {
@@ -670,45 +700,83 @@ window.createRender3D = function (G) {
       box(g, hx - 1, hy + 1, 31, 2, 2, 1, rgb('#30e060'), rgb('#30e060'));
     }
   }
+  // ---- casas y edificios comunes: paredes con zócalo y aberturas, techo a cuatro aguas (teja) o a dos (chapa)
+  // sobre el rectángulo de la planta, o terraza con parapeto; toldos en los comercios
+  function pitchedRoof(o, h, hip, rc, rg, plain, paint) {
+    const e = 2.4, la = o.la + e, lb = o.lb + e;
+    const rh = hip ? Math.min(9, Math.max(3.5, o.lb * 0.55)) : Math.min(6, Math.max(2.2, o.lb * 0.32));
+    const P = (a, b, z) => [o.cx + o.ax * a + o.bx * b, o.cy + o.ay * a + o.by * b, z];
+    const zr = h + rh, ra = hip ? Math.max(0, la - lb) : la, sl = Math.hypot(lb, rh) / 16;
+    const C = [P(-la, -lb, h - 0.6), P(la, -lb, h - 0.6), P(la, lb, h - 0.6), P(-la, lb, h - 0.6)], R0 = P(-ra, 0, zr), R1 = P(ra, 0, zr);
+    quad4(rg, C[0], C[1], R1, R0, rc, [[-la / 16, 0], [la / 16, 0], [ra / 16, sl], [-ra / 16, sl]]);
+    quad4(rg, C[2], C[3], R0, R1, rc, [[la / 16, 0], [-la / 16, 0], [-ra / 16, sl], [ra / 16, sl]]);
+    if (hip) {
+      const s2 = Math.hypot(la - ra, rh) / 16, t = (a, b, c) => { pv(rg, a[0], a[1], a[2], -lb / 16, 0, rc); pv(rg, b[0], b[1], b[2], lb / 16, 0, rc); pv(rg, c[0], c[1], c[2], 0, s2, rc); };
+      t(C[1], C[2], R1); t(C[3], C[0], R0);
+    } else {
+      const zg = h + rh * o.lb / lb;
+      for (const sg of [-1, 1]) tri3(plain, P(sg * o.la, -o.lb, h - 0.6), P(sg * o.la, o.lb, h - 0.6), P(sg * o.la, 0, zg), mul(paint, 0.92));
+    }
+    return rh;
+  }
+  function buildGeneric(bd, getG, lines) {
+    const p = bd.pts, n = bd.n, h = bd.floors * FLOOR, id = bd.id, tall = bd.floors >= 3, plain = getG('plain');
+    const centro = Math.max(0, 1 - Math.hypot((bd.minx + bd.maxx) / 2 - G.SPAWN.x, (bd.miny + bd.maxy) / 2 - G.SPAWN.y) / 9000);
+    const paints = tall ? PAINT_DEPTO : PAINT_CASA, paint = paints[Math.floor(G.hash(id, 2, 9) * paints.length)];
+    const med = PAINT_MED[Math.floor(G.hash(id, 6, 9) * PAINT_MED.length)];
+    const groundT = G.hash(id, 3, 9) < 0.15 + 0.45 * centro ? 'comercio' : 'casa';
+    const upperT = tall ? 'depto' : 'casa2';
+    const o = obbOf(bd), fill = o ? (bd.m2 / ((3 / TS) * (3 / TS))) / Math.max(1, o.area) : 0;
+    const pitched = !tall && (bd.style === 'teja' || bd.style === 'chapa') && fill > 0.76 && o.lb > 5 && o.lb < 60;
+    const PAR = pitched ? 0 : 2.2, awn = AWNING[Math.floor(G.hash(id, 9, 9) * AWNING.length)];
+    for (let k = 0, j = n - 1; k < n; j = k++) {
+      const ax = p[2 * j], ay = p[2 * j + 1], bx = p[2 * k], by = p[2 * k + 1];
+      const len = Math.hypot(bx - ax, by - ay); if (len < 1) continue;
+      const nxo = (by - ay) / len * bd.sign, nyo = -(bx - ax) / len * bd.sign;
+      const t = G.tileAtPx((ax + bx) / 2 + nxo * 4, (ay + by) / 2 + nyo * 4);
+      const light = 0.8 + 0.2 * Math.max(0, -(nxo * 0.6 + nyo * 0.8));
+      const u0 = Math.floor(G.hash(id, k, 5) * 4) / 4;
+      if (t === TT.BLOCK || t === TT.OSMB) { // medianera contra el vecino
+        quad(getG('medianera'), ax, ay, bx, by, 0, h + PAR, u0, u0 + len / FAC.medianera.w, 0, (h + PAR) / FLOOR, mul(med, light));
+        continue;
+      }
+      const back = t === TT.YARD, c = mul(paint, light);
+      const gt = back ? 'trasera' : groundT, ut = back ? 'trasera' : upperT;
+      // las aberturas no se cortan: el tramo de pared lleva un número entero de módulos de 16
+      const reps = Math.max(1, Math.round(len / 16)) * 16;
+      quad(getG(gt), ax, ay, bx, by, 0, FLOOR, u0, u0 + reps / FAC[gt].w, 0, 1, c);
+      if (h > FLOOR) quad(getG(ut), ax, ay, bx, by, FLOOR, h, u0, u0 + reps / FAC[ut].w, 0, (h - FLOOR) / FLOOR, c);
+      if (PAR) quad(plain, ax, ay, bx, by, h, h + PAR, 0, 0, 0, 0, mul(paint, light * 0.94));
+      if (gt === 'comercio' && len > 14) { // toldo a rayas sobre la vereda
+        const dx = (bx - ax) / len, dy = (by - ay) / len, z1 = FLOOR * 0.74, z0 = FLOOR * 0.56, out = 4.2;
+        for (let s0 = 1, i = 0; s0 < len - 1; s0 += 3, i++) {
+          const s1 = Math.min(len - 1, s0 + 3), col = i % 2 ? [0.97, 0.97, 0.95] : awn;
+          quad4(plain, [ax + dx * s0, ay + dy * s0, z1], [ax + dx * s1, ay + dy * s1, z1], [ax + dx * s1 + nxo * out, ay + dy * s1 + nyo * out, z0], [ax + dx * s0 + nxo * out, ay + dy * s0 + nyo * out, z0], col);
+        }
+      }
+    }
+    const pal = G.roofPal(bd), rc = mul(rgb(pal[0]), pitched ? 1.08 : 0.9), rg = getG('r_' + bd.style);
+    if (pitched) {
+      const rh = pitchedRoof(o, h, bd.style === 'teja', rc, rg, plain, paint);
+      if (bd.style === 'teja' && G.hash(id, 4, 9) < 0.5) obox(plain, o.cx + o.ax * o.la * 0.35 + o.bx * o.lb * 0.3, o.cy + o.ay * o.la * 0.35 + o.by * o.lb * 0.3, o.ax, o.ay, 1.4, 1.4, h, h + rh + 1.5, [0.72, 0.4, 0.3], [0.62, 0.33, 0.25]);
+      return;
+    }
+    const contour = []; for (let k = 0; k < n; k++) contour.push(new T.Vector2(p[2 * k], p[2 * k + 1]));
+    let faces = []; try { faces = T.ShapeUtils.triangulateShape(contour, []); } catch (e) { /* polígono raro */ }
+    for (const f of faces) for (const i of f) pv(rg, p[2 * i], p[2 * i + 1], h, p[2 * i] / 16, p[2 * i + 1] / 16, rc);
+    const oc = mul(paint, 0.7);
+    for (let k = 0, j = n - 1; k < n; j = k++) {
+      lines.pos.push(p[2 * j], -p[2 * j + 1], h + PAR + 0.1, p[2 * k], -p[2 * k + 1], h + PAR + 0.1);
+      lines.col.push(oc[0], oc[1], oc[2], oc[0], oc[1], oc[2]);
+    }
+    details(bd, h, pal, plain);
+  }
   function buildBlock(cx, cy) {
     const group = new T.Group(), list = BCENT.get(KEY(cx, cy)) || [];
     const geos = {}, getG = k => geos[k] || (geos[k] = Geo()), lines = { pos: [], col: [] };
     for (const bd of list) {
       if (bd.name && LM[bd.name]) { buildLandmark(bd, bd.name, getG, lines); continue; }
-      const p = bd.pts, n = bd.n, h = bd.floors * FLOOR, id = bd.id;
-      const tall = bd.floors >= 3;
-      const centro = Math.max(0, 1 - Math.hypot((bd.minx + bd.maxx) / 2 - G.SPAWN.x, (bd.miny + bd.maxy) / 2 - G.SPAWN.y) / 9000);
-      const paints = tall ? PAINT_DEPTO : PAINT_CASA, paint = paints[Math.floor(G.hash(id, 2, 9) * paints.length)];
-      const med = PAINT_MED[Math.floor(G.hash(id, 6, 9) * PAINT_MED.length)];
-      const groundT = G.hash(id, 3, 9) < 0.15 + 0.45 * centro ? 'comercio' : 'casa';
-      const upperT = tall ? 'depto' : 'casa2';
-      for (let k = 0, j = n - 1; k < n; j = k++) {
-        const ax = p[2 * j], ay = p[2 * j + 1], bx = p[2 * k], by = p[2 * k + 1];
-        const len = Math.hypot(bx - ax, by - ay); if (len < 1) continue;
-        const nxo = (by - ay) / len * bd.sign, nyo = -(bx - ax) / len * bd.sign;
-        const t = G.tileAtPx((ax + bx) / 2 + nxo * 4, (ay + by) / 2 + nyo * 4);
-        const light = 0.72 + 0.28 * Math.max(0, -(nxo * 0.6 + nyo * 0.8)); // luz desde el noroeste
-        const u0 = Math.floor(G.hash(id, k, 5) * 4) / 4;
-        if (t === TT.BLOCK || t === TT.OSMB) { // medianera contra el vecino
-          quad(getG('medianera'), ax, ay, bx, by, 0, h, u0, u0 + len / FAC.medianera.w, 0, h / FLOOR, mul(med, light));
-          continue;
-        }
-        const back = t === TT.YARD, c = mul(paint, light);
-        const gt = back ? 'trasera' : groundT, ut = back ? 'trasera' : upperT;
-        quad(getG(gt), ax, ay, bx, by, 0, FLOOR, u0, u0 + len / FAC[gt].w, 0, 1, c);
-        if (h > FLOOR) quad(getG(ut), ax, ay, bx, by, FLOOR, h, u0, u0 + len / FAC[ut].w, 0, (h - FLOOR) / FLOOR, c);
-      }
-      // techo
-      const contour = []; for (let k = 0; k < n; k++) contour.push(new T.Vector2(p[2 * k], p[2 * k + 1]));
-      let faces = []; try { faces = T.ShapeUtils.triangulateShape(contour, []); } catch (e) { /* polígono raro */ }
-      const pal = G.roofPal(bd), rc = rgb(pal[0]), rg = getG('r_' + bd.style);
-      for (const f of faces) for (const i of f) pv(rg, p[2 * i], p[2 * i + 1], h, p[2 * i] / 16, p[2 * i + 1] / 16, rc);
-      const oc = rgb(pal[1]);
-      for (let k = 0, j = n - 1; k < n; j = k++) {
-        lines.pos.push(p[2 * j], -p[2 * j + 1], h + 0.3, p[2 * k], -p[2 * k + 1], h + 0.3);
-        lines.col.push(oc[0], oc[1], oc[2], oc[0], oc[1], oc[2]);
-      }
-      details(bd, h, pal, getG('plain'));
+      buildGeneric(bd, getG, lines);
     }
     furniture(cx, cy, getG('plain'));
     for (const k in geos) group.add(toMesh(geos[k], k === 'plain' ? plainMat : k.startsWith('r_') ? roofMat(k.slice(2)) : k.startsWith('lm_') ? lmMat(k.slice(3)) : facMat(k)));
@@ -1024,6 +1092,137 @@ window.createRender3D = function (G) {
     fxMesh.renderOrder = 5; scene.add(fxMesh);
   }
 
+  // ------------------------------------------------------------ autos y gente en volumen (bloques, estilo juguete)
+  // Todo se arma con cubos de un solo InstancedMesh (una sola llamada de dibujo, con sombra): cada cuadro se
+  // escriben la matriz y el color de cada pieza. Local: x = adelante, y = costado, z = arriba (px del mundo).
+  const BOXN = 9000, boxGeo = new T.BoxGeometry(1, 1, 1);
+  const boxMesh = new T.InstancedMesh(boxGeo, new T.MeshLambertMaterial(), BOXN);
+  boxMesh.castShadow = true; boxMesh.receiveShadow = true; boxMesh.frustumCulled = false; boxMesh.count = 0;
+  boxMesh.setColorAt(0, new T.Color(1, 1, 1)); boxMesh.instanceMatrix.setUsage(T.DynamicDrawUsage); boxMesh.instanceColor.setUsage(T.DynamicDrawUsage);
+  scene.add(boxMesh);
+  let boxK = 0, eDark = 1;
+  const mE = new T.Matrix4(), mL = new T.Matrix4(), mW = new T.Matrix4(), mT2 = new T.Matrix4();
+  const qE = new T.Quaternion(), qL = new T.Quaternion(), qI = new T.Quaternion(), qT = new T.Quaternion();
+  const vP = new T.Vector3(), vS = new T.Vector3(), AX_Z = new T.Vector3(0, 0, 1), AX_Y = new T.Vector3(0, 1, 0), ONE = new T.Vector3(1, 1, 1);
+  const colCache = new Map(), cTmp = new T.Color();
+  function colOf(hex) { let c = colCache.get(hex); if (!c) { c = new T.Color(hex); colCache.set(hex, c); } return c; }
+  function ent(x, y, z, a, lying) {
+    qE.setFromAxisAngle(AX_Z, -a);
+    if (lying) { qT.setFromAxisAngle(AX_Y, -Math.PI / 2); qE.multiply(qT); }
+    mE.compose(vP.set(x, -y, z), qE, ONE);
+  }
+  function put(col, k) {
+    if (boxK >= BOXN) return;
+    mW.multiplyMatrices(mE, mL); boxMesh.setMatrixAt(boxK, mW);
+    cTmp.copy(col); const f = (k === undefined ? 1 : k) * eDark; if (f !== 1) cTmp.multiplyScalar(f);
+    boxMesh.setColorAt(boxK++, cTmp);
+  }
+  // caja fija: centro (lx, ly, lz) y tamaño (sx, sy, sz)
+  function part(lx, ly, lz, sx, sy, sz, col, k) { mL.compose(vP.set(lx, ly, lz), qI, vS.set(sx, sy, sz)); put(col, k); }
+  // miembro que cuelga de un pivote (hombro, cadera) y se balancea hacia adelante y atrás
+  function limb(px, py, pz, sx, sy, len, rot, col, k) {
+    qL.setFromAxisAngle(AX_Y, rot); mL.compose(vP.set(px, py, pz), qL, ONE);
+    mT2.compose(vP.set(0, 0, -len / 2), qI, vS.set(sx, sy, len)); mL.multiply(mT2); put(col, k);
+  }
+  const C_TYRE = colOf('#17171c'), C_GLASS = colOf('#22344e'), C_DARK = colOf('#2a2a30'), C_HEAD = colOf('#fff3b0'), C_TAIL = colOf('#e03030'),
+    C_WHITE = colOf('#f2f2ee'), C_BLUE = colOf('#2050c0'), C_RED = colOf('#ff2a2a'), C_SIREN = colOf('#3a70ff'), C_GOLD = colOf('#f0c020'), C_EYE = colOf('#1a1a22'), C_GUN = colOf('#1a1a1a');
+  const BUS_DESIGN = { 104: ['#c8282a', '#f2f2ee'], 105: ['#f2f2ee', '#c8282a'], 108: ['#c8282a', '#c8282a'], 109: ['#f2f2ee', '#d02a2a'] };
+  const HELMETS = ['#2a2a2a', '#c83c3c', '#3c6cc8', '#e8e8e8', '#f0c020'].map(colOf);
+  const avgCache = new WeakMap();
+  function avgColor(cvs) { // color medio de un sprite (para los vehículos de misión que traen su propio dibujo)
+    let c = avgCache.get(cvs);
+    if (!c) {
+      c = new T.Color(0.6, 0.6, 0.6);
+      try {
+        const d = cvs.getContext('2d').getImageData(0, 0, cvs.width, cvs.height).data; let r = 0, g = 0, b = 0, n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+        if (n) c.setRGB(r / n / 255, g / n / 255, b / n / 255).multiplyScalar(1.25);
+      } catch (e) { /* canvas ajeno */ }
+      avgCache.set(cvs, c);
+    }
+    return c;
+  }
+  function wheels(L, W, r, wl) {
+    for (const sx of [1, -1]) for (const sy of [1, -1]) part(sx * L * 0.31, sy * (W / 2 - 0.5), r / 2, wl || 3.4, 1.7, r, C_TYRE);
+  }
+  // devuelve true si arriba del auto hay que pegar el sprite original (colectivos y vehículos de misión)
+  function drawCar(c, flash, isPlayer) {
+    const L = c.l, W = c.w, z = c.z || 0, t = c.type;
+    ent(c.x, c.y, z, c.a); eDark = c.wreck ? 0.3 : 1;
+    const body = c.wreck ? colOf('#5a524e') : colOf(c.color || '#9aa0a8');
+    let roofSprite = 0;
+    if (t === 'moto') {
+      part(L * 0.36, 0, 1.6, 3.2, 1.3, 3.2, C_TYRE); part(-L * 0.36, 0, 1.6, 3.2, 1.3, 3.2, C_TYRE);
+      part(0, 0, 3.1, L * 0.56, 2, 1.9, body); part(-L * 0.12, 0, 4.2, L * 0.3, 1.8, 0.7, C_DARK);
+      part(L * 0.27, 0, 4.7, 0.7, W, 0.6, C_DARK); part(L * 0.47, 0, 3.6, 0.5, 1.2, 1, C_HEAD);
+      if (!c.wreck && (c.mode !== 'phys' || isPlayer || c.npc)) { // el que maneja
+        const hc = HELMETS[Math.floor(G.hash(Math.round(c.l * 7 + (c.color || '').charCodeAt(1)), 3, 77) * HELMETS.length)];
+        part(-L * 0.08, 0, 6.3, 2.2, 3.6, 3.4, isPlayer ? colOf('#30c0e8') : C_DARK); part(L * 0.02, 0, 9.2, 2.9, 2.9, 2.8, hc);
+        part(L * 0.14, 0, 9.3, 0.4, 2.2, 1, C_GLASS);
+      }
+    } else if (t === 'bus') {
+      const d = BUS_DESIGN[c.line] || BUS_DESIGN[104], b = c.wreck ? body : colOf(d[0]);
+      wheels(L * 1.15, W, 3.6, 5);
+      part(0, 0, 5.6, L, W, 8, b); part(0, 0, 7.2, L * 0.93, W + 0.2, 2.6, C_GLASS);
+      part(L / 2 + 0.05, 0, 6.6, 0.4, W * 0.86, 3.6, C_GLASS); part(0, 0, 2.6, L + 0.4, W + 0.3, 1, colOf(d[1]));
+      part(L / 2 + 0.1, W * 0.32, 2.9, 0.5, 2, 1, C_HEAD); part(L / 2 + 0.1, -W * 0.32, 2.9, 0.5, 2, 1, C_HEAD);
+      part(-L / 2 - 0.1, W * 0.32, 3.2, 0.5, 2, 1, C_TAIL); part(-L / 2 - 0.1, -W * 0.32, 3.2, 0.5, 2, 1, C_TAIL);
+      roofSprite = 9.75;
+    } else if (c.custom && t !== 'remis' && t !== 'police') { // camión genérico con el dibujo de la misión en el techo
+      const col = c.wreck ? body : avgColor(c.spr), hgt = L > 30 ? 8.5 : 6.5;
+      wheels(L, W, 3.2, 4);
+      part(0, 0, 1.6 + hgt / 2, L, W, hgt, col, 0.86); part(L / 2 + 0.05, 0, hgt * 0.72, 0.4, W * 0.84, hgt * 0.36, C_GLASS);
+      part(L / 2 + 0.1, W * 0.32, 2.6, 0.5, 2, 1, C_HEAD); part(L / 2 + 0.1, -W * 0.32, 2.6, 0.5, 2, 1, C_HEAD);
+      roofSprite = 1.7 + hgt;
+    } else {
+      const sport = t === 'sport' || t === 'zcar', pick = t === 'pickup', bh = sport ? 2.5 : 3.1, z0 = 1.3;
+      const col = t === 'zcar' && !c.wreck ? colOf('#161616') : body;
+      wheels(L, W + 0.6, 3);
+      part(0, 0, z0 + bh / 2, L, W, bh, col);                                             // carrocería
+      part(L / 2, 0, z0 + 0.7, 0.9, W * 0.94, 1.2, C_DARK); part(-L / 2, 0, z0 + 0.7, 0.9, W * 0.94, 1.2, C_DARK); // paragolpes
+      const ztop = z0 + bh;
+      if (pick) {
+        part(L * 0.1, 0, ztop + 1.2, L * 0.3, W * 0.88, 2.4, C_GLASS); part(L * 0.1, 0, ztop + 2.6, L * 0.27, W * 0.84, 0.5, col, 1.1);
+        part(-L * 0.27, 0, ztop + 0.25, L * 0.4, W * 0.78, 0.5, col, 0.45);                // caja
+        for (const sy of [1, -1]) part(-L * 0.27, sy * (W / 2 - 0.4), ztop + 0.7, L * 0.42, 0.8, 1.4, col, 0.92);
+        part(-L / 2 + 0.4, 0, ztop + 0.7, 0.8, W, 1.4, col, 0.92);
+      } else if (sport) {
+        part(-L * 0.06, 0, ztop + 0.85, L * 0.36, W * 0.84, 1.7, C_GLASS); part(-L * 0.07, 0, ztop + 1.9, L * 0.26, W * 0.78, 0.45, col, 1.1);
+        part(-L / 2 + 1, 0, ztop + 1.6, 1.2, W, 0.45, col, 0.8);                            // alerón
+        for (const sy of [1, -1]) part(-L / 2 + 1, sy * W * 0.36, ztop + 0.7, 0.6, 0.6, 1.4, C_DARK);
+        if (!c.wreck) for (const sy of [1, -1]) part(L * 0.28, sy * 1.1, ztop + 0.06, L * 0.34, 0.9, 0.12, t === 'zcar' ? C_GOLD : C_WHITE);
+      } else {
+        part(-L * 0.05, 0, ztop + 1.15, L * 0.5, W * 0.88, 2.3, C_GLASS); part(-L * 0.05, 0, ztop + 2.5, L * 0.42, W * 0.84, 0.5, col, 1.1);
+        for (const sx of [-0.29, 0.19]) for (const sy of [1, -1]) part(L * sx - L * 0.0, sy * (W * 0.44 - 0.2), ztop + 1.15, 0.7, 0.5, 2.3, col); // parantes
+      }
+      if (t === 'police' && !c.wreck) {
+        part(0, 0, z0 + bh * 0.55, L * 0.62, W + 0.25, 0.9, C_BLUE);
+        part(-L * 0.05, W * 0.22, ztop + 3.05, 1.4, W * 0.36, 0.7, flash ? C_SIREN : C_RED, 1.6); part(-L * 0.05, -W * 0.22, ztop + 3.05, 1.4, W * 0.36, 0.7, flash ? C_RED : C_SIREN, 1.6);
+      }
+      if (t === 'remis' && !c.wreck) part(-L * 0.05, 0, ztop + 3.05, 1.2, 3.2, 0.8, C_GOLD, 1.3);
+      for (const sy of [1, -1]) { part(L / 2 + 0.2, sy * W * 0.31, z0 + bh * 0.62, 0.5, 2.1, 1, C_HEAD, 1.4); part(-L / 2 - 0.2, sy * W * 0.31, z0 + bh * 0.62, 0.5, 2.1, 0.9, C_TAIL, 1.2); }
+    }
+    eDark = 1;
+    return roofSprite;
+  }
+  function drawPed(p, o, gun, cop) {
+    const z = p.z || 0;
+    if (p.dead) { ent(p.x, p.y, z + 1.3, p.a, true); eDark = 0.8; }
+    else ent(p.x, p.y, z, p.a);
+    const moving = p._la !== undefined && p._la !== p.anim; p._la = p.anim;
+    const sw = p.dead ? 0 : moving ? Math.sin(p.anim * Math.PI / 2) * 0.75 : 0;
+    const skin = colOf(o.skin), shirt = colOf(o.shirt), pants = colOf(o.pants), hair = colOf(o.hair);
+    limb(0, 1.15, 3.9, 1.9, 1.9, 3.9, sw, pants); limb(0, -1.15, 3.9, 1.9, 1.9, 3.9, -sw, pants);
+    part(0, 0, 5.75, 2.3, 4.6, 3.7, shirt);
+    limb(0, 3.05, 7.5, 1.5, 1.5, 3.6, gun ? -1.45 : -sw, skin); limb(0, -3.05, 7.5, 1.5, 1.5, 3.6, sw, skin);
+    limb(0, 3.05, 7.6, 1.6, 1.6, 1.5, gun ? -1.45 : -sw, shirt); limb(0, -3.05, 7.6, 1.6, 1.6, 1.5, sw, shirt); // mangas
+    part(0, 0, 9.2, 3.1, 3.1, 3.1, skin);
+    part(-0.25, 0, 10.55, 3.3, 3.3, 0.9, hair); part(-1.45, 0, 9.5, 0.5, 3.3, 2.2, hair);
+    if (cop) part(0.9, 0, 10.7, 2.2, 3.3, 0.5, hair, 0.8); // visera
+    part(1.56, 0.75, 9.45, 0.12, 0.55, 0.7, C_EYE); part(1.56, -0.75, 9.45, 0.12, 0.55, 0.7, C_EYE);
+    if (gun && !p.dead) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
+    eDark = 1;
+  }
   // ------------------------------------------------------------ cuadro
   let iw = 400, ih = 300;
   function resize(w, h) {
@@ -1032,27 +1231,37 @@ window.createRender3D = function (G) {
     devW = Math.max(1, Math.floor(innerWidth * dpr)); devH = Math.max(1, Math.floor(innerHeight * dpr));
     // tamaño del pixel: entero (pantalla / pixel interno), apuntando a ~500-720 líneas de alto
     pixK = POST.pixel > 0 ? POST.pixel : Math.max(1, Math.floor(devH / 500));
+    if (devH > 1500) { devW >>= 1; devH >>= 1; } // pantallas muy densas: mitad de resolución alcanza
     if (!POST.enabled) pixK = 1;
     inW = Math.ceil(devW / pixK); inH = Math.ceil(devH / pixK);
     renderer.setSize(devW, devH, false);
     camera.aspect = devW / devH; camera.updateProjectionMatrix();
     makeTargets(); makeFx();
   }
-  const CAR_H = 1.5 * FLOOR / 3, PED_H = 1.7 * FLOOR / 3;
+  const CAR_H = 1.5 * FLOOR / 3, PED_H = 1.7 * FLOOR / 3, PLY_O = { shirt: '#30c0e8', pants: '#2a3a6a', skin: '#d8a878', hair: '#1a1a1a' };
   function render() {
     frame++; builtBlocks = 0;
     tNow = performance.now() / 1000;
     const cam = G.cam, player = G.player, zoom = cam.zoom, view = G.view;
     view.w = iw / zoom; view.h = ih / zoom; view.scale = G.baseScale * zoom;
     const baseZ = (player.car ? player.car.z : player.z) || 0;
-    const camH = view.h / 2 / TAN + baseZ;
+    const camD = view.h / 2 / TAN, camH = camD * Math.cos(TILT) + baseZ;
     const sh = G.shake() > 0 ? G.shake() * 8 : 0;
     const cx = cam.x + (sh ? (Math.random() * 2 - 1) * sh : 0), cy = cam.y + (sh ? (Math.random() * 2 - 1) * sh : 0);
-    camera.position.set(cx, -cy, camH); camera.lookAt(cx, -cy, 0);
-    camera.far = camH + 200; camera.updateProjectionMatrix();
-    // zona visible a nivel del suelo (más un margen: los edificios altos se "inclinan" hacia adentro)
-    const k = camH / Math.max(1, camH - baseZ), gw = view.w * k * (devW / devH) / (iw / ih), gh = view.h * k;
-    const gx0 = cx - gw / 2, gy0 = cy - gh / 2;
+    camera.position.set(cx, -cy - camD * Math.sin(TILT), camH); camera.up.set(0, 1, 0); camera.lookAt(cx, -cy, baseZ);
+    camera.near = 8; camera.far = camD * 3 + 400; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+    CAM_R.setFromMatrixColumn(camera.matrixWorld, 0); CAM_U.setFromMatrixColumn(camera.matrixWorld, 1); CAM_F.setFromMatrixColumn(camera.matrixWorld, 2).negate();
+    // zona visible a nivel del suelo: se proyectan las 4 esquinas de la pantalla sobre el piso (trapecio) y se toma su rectángulo
+    let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
+    for (const [nx, ny] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      _v.set(nx, ny, 0.5).unproject(camera).sub(camera.position);
+      const t = _v.z < -1e-4 ? -camera.position.z / _v.z : 4000;
+      const px = camera.position.x + _v.x * t, py = -(camera.position.y + _v.y * t);
+      gx0 = Math.min(gx0, px); gx1 = Math.max(gx1, px); gy0 = Math.min(gy0, py); gy1 = Math.max(gy1, py);
+    }
+    gy1 += 60; // lo alto que asoma por abajo de la pantalla
+    const gw = gx1 - gx0, gh = gy1 - gy0, vcx = gx0 + gw / 2, vcy = gy0 + gh / 2;
+    view.cx = vcx; view.cy = vcy; view.gw = gw; view.gh = gh;
     for (const c of G.chunks.values()) { if (c.mesh) c.mesh.visible = false; if (c.veg) c.veg.visible = false; }
     const c0x = Math.floor((gx0 - 32) / CPX), c1x = Math.floor((gx0 + gw + 32) / CPX), c0y = Math.floor((gy0 - 32) / CPX), c1y = Math.floor((gy0 + gh + 32) / CPX);
     for (let y = c0y; y <= c1y; y++) for (let x = c0x; x <= c1x; x++) {
@@ -1076,44 +1285,42 @@ window.createRender3D = function (G) {
     const b0x = Math.floor((gx0 - m) / CPX), b1x = Math.floor((gx0 + gw + m) / CPX), b0y = Math.floor((gy0 - m) / CPX), b1y = Math.floor((gy0 + gh + m) / CPX);
     // primero las manzanas del centro, después las de los bordes
     const order = [];
-    for (let y = b0y; y <= b1y; y++) for (let x = b0x; x <= b1x; x++) if (G.inMap(x, y)) order.push([x, y, (x * CPX + CPX / 2 - cx) ** 2 + (y * CPX + CPX / 2 - cy) ** 2]);
+    for (let y = b0y; y <= b1y; y++) for (let x = b0x; x <= b1x; x++) if (G.inMap(x, y)) order.push([x, y, (x * CPX + CPX / 2 - vcx) ** 2 + (y * CPX + CPX / 2 - vcy) ** 2]);
     order.sort((a, b) => a[2] - b[2]);
     for (const [x, y] of order) getBlock(x, y);
     // autos y peatones
-    sprites.reset(); shadows.reset(); casters.reset();
+    sprites.reset(); shadows.reset(); casters.reset(); boxK = 0;
     const vis = (x, y) => x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
     const flash = (G.frameNo() >> 3) & 1;
     for (const c of G.cars) {
       if (!vis(c.x, c.y)) continue;
-      const z = c.z || 0, tall = c.l > 30 ? 2.2 : 1; // colectivos y camiones más altos
-      place(shadows.get(), c.x, c.y, z + 0.3, c.a, c.w + 1.5, c.l + 1.5);
-      caster(c.x, c.y, z, c.a, c.l - 1, c.w - 1, CAR_H * tall - 0.4);
       const siren = c.cop && !c.wreck && (c.mode === 'cop' || c === player.car);
-      place(sprites.get(sprMat(siren && flash ? c.sprB : c.spr)), c.x, c.y, z + CAR_H * tall, c.a, c.w, c.l);
+      const top = drawCar(c, siren && flash, c === player.car);
+      if (top) place(sprites.get(sprMat(c.spr)), c.x, c.y, (c.z || 0) + top, c.a, c.w * 0.94, c.l * 0.96);
     }
     for (const p of G.peds) {
       if (!vis(p.x, p.y)) continue;
+      const o = p.spr && p.spr.o;
+      if (o && !p.mission) { drawPed(p, o, p.cop && !p.dead, p.cop); continue; }
       const img = p.dead ? p.spr.dead : p.spr.frames[Math.floor(p.anim) % 4];
-      if (!p.dead) caster(p.x, p.y, p.z || 0, p.a, 2.2, 2.6, PED_H - 0.4);
-      place(sprites.get(sprMat(img)), p.x, p.y, (p.z || 0) + (p.dead ? 0.7 : PED_H), p.a, img.width, img.height);
+      // objetos de misión (bolsas, íconos, dadores): cartelitos parados mirando a la cámara
+      const o2 = sprites.get(sprMat(img)); o2.position.set(p.x, -p.y, (p.z || 0) + img.height * 0.5 * 0.86 + 0.4);
+      o2.rotation.set(Math.PI / 2 - TILT, 0, 0); o2.scale.set(img.width, img.height, 1);
     }
-    if (!player.car) {
-      const img = player.dead && !player.busted ? player.spr.dead : player.spr.frames[Math.floor(player.anim) % 4];
-      if (!player.dead) caster(player.x, player.y, player.z || 0, player.a, 2.2, 2.6, PED_H - 0.4);
-      place(sprites.get(sprMat(img)), player.x, player.y, (player.z || 0) + (player.dead ? 0.8 : PED_H + 0.1), player.a, img.width, img.height);
-    }
+    if (!player.car) drawPed(player, player.spr.o || PLY_O, !player.dead, false);
+    boxMesh.count = boxK; boxMesh.instanceMatrix.needsUpdate = true; boxMesh.instanceColor.needsUpdate = true;
     sprites.finish(); shadows.finish(); casters.finish();
     // efectos (balas, partículas, pickups) en una capa 2D a la altura del jugador
-    const bw = Math.min(G.fxCanvas.width, Math.ceil(view.w) + 1), bh = Math.min(G.fxCanvas.height, Math.ceil(view.h) + 1);
-    const ox = Math.round(cx - view.w / 2), oy = Math.round(cy - view.h / 2);
+    const bw = Math.min(G.fxCanvas.width, Math.ceil(gw) + 1), bh = Math.min(G.fxCanvas.height, Math.ceil(gh) + 1);
+    const ox = Math.round(vcx - bw / 2), oy = Math.round(Math.min(gy0, cy - bh * 0.62));
     G.drawFX(ox, oy, bw, bh, true);
     fxTex.needsUpdate = true;
     fxTex.repeat.set(bw / G.fxCanvas.width, bh / G.fxCanvas.height);
     fxTex.offset.set(0, 1 - bh / G.fxCanvas.height);
     fxMesh.position.set(ox + bw / 2, -(oy + bh / 2), baseZ + 6.5); fxMesh.scale.set(bw, bh, 1);
-    updateWorld(cx, cy, gw, gh, camH);
+    updateWorld(vcx, vcy, gw, gh, camH);
     // sombras: la cámara del sol cubre lo visible (con margen por los edificios altos)
-    aimSun(cx, -cy, gw + 80, gh + 80, 160);
+    aimSun(vcx, -vcy, gw + 80, gh + 80, 160);
     if (!POST.enabled) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
     renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
     post(camH);
@@ -1149,7 +1356,7 @@ window.createRender3D = function (G) {
   // texturas del piso: pixel nítido de cerca, mipmaps al alejarse (si no, el asfalto "hierve")
   function groundTex(cv) {
     const t = new T.CanvasTexture(cv);
-    t.magFilter = T.NearestFilter;
+    t.magFilter = T.LinearFilter;
     if (GL2) { t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); }
     else { t.minFilter = T.LinearFilter; t.generateMipmaps = false; }
     return t;
