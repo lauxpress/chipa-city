@@ -1,0 +1,344 @@
+// CHIPA CITY — vida de ciudad: lo que se puede hacer sin misiones.
+// Hora del día (con siesta y noche), lugares con historia para descubrir, chipás de oro escondidos,
+// vendedoras de chipá, changas libres (remís y reparto) y vecinos que hablan. Todo usa window.Chipa.
+//   T: empezar / dejar una changa (arriba de un auto: remís; arriba de una moto: reparto de chipá)
+//   G: cuaderno (lugares descubiertos, chipás, changas)
+//   ENTER al lado de una vendedora: comprar chipá ($50, cura)
+(function () {
+  'use strict';
+  function boot() {
+    const C = window.Chipa; if (!C || C.vida) return;
+    const TS = C.TS, P = C.player, MD = C.MD, m2px = C.metersToPx;
+    const rand = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+    const d2 = (ax, ay, bx, by) => (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
+    const pos = () => P.car || P;
+    const hash = (i, s) => { let h = (i * 374761393 + s * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const beep = (f, d, v) => { try { C.sfx.blip(f, d || 0.08, v || 0.12); } catch (e) { /* sin audio */ } };
+    const busy = () => !!(C.missions && C.missions.active) || !!C.modal;
+
+    // ------------------------------------------------------------ guardado
+    const KEY = 'chipa_vida_v1';
+    let S = { lugares: {}, chipas: {}, changas: 0, ganado: 0, hora: 9.5 };
+    try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* sin guardado */ }
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* lleno o bloqueado */ } };
+
+    // ------------------------------------------------------------ interfaz propia
+    const css = document.createElement('style');
+    css.textContent = `
+      #v-clock { position: fixed; top: 66px; right: 14px; font: 700 13px/1.5 system-ui, sans-serif; color: #fff; text-align: right; pointer-events: none;
+        background: rgba(18,22,34,.62); border-radius: 10px; padding: 5px 10px; z-index: 5; }
+      #v-clock b { font-size: 17px; letter-spacing: .5px; } #v-clock i { font-style: normal; opacity: .85; display: block; font-size: 11px; }
+      #v-card { position: fixed; left: 50%; bottom: 70px; transform: translate(-50%, 20px); width: min(520px, 92vw); background: rgba(18,22,34,.92); color: #fff;
+        border-radius: 14px; border-left: 6px solid #f0c030; padding: 12px 16px; font: 500 14px/1.45 system-ui, sans-serif; opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; z-index: 30; }
+      #v-card.on { opacity: 1; transform: translate(-50%, 0); } #v-card small { display: block; color: #f0c030; font-weight: 800; letter-spacing: 1px; font-size: 11px; }
+      #v-card b { display: block; font-size: 17px; margin-bottom: 3px; }
+      #v-job { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(18,22,34,.86); color: #fff; border-radius: 12px; padding: 7px 14px;
+        font: 700 13px/1.4 system-ui, sans-serif; text-align: center; display: none; z-index: 6; pointer-events: none; } #v-job em { color: #f0c030; font-style: normal; }
+      .v-say { position: fixed; transform: translate(-50%, -100%); background: #fff; color: #1a1a22; border-radius: 12px; padding: 4px 9px; font: 700 12px/1.25 system-ui, sans-serif;
+        max-width: 200px; text-align: center; pointer-events: none; z-index: 4; box-shadow: 0 2px 0 rgba(0,0,0,.25); white-space: nowrap; }
+      .v-say:after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
+      #v-book { position: fixed; inset: 0; background: rgba(8,10,18,.82); z-index: 80; display: none; align-items: center; justify-content: center; font: 500 14px/1.5 system-ui, sans-serif; color: #fff; }
+      #v-book > div { width: min(760px, 94vw); max-height: 86vh; overflow: auto; background: #1b2030; border-radius: 16px; padding: 20px 24px; }
+      #v-book h2 { margin: 0 0 4px; font-size: 22px; color: #f0c030; } #v-book h3 { margin: 16px 0 6px; font-size: 13px; letter-spacing: 1px; color: #9fb0d0; }
+      #v-book p { margin: 0 0 8px; } #v-book .l { border-left: 3px solid #f0c030; padding-left: 10px; margin-bottom: 9px; } #v-book .l.no { border-color: #3a4258; color: #6a7490; }
+      #v-book .l b { display: block; }`;
+    document.head.appendChild(css);
+    const el = (id, tag) => { const e = document.createElement(tag || 'div'); e.id = id; document.body.appendChild(e); return e; };
+    const clockEl = el('v-clock'), cardEl = el('v-card'), jobEl = el('v-job'), bookEl = el('v-book');
+    let cardT = 0;
+    function card(tag, title, text, secs) { cardEl.innerHTML = '<small>' + tag + '</small><b>' + title + '</b>' + text; cardEl.className = 'on'; cardT = secs || 7; }
+
+    // ------------------------------------------------------------ hora del día
+    // Un día entero dura 24 minutos. De 13 a 16:30 es la siesta: menos gente en la calle. De noche, faroles.
+    const R3 = () => window.__game && window.__game.R3;
+    const tramo = h => h < 6 ? 'madrugada' : h < 12 ? 'mañana' : h < 13 ? 'mediodía' : h < 16.5 ? 'siesta' : h < 19.5 ? 'tarde' : h < 21 ? 'tardecita' : 'noche';
+    let lastMin = -1, lastTramo = '';
+    function reloj(dt) {
+      S.hora = (S.hora + dt / 60) % 24;
+      const r = R3(); if (r && r.setDay) r.setDay(S.hora);
+      const mm = Math.floor(S.hora * 6); // refresco cada 10 minutos de juego
+      if (mm !== lastMin) {
+        lastMin = mm; const h = Math.floor(S.hora), m = Math.floor((S.hora - h) * 6) * 10, t = tramo(S.hora);
+        clockEl.innerHTML = '<b>' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + '</b><i>' + t + ' · 🥯 ' + Object.keys(S.chipas).length + '/' + CHIPAS.length + '</i>';
+        if (t !== lastTramo) {
+          if (lastTramo && t === 'siesta') card('LA HORA', 'Siesta', 'De una a cuatro y media no anda nadie. Solo vos… y el Yasy Yateré.', 5);
+          if (lastTramo && t === 'noche') card('LA HORA', 'Noche', 'Se prenden los faroles. En la Costanera recién empieza la vuelta.', 5);
+          lastTramo = t;
+        }
+      }
+    }
+    // en la siesta y de madrugada se van yendo los vecinos que no se ven
+    function despoblar() {
+      const t = tramo(S.hora); if (t !== 'siesta' && t !== 'madrugada') return;
+      let n = 0; for (const p of C.peds) if (!p.dead && !p.cop && !p.mission) n++;
+      const cam = C.cam;
+      for (let i = C.peds.length - 1; i >= 0 && n > 12; i--) {
+        const p = C.peds[i];
+        if (p.dead || p.cop || p.mission || p.vida || d2(p.x, p.y, cam.x, cam.y) < 520 * 520) continue;
+        C.peds.splice(i, 1); n--;
+      }
+    }
+
+    // ------------------------------------------------------------ lugares con historia
+    const bldXY = name => { const b = C.BLD.find(b => b.name === name); return b ? [(b.minx + b.maxx) / 2, (b.miny + b.maxy) / 2] : null; };
+    const placeXY = name => { const q = (MD.places || []).find(q => q[0] === name); return q ? [(q[1] + 0.5) * TS, (q[2] + 0.5) * TS] : null; };
+    const poiXY = k => { const q = MD.poi && MD.poi[k]; return q ? [(q[0] + 0.5) * TS, (q[1] + 0.5) * TS] : null; };
+    const puenteXY = () => { try { const g = window.__game, b = g.BRIDGES[0], q = g.bridgePoint(b, 60); return [q.x, q.y]; } catch (e) { return null; } };
+    const LUGARES = [
+      ['plaza25', 'Plaza 25 de Mayo', placeXY('Plaza 25 de Mayo'), 'La plaza fundacional. Alrededor están la Casa de Gobierno, la Legislatura y la Merced. Tarde o temprano, todo Corrientes pasa por acá.'],
+      ['casagob', 'Casa de Gobierno', bldXY('Casa de Gobierno de la Provincia de Corrientes'), 'Dicen que abajo hay túneles que la unen con las iglesias y con el río. Los ingenieros dicen que son desagües. Nadie bajó a mirar… todavía.'],
+      ['cruz', 'Cruz de los Milagros', bldXY('Iglesia Santísima Cruz de los Milagros'), 'Guarda la cruz de urunday de la fundación, el 3 de abril de 1588. La tradición cuenta que quisieron quemarla y el fuego no la consumió. Su fiesta es el 3 de mayo.'],
+      ['merced', 'Iglesia de la Merced', bldXY('Iglesia Nuestra Señora de la Merced'), 'Una de las iglesias viejas del casco histórico. En toda leyenda de túneles aparece como una de las bocas.'],
+      ['sanfco', 'San Francisco Solano', bldXY('Iglesia San Francisco Solano'), 'El convento franciscano. Los frailes andan por Corrientes desde los primeros años de la ciudad.'],
+      ['catedral', 'La Catedral', bldXY('Catedral Ntra. Sra. del Rosario'), 'Frente a la Plaza Cabral. Los domingos la plaza se llena de familias, pororó y globos.'],
+      ['cabral', 'Plaza Cabral', placeXY('Plaza Cabral'), 'El sargento Juan Bautista Cabral, correntino de Saladas, murió en San Lorenzo salvando a San Martín.'],
+      ['vera', 'Plaza Vera', placeXY('Plaza Juan Torres de Vera y Aragón'), 'Juan Torres de Vera y Aragón fundó la ciudad en 1588 con un nombre largo: San Juan de Vera de las Siete Corrientes.'],
+      ['teatro', 'Teatro Vera', bldXY('Teatro Vera'), 'El Teatro Oficial Juan de Vera. Su cúpula se abre: en las noches de calor la función sigue bajo las estrellas.'],
+      ['mitre', 'Parque Mitre', placeXY('Parque Mitre'), 'Acá estaba el Puente de la Batería, escenario del combate del 25 de mayo de 1865. El Gomero de la India es más viejo que casi todos los edificios de la ciudad.'],
+      ['faro', 'Faro de la Punta Arazá', bldXY('Faro del Parque Mitre'), 'El faro es de 1887 y todavía mira al Paraná.'],
+      ['cambacua', 'Cambá Cuá', placeXY('Parque Cambá Cuá'), '"Cueva de negros", en guaraní. Barrio de raíz afrodescendiente: cada 6 de enero se festeja a San Baltazar con tambores.'],
+      ['sansebastian', 'Punta San Sebastián', placeXY('Paseo Punta San Sebastián'), 'Una de las siete puntas de piedra que entran al río y arman las "siete corrientes" que le dieron nombre a la ciudad.'],
+      ['tacuru', 'Punta Tacurú', placeXY('Paseo Punta Tacurú'), 'Tacurú: el hormiguero alto de tierra, en guaraní. Otra de las siete puntas.'],
+      ['arazaty', 'Arazaty', placeXY('Paseo Arazaty'), 'Arazaty quiere decir "guayabal". Es la playa de los correntinos, con el puente de fondo.'],
+      ['puente', 'Puente General Belgrano', puenteXY(), 'Une Corrientes con Resistencia desde 1973. Antes se cruzaba en balsa. Las torres en "A" son la postal de la ciudad.'],
+      ['regatas', 'Club de Regatas', bldXY('Club de Regatas Corrientes'), 'Remo, río y básquet. El "Remero" fue campeón de la Liga Nacional y también de América.'],
+      ['huracan', 'Cancha de Huracán', poiXY('huracan'), 'Huracán Corrientes, el Globo. Acá se arma el picado del barrio.'],
+      ['unne', 'Rectorado de la UNNE', bldXY('Rectorado UNNE'), 'La Universidad Nacional del Nordeste nació en 1956 y se reparte entre Corrientes y el Chaco, igual que el puente.'],
+      ['mercado', 'Mercado Municipal', bldXY('Mercado Municipal de Productos Frescos'), 'Mandioca, queso criollo y yuyos para el tereré. Si no está acá, no hace falta.'],
+      ['puerto', 'El Puerto', bldXY('Paseo de compras "El puerto"'), 'El 13 de abril de 1865 la flota paraguaya tomó acá dos buques argentinos y la ciudad quedó ocupada hasta octubre.'],
+      ['unidad', 'La Unidad', bldXY('La Unidad (cárcel)'), 'La vieja cárcel, con murallas y torreones de castillo sobre la avenida.'],
+      ['chamame', 'Plaza del Chamamé', placeXY('Plaza del Chamamé'), 'El chamamé es Patrimonio Cultural Inmaterial de la Humanidad (UNESCO, 2020). El sapucay no se explica: se pega.'],
+      ['nandereco', 'Casa Ñandereco', bldXY('Casa Ñandereco - Centro de Interpretación del Chamamé y el Carnaval'), 'Ñande reko: "nuestra manera de ser". Chamamé y carnaval bajo el mismo techo.'],
+      ['gauchito', 'Altar del Gauchito Gil', poiXY('gauchito_gil'), 'Un altar rojo del Gauchito. Al pasar se toca bocina: es saludo y es pedido.'],
+      ['dpec', 'La DPEC', bldXY('Dirección Provincial de Energía (DPEC)'), 'Cuando hay tormenta, en el grupo del barrio preguntan todos lo mismo: "¿a ustedes también se les cortó?".'],
+      ['museo', 'Museo Histórico', bldXY('Museo Histórico de Corrientes "Tte. de Gdor. Manuel Cabral de Melo y Alpoin"'), 'Lo que se encuentra se devuelve acá. Es de todos.'],
+      ['bonpland', 'Museo Bonpland', bldXY('Museo de Ciencias Naturales "Amado Bonpland"'), 'Amado Bonpland, el botánico francés que viajó con Humboldt, pasó sus últimos años en la provincia estudiando la yerba mate.'],
+    ].filter(l => l[2]).map(l => ({ id: l[0], name: l[1], x: l[2][0], y: l[2][1], text: l[3] }));
+    function lugares() {
+      const o = pos();
+      for (const l of LUGARES) {
+        if (S.lugares[l.id] || d2(o.x, o.y, l.x, l.y) > 150 * 150) continue;
+        S.lugares[l.id] = 1; save(); P.score += 100; beep(660, 0.1); setTimeout(() => beep(880, 0.14), 110);
+        card('DESCUBRISTE · +$100 · ' + Object.keys(S.lugares).length + '/' + LUGARES.length, l.name, l.text, 9);
+      }
+    }
+
+    // ------------------------------------------------------------ objetos del mundo (viven en Chipa.peds mientras estén cerca)
+    function sprite(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); return c; }
+    const R = (g, col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    const chipaSpr = sprite(14, 14, g => { g.fillStyle = '#7a5020'; g.beginPath(); g.arc(7, 7, 6.5, 0, 7); g.fill(); g.fillStyle = '#f0c030'; g.beginPath(); g.arc(7, 7, 5.3, 0, 7); g.fill();
+      g.fillStyle = '#fff0a0'; g.beginPath(); g.arc(5.2, 5, 2, 0, 7); g.fill(); g.fillStyle = '#7a5020'; g.beginPath(); g.arc(7, 7, 1.6, 0, 7); g.fill(); });
+    const prop = (x, y, img) => ({ x, y, a: -Math.PI / 2, vx: 0, vy: 0, z: 0, dead: true, anim: 0, state: 'walk', t: 1e9, flee: 0, fx: 0, fy: 0, spr: { frames: [img, img, img, img], dead: img }, mission: true, vida: true });
+    const walkable = (x, y) => { const t = C.tileAtPx(x, y); return (t === C.T.SIDE || t === C.T.GRASS) && !C.solidPx(x, y); };
+    function nearWalk(x, y, maxR) { // el tile de vereda o pasto más cercano
+      for (let r = 0; r < (maxR || 40); r++) for (let k = 0; k < 8 + r * 4; k++) {
+        const a = k / (8 + r * 4) * Math.PI * 2, qx = x + Math.cos(a) * r * TS, qy = y + Math.sin(a) * r * TS;
+        if (walkable(qx, qy)) return [Math.floor(qx / TS) * TS + TS / 2, Math.floor(qy / TS) * TS + TS / 2];
+      }
+      return null;
+    }
+    // 40 chipás de oro repartidos por toda la ciudad (siempre en los mismos lugares)
+    const CHIPAS = [];
+    for (let i = 0; CHIPAS.length < 40 && i < 400; i++) {
+      const q = nearWalk((0.06 + 0.88 * hash(i, 1)) * MD.w * TS, (0.06 + 0.88 * hash(i, 2)) * MD.h * TS, 14);
+      if (q && !CHIPAS.some(c => d2(c.x, c.y, q[0], q[1]) < 300 * 300)) CHIPAS.push({ i: CHIPAS.length, x: q[0], y: q[1], prop: null });
+    }
+    const PREMIOS = { 10: ['uzi', 120, 'Una vecina te deja una UZI "que encontró el marido".'], 20: ['escopeta', 40, 'Te ganaste la escopeta del abuelo.'], 30: [null, 0, 'Ya sos baqueano. Quedan diez.'], 40: [null, 0, 'Los cuarenta. Corrientes no tiene secretos para vos. ¡SAPUCAAAY!'] };
+    // vendedoras de chipá en las plazas
+    const VENDE_O = { shirt: '#f4f4f0', pants: '#7a4a8a', skin: '#c89a70', hair: '#2a1a10' };
+    const VENDEDORAS = [];
+    for (const n of ['Plaza 25 de Mayo', 'Plaza Cabral', 'Plaza La Cruz', 'Plaza Torrent', 'Parque Mitre', 'Parque Cambá Cuá', 'Plaza Libertad', 'Paseo Arazaty', 'Plaza Juan Torres de Vera y Aragón', 'Plaza Independencia', 'Plaza España', 'Plaza Sofía Bravo']) {
+      const q = placeXY(n), w = q && nearWalk(q[0] + 30, q[1] + 20, 16); if (!w) continue;
+      VENDEDORAS.push({ x: w[0], y: w[1], vx: 0, vy: 0, z: 0, a: Math.PI / 2, dead: true, stand: true, canasto: true, vida: true, anim: 0, state: 'walk', t: 1e9, flee: 0, fx: 0, fy: 0, spr: C.pedSprites(VENDE_O), sayT: rand(2, 8) });
+    }
+    const PREGON = ['¡Chipá, chipá calentito!', '¡Chipaaaa!', '¡A cincuenta el chipá, mi rey!', '¡Recién salido, che!', '¡Chipá so\'o también tengo!'];
+    function objetos() {
+      const o = pos(), near = 820 * 820;
+      for (const c of CHIPAS) {
+        if (S.chipas[c.i]) continue;
+        const d = d2(o.x, o.y, c.x, c.y);
+        if (d < near) { if (!c.prop) c.prop = prop(c.x, c.y, chipaSpr); if (!C.peds.includes(c.prop)) C.peds.push(c.prop); c.prop.z = 2 + Math.sin(performance.now() / 300 + c.i) * 1.5; }
+        if (d < 16 * 16) {
+          S.chipas[c.i] = 1; save(); const k = C.peds.indexOf(c.prop); if (k >= 0) C.peds.splice(k, 1);
+          const n = Object.keys(S.chipas).length; P.score += 50; lastMin = -1; beep(880, 0.07); setTimeout(() => beep(1320, 0.12), 80);
+          const pr = PREMIOS[n];
+          if (pr) { if (pr[0]) P.ammo[pr[0]] = (P.ammo[pr[0]] || 0) + pr[1]; card('CHIPÁ DE ORO ' + n + '/' + CHIPAS.length, '¡Premio!', pr[2], 7); }
+          else C.showMsg('CHIPÁ DE ORO ' + n + '/' + CHIPAS.length + ' · +$50', 2);
+        }
+      }
+      for (const v of VENDEDORAS) if (d2(o.x, o.y, v.x, v.y) < near && !C.peds.includes(v)) C.peds.push(v);
+    }
+    C.hooks.interact.push(car => {
+      if (car || busy()) return false;
+      for (const v of VENDEDORAS) {
+        if (d2(P.x, P.y, v.x, v.y) > 26 * 26) continue;
+        if (P.score < 50) { say(v, 'Fiado no, mi amor.'); return true; }
+        P.score -= 50; P.hp = Math.min(100, P.hp + 35); beep(520, 0.1); say(v, pick(['¡Que aproveche!', 'Calentito, cuidado.', 'Llevá dos, que con uno no hacés nada.']));
+        C.showMsg('CHIPÁ · −$50 · +VIDA', 1.6); return true;
+      }
+      return false;
+    });
+
+    // ------------------------------------------------------------ vecinos que hablan
+    const FRASES = {
+      mañana: ['Buen día, chamigo.', '¿Ya tomaste mate?', 'Hoy va a hacer calor, vas a ver.', 'Voy al Mercado y vuelvo.', 'Lindo día para la Costanera.'],
+      mediodía: ['Jhaku, che…', 'Con este sol no se puede.', '¿Quién anda a esta hora?', 'Me voy a comer y a dormir.'],
+      siesta: ['Shh… es la siesta.', '¿Vos no dormís, mitaí?', 'Te va a llevar el Yasy Yateré.', 'Ndeee, qué calor.'],
+      tarde: ['¿Sale un tereré?', '¿Vamos a la Costanera?', 'Hay fila en la heladería.', 'Che, ¿viste el partido de Regatas?', 'Se viene el carnaval.'],
+      tardecita: ['Qué lindo atardecer en el río.', 'Ya refresca un poco.', '¿Sale un chamamé?', 'Mirá el puente con esa luz.'],
+      noche: ['Buenas noches, chamigo.', 'Cuidado con el Pombero.', 'Dejale tabaco, por las dudas.', 'A esta hora solo anda el lobizón.'],
+      madrugada: ['¿Qué hacés despierto?', 'Dicen que anda la luz mala.', 'Shh…'],
+      susto: ['¡Nderakore!', '¡Mirá por dónde andás!', '¡Añamembuí!', '¡Ndeee, este!', '¡Animal!'],
+    };
+    const globos = [];
+    function say(who, text, secs) {
+      for (const g of globos) if (g.who === who) { g.el.textContent = text; g.t = secs || 3; return; }
+      if (globos.length > 5) return;
+      const e = document.createElement('div'); e.className = 'v-say'; e.textContent = text; document.body.appendChild(e);
+      globos.push({ who, el: e, t: secs || 3 });
+    }
+    const V3 = window.THREE ? new window.THREE.Vector3() : null;
+    function drawGlobos(dt) {
+      const r = R3();
+      for (let i = globos.length - 1; i >= 0; i--) {
+        const g = globos[i]; g.t -= dt;
+        if (g.t <= 0 || !r || !V3 || C.modal || (!g.who.vida && !C.peds.includes(g.who) && g.who !== P)) { g.el.remove(); globos.splice(i, 1); continue; }
+        V3.set(g.who.x, -g.who.y, (g.who.z || 0) + 15).project(r.camera);
+        const ok = V3.z < 1 && Math.abs(V3.x) < 1 && Math.abs(V3.y) < 1;
+        g.el.style.display = ok ? '' : 'none';
+        if (ok) { g.el.style.left = ((V3.x + 1) / 2 * innerWidth) + 'px'; g.el.style.top = ((1 - V3.y) / 2 * innerHeight) + 'px'; }
+      }
+    }
+    let charlaT = 4;
+    function charla(dt) {
+      charlaT -= dt;
+      const o = pos();
+      for (const v of VENDEDORAS) { v.sayT -= dt; if (v.sayT <= 0) { v.sayT = rand(7, 14); if (d2(o.x, o.y, v.x, v.y) < 220 * 220) say(v, pick(PREGON), 2.6); } }
+      if (charlaT > 0) return; charlaT = rand(3.5, 7);
+      const cerca = C.peds.filter(p => !p.dead && !p.cop && !p.mission && d2(p.x, p.y, o.x, o.y) < 170 * 170);
+      if (!cerca.length) return;
+      const p = pick(cerca);
+      say(p, pick(p.state === 'flee' ? FRASES.susto : FRASES[tramo(S.hora)]), 3);
+    }
+
+    // ------------------------------------------------------------ changas libres
+    // Remís: levantar a un vecino y llevarlo antes de que se impaciente. Reparto: cinco pedidos de chipá en moto.
+    let job = null, marker = null;
+    const NOMBRES = ['Doña Chela', 'El Tano', 'La Negra', 'Don Abundio', 'Mabel', 'El Cabezón', 'Ña Tomasa', 'El Profe', 'Yoli', 'El Rulo', 'La Tere', 'Don Cosme'];
+    const HUMOR = [['apurado', 0.8, '¡Dale que llego tarde!'], ['tranqui', 1.25, 'Sin apuro, chamigo.'], ['charlatán', 1, '¿Vos sabés lo que le pasó a mi cuñado?'], ['mareado', 1.1, 'Despacito en las curvas, eh.']];
+    function setMarker(x, y, color, label) {
+      if (marker) { const k = C.markers.indexOf(marker); if (k >= 0) C.markers.splice(k, 1); marker = null; }
+      if (x !== undefined) { marker = { x, y, color, label, r: 12 }; C.markers.push(marker); }
+    }
+    function destino(x, y, minM, maxM) { // una esquina manejable a cierta distancia
+      const G = C.graph;
+      for (let t = 0; t < 60; t++) {
+        const e = pick(G.DRIVE_EDGES), nx = G.nx[G.ea[e]], ny = G.ny[G.ea[e]], d = Math.sqrt(d2(x, y, nx, ny));
+        if (d > m2px(minM) && d < m2px(maxM)) return [nx, ny];
+      }
+      return null;
+    }
+    function lugarDe(x, y) { const s = C.streetName(x, y); return s || 'por ahí'; }
+    function startJob() {
+      if (busy()) { C.showMsg('TERMINÁ LA MISIÓN PRIMERO', 2); return; }
+      const c = P.car; if (!c) { C.showMsg('SUBITE A UN AUTO (REMÍS) O A UNA MOTO (REPARTO)', 3); return; }
+      if (c.type === 'police' || c.type === 'bus') { C.showMsg('CON ESTE NO, CHAMIGO', 2); return; }
+      if (c.type === 'moto') {
+        job = { kind: 'reparto', left: 5, total: 5, t: 0, pay: 0 }; nextDrop();
+        card('CHANGA', 'Reparto de chipá', 'Cinco pedidos. Cuanto más rápido, más propina. <b style="display:inline;font-size:14px">T</b> para dejar.', 5);
+      } else {
+        const q = destino(c.x, c.y, 60, 260); if (!q) return;
+        const h = pick(HUMOR);
+        job = { kind: 'remis', fase: 'buscar', name: pick(NOMBRES), humor: h, x: q[0], y: q[1], t: 0 };
+        setMarker(q[0], q[1], '#30c0e8', 'PASAJERO');
+        card('CHANGA', 'Remís', job.name + ' pidió un auto en ' + lugarDe(q[0], q[1]) + '. <b style="display:inline;font-size:14px">T</b> para dejar.', 5);
+      }
+      beep(700, 0.08);
+    }
+    function nextDrop() {
+      const o = pos(), q = destino(o.x, o.y, 150, 520); if (!q) { endJob(false); return; }
+      job.x = q[0]; job.y = q[1]; job.t = 0; job.limit = 18 + Math.sqrt(d2(o.x, o.y, q[0], q[1])) / m2px(9);
+      setMarker(q[0], q[1], '#f0c030', 'PEDIDO');
+    }
+    function endJob(ok, msg) {
+      setMarker(); jobEl.style.display = 'none';
+      if (ok) { S.changas++; save(); }
+      if (msg) C.showMsg(msg, 3);
+      job = null;
+    }
+    function cobrar(n) { P.score += n; S.ganado += n; beep(990, 0.08); setTimeout(() => beep(1320, 0.12), 90); }
+    function changa(dt) {
+      if (!job) return;
+      if (busy() || !P.car || P.dead) { endJob(false, 'CHANGA CANCELADA'); return; }
+      const c = P.car, d = Math.sqrt(d2(c.x, c.y, job.x, job.y)), spd = Math.hypot(c.vx, c.vy);
+      job.t += dt;
+      const falta = Math.max(0, Math.ceil((job.limit || 0) - job.t));
+      if (job.kind === 'remis') {
+        if (job.fase === 'buscar') {
+          jobEl.innerHTML = 'REMÍS · buscá a <em>' + job.name + '</em> · ' + Math.round(d / m2px(1)) + ' m';
+          if (d < 34 && spd < 12) {
+            const q = destino(c.x, c.y, 250, 800); if (!q) { endJob(false); return; }
+            job.fase = 'llevar'; job.dist = Math.sqrt(d2(c.x, c.y, q[0], q[1])); job.x = q[0]; job.y = q[1]; job.t = 0; job.hp0 = c.hp;
+            job.limit = (14 + job.dist / m2px(8)) * job.humor[1];
+            setMarker(q[0], q[1], '#f0c030', 'DESTINO');
+            card('REMÍS · pasajero ' + job.humor[0], job.name, '"A ' + lugarDe(q[0], q[1]) + ', por favor. ' + job.humor[2] + '"', 5); beep(600, 0.08);
+          }
+        } else {
+          jobEl.innerHTML = 'REMÍS · llevá a <em>' + job.name + '</em> · ' + Math.round(d / m2px(1)) + ' m · ' + (falta ? falta + ' s' : '<em>¡tarde!</em>');
+          if (d < 34 && spd < 12) {
+            const base = Math.round(job.dist / m2px(1) * 0.9), prop = falta > 0 ? Math.round(base * 0.5) : 0, golpe = Math.max(0, Math.round((job.hp0 - c.hp) * 4));
+            const total = Math.max(40, base + prop - golpe); cobrar(total);
+            card('REMÍS · +$' + total, job.name, falta > 0 ? (golpe ? '"Llegamos… pero me dejaste la cadera en la esquina."' : '"¡Un lujo! Tomá, para el tereré."') : '"Tarde, pero llegamos. La próxima voy caminando."', 5);
+            endJob(true);
+          }
+        }
+      } else {
+        jobEl.innerHTML = 'REPARTO · pedido <em>' + (job.total - job.left + 1) + '/' + job.total + '</em> · ' + Math.round(d / m2px(1)) + ' m · ' + (falta ? falta + ' s' : '<em>¡se enfría!</em>');
+        if (d < 30 && spd < 14) {
+          const n = 60 + (falta > 0 ? falta * 6 : 0); job.pay += n; cobrar(n); job.left--;
+          if (job.left <= 0) { card('REPARTO · +$' + job.pay, 'Canasto vacío', 'Cinco de cinco. La patrona dice que mañana hay más.', 5); endJob(true); return; }
+          C.showMsg('ENTREGADO · +$' + n, 1.5); nextDrop();
+        }
+      }
+      if (job) jobEl.style.display = 'block';
+    }
+
+    // ------------------------------------------------------------ cuaderno
+    let bookOn = false;
+    function book(on) {
+      bookOn = on; bookEl.style.display = on ? 'flex' : 'none'; if (!on) return;
+      const nl = Object.keys(S.lugares).length, nc = Object.keys(S.chipas).length;
+      bookEl.innerHTML = '<div><h2>Cuaderno de Corrientes</h2><p>🥯 Chipás de oro: <b>' + nc + '/' + CHIPAS.length + '</b> · Changas hechas: <b>' + S.changas + '</b> · Ganado en changas: <b>$' + S.ganado + '</b></p>' +
+        '<p style="opacity:.75">T: changa (auto = remís, moto = reparto) · ENTER junto a una vendedora: chipá · G o ESC: cerrar</p>' +
+        '<h3>LUGARES · ' + nl + '/' + LUGARES.length + '</h3>' +
+        LUGARES.map(l => S.lugares[l.id] ? '<div class="l"><b>' + l.name + '</b>' + l.text + '</div>' : '<div class="l no"><b>???</b>Todavía no pasaste por acá.</div>').join('') + '</div>';
+    }
+    C.hooks.keydown.push(e => {
+      if (bookOn) { if (e.code === 'KeyG' || e.code === 'Escape' || e.code === 'Enter') book(false); return true; }
+      if (e.repeat || busy()) return false;
+      if (e.code === 'KeyG') { book(true); return true; }
+      if (e.code === 'KeyT') { if (job) endJob(false, 'CHANGA CANCELADA'); else startJob(); return true; }
+      return false;
+    });
+
+    // ------------------------------------------------------------ ciclo
+    let slow = 0, tip = 25;
+    C.hooks.update.push(dt => {
+      reloj(dt); changa(dt); charla(dt);
+      slow -= dt; if (slow <= 0) { slow = 0.35; lugares(); objetos(); despoblar(); }
+      if (tip > 0) { tip -= dt; if (tip <= 0 && !busy()) card('CIUDAD VIVA', 'Hay cosas para hacer', 'Con <b style="display:inline;font-size:14px">T</b> arriba de un auto hacés de remís (en moto, reparto). Buscá los 40 chipás de oro y los lugares con historia. <b style="display:inline;font-size:14px">G</b> abre el cuaderno.', 9); }
+    });
+    let last = performance.now();
+    (function raf(now) { // globos y tarjetas siguen aunque el juego esté en pausa
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      drawGlobos(dt);
+      if (cardT > 0) { cardT -= dt; if (cardT <= 0) cardEl.className = ''; }
+      const jugando = C.state === 'play' && !C.modal;
+      clockEl.style.display = jugando ? '' : 'none'; if (!jugando) { jobEl.style.display = 'none'; cardEl.className = ''; }
+      requestAnimationFrame(raf);
+    })(last);
+    { const r = R3(); if (r && r.setDay) r.setDay(S.hora); }
+    C.vida = { S, LUGARES, CHIPAS, VENDEDORAS, setHora: h => { S.hora = h; lastMin = -1; }, say, get job() { return job; }, startJob };
+  }
+  if (window.Chipa) boot(); else addEventListener('chipa-ready', boot);
+})();

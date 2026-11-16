@@ -77,3 +77,21 @@ referencia para modelar a mano (no copiarlas).
 - Afinar la dificultad de las escenas (guardias del túnel y de la Casa de Gobierno) y los tiempos de las misiones.
 - La cámara de la higuera atraviesa algunas paredes.
 - Jugar todas las escenas a mano con el teclado.
+
+## Gráficos v2 y vida de ciudad (rama `graficos-v2`, 15/11/2026)
+
+Hecho:
+- Cámara inclinada 31° mirando desde el sur (se ven las fachadas); lo que tapa al jugador se cala con un tramado.
+- Sin pixelado: antialias 4x, texturas suavizadas, luz de mediodía más limpia.
+- Casas: techo a cuatro aguas (teja) o a dos (chapa), terrazas con parapeto, fachadas en alta, toldos en los comercios.
+- Autos, motos, colectivos, policía y gente en bloques 3D (un solo `InstancedMesh`).
+- `vida.js`: reloj (un día = 24 min) con siesta y noche con faroles, 28 lugares con historia, 40 chipás de oro,
+  vendedoras de chipá, changas libres (T: remís en auto, reparto en moto), vecinos que hablan, cuaderno (G).
+
+Falta:
+- Tipografía del HUD (sigue la pixelada) y botones táctiles para T y G.
+- Ventanas encendidas de noche; los charcos de luz de los faroles casi no se notan.
+- Los edificios emblemáticos (`landmarks.js`) siguen con sus texturas pixeladas.
+- Las escenas 3D y el fútbol no se tocaron.
+- Probar rendimiento en celular y jugar las 10 misiones con la cámara nueva.
+- Revisar los textos de los lugares con alguien de Corrientes (los escribí con datos generales).

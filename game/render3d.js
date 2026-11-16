@@ -662,6 +662,7 @@ window.createRender3D = function (G) {
   // semáforos amarillos (como los de Corrientes) donde OSM marca uno
   const SIGNALS = [];
   for (let i = 0; i + 1 < G.SIGNALS.length; i += 2) SIGNALS.push([(G.SIGNALS[i] + 0.5) * TS, (G.SIGNALS[i + 1] + 0.5) * TS]);
+  let GLOW = [], nightK = 0;
   function furniture(cx, cy, g) {
     const x0 = cx * G.CH, y0 = cy * G.CH, yellow = rgb('#e0c030'), gray = rgb('#7a7a82'), head = rgb('#d8d8d0');
     const RL = G.T_ALL.ROADLIKE;
@@ -672,13 +673,13 @@ window.createRender3D = function (G) {
         const ax = alongX ? 0 : 1, ay = alongX ? 1 : 0;
         obox(g, px, py, 1, 0, 1.5, 1.5, 0, 46, yellow, mul(yellow, 0.75));
         obox(g, px, py, ax, ay, 12, 1, 44, 46, yellow, mul(yellow, 0.8));
-        for (const sg of [1, -1]) box(g, px + ax * 12 * sg - 2.5, py + ay * 12 * sg - 2.5, 41, 5, 5, 3, head, mul(head, 0.7));
+        for (const sg of [1, -1]) { box(g, px + ax * 12 * sg - 2.5, py + ay * 12 * sg - 2.5, 41, 5, 5, 3, head, mul(head, 0.7)); GLOW.push([px + ax * 12 * sg, py + ay * 12 * sg, 40]); }
       } else if (t === G.T_ALL.SIDE && G.hash(tx, ty, 52) < 0.03) {
         let dx = 0, dy = 0;
         if (RL[G.tileAt(tx + 1, ty)]) dx = 1; else if (RL[G.tileAt(tx - 1, ty)]) dx = -1; else if (RL[G.tileAt(tx, ty + 1)]) dy = 1; else if (RL[G.tileAt(tx, ty - 1)]) dy = -1; else continue;
         obox(g, px - dx * 4, py - dy * 4, 1, 0, 1, 1, 0, 38, gray, mul(gray, 0.75));
         obox(g, px + dx * 2, py + dy * 2, dx || 1, dy, dx ? 6 : 1, dx ? 1 : 6, 36, 38, gray, mul(gray, 0.8));
-        box(g, px + dx * 8 - 2, py + dy * 8 - 2, 33, 4, 4, 3, head, mul(head, 0.7));
+        box(g, px + dx * 8 - 2, py + dy * 8 - 2, 33, 4, 4, 3, head, mul(head, 0.7)); GLOW.push([px + dx * 8, py + dy * 8, 32]);
       }
     }
     for (const [sx, sy] of SIGNALS) {
@@ -771,6 +772,25 @@ window.createRender3D = function (G) {
     }
     details(bd, h, pal, plain);
   }
+  // ------------------------------------------------------------ hora del día (la maneja vida.js con setDay)
+  const radial = new T.CanvasTexture(cv(64, 64, g => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }));
+  const glowMat = new T.PointsMaterial({ map: radial, size: 110, color: 0xffe2b0, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
+  const poolMat = new T.MeshBasicMaterial({ map: radial, color: 0xffb060, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false });
+  glowMat.visible = poolMat.visible = false;
+  const NIGHT = { sun: new T.Color(0.62, 0.68, 0.92), sky: new T.Color(0.4, 0.45, 0.66), fog: new T.Color(0.16, 0.2, 0.36) }, WARM = new T.Color(1.0, 0.58, 0.3);
+  const DAY = { sun: LIGHT.sun.clone(), sky: LIGHT.sky.clone(), fog: LIGHT.fog.clone() };
+  const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function setDay(h) { // h: hora, 0 a 24
+    const d = sst(5.5, 7.5, h) * (1 - sst(18.3, 20.3, h)), w = Math.max(0, 1 - Math.abs(h - 6.6) / 1.3, 1 - Math.abs(h - 19.2) / 1.5);
+    sun.color.copy(NIGHT.sun).lerp(DAY.sun, d).lerp(WARM, w * 0.55); sun.intensity = 0.72 + (LIGHT.sunI - 0.72) * d;
+    LIGHT.sun.copy(sun.color).multiplyScalar(0.3 + 0.7 * d);
+    hemi.color.copy(NIGHT.sky).lerp(DAY.sky, d); hemi.intensity = 0.8 + (LIGHT.hemiI - 0.8) * d;
+    LIGHT.fog.copy(NIGHT.fog).lerp(DAY.fog, d).lerp(WARM, w * 0.3);
+    finalMat.uniforms.uFogMax.value = LIGHT.fogMax + 0.05 * (1 - d);
+    const el = (d > 0.03 ? 22 + 26 * Math.sin(Math.PI * sst(5.5, 20.3, h)) : 44) * Math.PI / 180;
+    SUNDIR.set(Math.cos(el) * Math.cos(LIGHT.az), Math.cos(el) * Math.sin(LIGHT.az), Math.sin(el)).normalize();
+    glowMat.opacity = (1 - d) * 0.95; poolMat.opacity = (1 - d) * 0.95; nightK = 1 - d; shadowMat.opacity = nightK * 0.7; glowMat.visible = poolMat.visible = d < 0.97;
+  }
   function buildBlock(cx, cy) {
     const group = new T.Group(), list = BCENT.get(KEY(cx, cy)) || [];
     const geos = {}, getG = k => geos[k] || (geos[k] = Geo()), lines = { pos: [], col: [] };
@@ -778,7 +798,15 @@ window.createRender3D = function (G) {
       if (bd.name && LM[bd.name]) { buildLandmark(bd, bd.name, getG, lines); continue; }
       buildGeneric(bd, getG, lines);
     }
-    furniture(cx, cy, getG('plain'));
+    GLOW = []; furniture(cx, cy, getG('plain'));
+    if (GLOW.length) { // de noche: un halo en cada farol y su charco de luz en el piso
+      const pp = [], gq = Geo();
+      for (const [x, y, z] of GLOW) { pp.push(x, -y, z); const r = 78; quad4(gq, [x - r, y - r, 0.7], [x + r, y - r, 0.7], [x + r, y + r, 0.7], [x - r, y + r, 0.7], [1, 1, 1]); }
+      const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute(pp, 3));
+      const pts = new T.Points(pg, glowMat); pts.matrixAutoUpdate = false; pts.updateMatrix(); pts.renderOrder = 4; group.add(pts);
+      const qg = new T.BufferGeometry(); qg.setAttribute('position', new T.Float32BufferAttribute(gq.pos, 3)); qg.setAttribute('uv', new T.Float32BufferAttribute(gq.uv, 2));
+      const pm = new T.Mesh(qg, poolMat); pm.matrixAutoUpdate = false; pm.updateMatrix(); pm.renderOrder = 3; group.add(pm);
+    }
     for (const k in geos) group.add(toMesh(geos[k], k === 'plain' ? plainMat : k.startsWith('r_') ? roofMat(k.slice(2)) : k.startsWith('lm_') ? lmMat(k.slice(3)) : facMat(k)));
     if (lines.pos.length) group.add(toLines(lines));
     return group;
@@ -1067,7 +1095,7 @@ window.createRender3D = function (G) {
     if (!m) { m = new T.MeshLambertMaterial({ map: nearest(new T.CanvasTexture(c)), alphaTest: 0.5 }); sprMats.set(c, m); }
     return m;
   }
-  const shadowMat = new T.MeshBasicMaterial({ color: 0x000010, transparent: true, opacity: 0.26, depthWrite: false });
+  const shadowMat = new T.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, map: radial }); // de noche: luz de los faros
   const casterMat = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   const casterGeo = new T.BoxGeometry(1, 1, 1); casterGeo.translate(0, 0, 0.5);
   function pool(mat, geo, opts) {
@@ -1207,7 +1235,7 @@ window.createRender3D = function (G) {
   }
   function drawPed(p, o, gun, cop) {
     const z = p.z || 0;
-    if (p.dead) { ent(p.x, p.y, z + 1.3, p.a, true); eDark = 0.8; }
+    if (p.dead && !p.stand) { ent(p.x, p.y, z + 1.3, p.a, true); eDark = 0.8; }
     else ent(p.x, p.y, z, p.a);
     const moving = p._la !== undefined && p._la !== p.anim; p._la = p.anim;
     const sw = p.dead ? 0 : moving ? Math.sin(p.anim * Math.PI / 2) * 0.75 : 0;
@@ -1221,6 +1249,7 @@ window.createRender3D = function (G) {
     if (cop) part(0.9, 0, 10.7, 2.2, 3.3, 0.5, hair, 0.8); // visera
     part(1.56, 0.75, 9.45, 0.12, 0.55, 0.7, C_EYE); part(1.56, -0.75, 9.45, 0.12, 0.55, 0.7, C_EYE);
     if (gun && !p.dead) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
+    if (p.canasto) { part(2.6, 0, 5.2, 2.6, 4.2, 2, colOf('#c89a50')); part(2.6, 0, 6.3, 2.2, 3.8, 0.5, colOf('#f0d090')); } // canasto de chipá
     eDark = 1;
   }
   // ------------------------------------------------------------ cuadro
@@ -1296,6 +1325,7 @@ window.createRender3D = function (G) {
       if (!vis(c.x, c.y)) continue;
       const siren = c.cop && !c.wreck && (c.mode === 'cop' || c === player.car);
       const top = drawCar(c, siren && flash, c === player.car);
+      if (nightK > 0.05 && !c.wreck && (c.mode !== 'phys' || c === player.car)) { const f = c.l / 2 + 24; place(shadows.get(), c.x + Math.cos(c.a) * f, c.y + Math.sin(c.a) * f, (c.z || 0) + 0.9, c.a, 34, 56); }
       if (top) place(sprites.get(sprMat(c.spr)), c.x, c.y, (c.z || 0) + top, c.a, c.w * 0.94, c.l * 0.96);
     }
     for (const p of G.peds) {
@@ -1884,5 +1914,5 @@ window.createRender3D = function (G) {
     if (!c.mesh) return;
     scene.remove(c.mesh); c.mesh.material.dispose(); c.tex.dispose(); c.mesh = null; c.tex = null;
   }
-  return { render, resize, evict, info: () => renderer.info, POST, LIGHT, sun, renderer, scene, camera };
+  return { render, resize, evict, info: () => renderer.info, POST, LIGHT, sun, renderer, scene, camera, setDay };
 };
