@@ -4,7 +4,7 @@
 
 _(carpeta del proyecto: taragui-turbo)_
 
-Juego en **3D de bloques** sobre el **mapa real de Corrientes** (microcentro, Costanera y Puente General Belgrano), visto desde arriba con la cámara inclinada y sin pixelado. Tiene autos, tráfico, peatones, armas, misiones y una ciudad que vive sola: el reloj, la siesta y la noche. Corre en el navegador, sin instalar nada.
+Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente General Belgrano y la Costanera hasta el aeropuerto, el corsódromo y Santa Ana de los Guácaras), visto desde arriba con la cámara inclinada y sin pixelado. Tiene autos, tráfico, peatones, armas, misiones y una ciudad que vive sola: el reloj, la siesta y la noche. Corre en el navegador, sin instalar nada.
 
 ## Jugar
 
@@ -23,7 +23,7 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (microcentro, Co
 | T | changa: en auto, remís · en moto, reparto de chipá |
 | ENTER (a pie, junto a una vendedora) | comprar chipá ($50, cura) |
 | G | cuaderno de la ciudad |
-| M | mapa de la ciudad |
+| M | mapa del centro; otra vez M, el mapa entero hasta Santa Ana |
 | N | sonido on/off |
 | Shift | correr |
 | B | bocina |
@@ -91,7 +91,8 @@ python tools/fetch_buildings.py               # baja las siluetas de edificios d
 python tools/fetch_heights.py                 # alturas reales (Google Open Buildings 2.5D, año 2023) — pip install rasterio
 python tools/fetch_osm_extra.py               # semáforos y direcciones (numeración de los carteles)
 python tools/fetch_wikidata.py                # lugares emblemáticos con foto (para modelarlos de a poco)
-python tools/build_map.py                     # genera game/map.js y data/preview.png — pip install shapely
+python tools/fetch_overture.py                # calles, lagunas y casas de toda la zona hasta Santa Ana (Overture Maps) — pip install pyarrow
+python tools/build_map.py                     # genera game/map.js y data/preview.png — pip install shapely scipy
 ```
 
 Los edificios combinan los ~585 mapeados a mano en OSM con los ~21.800 que Microsoft detectó con IA sobre imágenes
@@ -99,7 +100,14 @@ satelitales (Global ML Building Footprints). Lo que queda dentro de cada manzana
 alguna pileta). Los techos se dibujan con la forma real de cada edificio: chapa, teja, losa o membrana, con tanques de
 agua, aires acondicionados y sombras según una altura estimada (más pisos cerca del centro).
 
-El área está definida en `BBOX` en los tres scripts (si la cambiás mucho, revisá también `QUADKEY` en `fetch_buildings.py`). Escala: 1 tile = 2,25 m (12 px).
+El juego cubre 22,7 × 6,6 km. El área, la escala (1 tile = 2,25 m = 12 px) y la proyección están en `tools/zona.py`.
+`fetch_osm.py`, `fetch_buildings.py` y `fetch_osm_extra.py` siguen bajando solo el centro (el mapa original); lo demás sale de
+`fetch_overture.py`, que junta OpenStreetMap, Microsoft y Google Open Buildings. Los lugares dibujados a mano sobre el centro
+usan las coordenadas del mapa original más `DESPL` (`MAPDATA.despl` en el juego).
+
+Las avenidas de varias calzadas (3 de Abril, Ferré, Centenario, Costanera) no se arman con tiles: cada calzada es una franja de
+ancho parejo alrededor de su eje y el cantero es lo que queda en el medio (`MAPDATA.canteros`, `ave`). Las medias sombras de los
+playones salen de los techos detectados arriba de un estacionamiento (`props.shades`) y las dibuja `game/zonas.js`.
 
 ## Motor 3D
 
@@ -167,4 +175,5 @@ vidrio, el edificio del CIT y la torre "vela" con el techo en diagonal).
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
 Mapa © OpenStreetMap contributors (ODbL). Edificios © Microsoft, Global ML Building Footprints (ODbL).
+Calles y edificios de la zona ampliada: Overture Maps Foundation (ODbL), que incluye Google Open Buildings (CC BY 4.0).
 Alturas: Google Open Buildings 2.5D Temporal (CC BY 4.0). Lugares: Wikidata (CC0).

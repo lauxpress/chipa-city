@@ -30,7 +30,6 @@ BLOCK, ROAD, SIDEWALK, GRASS, WATER, SAND, PEATONAL, BRIDGE, OSMB, PARKING, FOOT
 raw = json.loads(RAW.read_text(encoding="utf8"))
 nodes = {e["id"]: (e["lat"], e["lon"]) for e in raw["elements"] if e["type"] == "node"}
 ways = {e["id"]: e for e in raw["elements"] if e["type"] == "way"}
-rels = [e for e in raw["elements"] if e["type"] == "relation"]
 ways0 = dict(ways)  # las del mapa original: los lugares armados a mano buscan esquinas solo acá (en Santa Ana se repiten nombres)
 
 # Zona ampliada (Overture). Las calles se suman como vías de OSM: comparten coordenadas exactas con las que ya teníamos,
@@ -85,33 +84,6 @@ def is_closed(w):
     return len(w["nodes"]) > 3 and w["nodes"][0] == w["nodes"][-1]
 
 
-def assemble_rings(way_ids):
-    """Une segmentos de un multipolígono en anillos cerrados."""
-    segs = [list(ways[i]["nodes"]) for i in way_ids if i in ways]
-    rings = []
-    while segs:
-        ring = segs.pop()
-        changed = True
-        while ring[0] != ring[-1] and changed:
-            changed = False
-            for k, s in enumerate(segs):
-                if s[0] == ring[-1]:
-                    ring += s[1:]
-                elif s[-1] == ring[-1]:
-                    ring += s[::-1][1:]
-                elif s[-1] == ring[0]:
-                    ring = s[:-1] + ring
-                elif s[0] == ring[0]:
-                    ring = s[::-1][:-1] + ring
-                else:
-                    continue
-                segs.pop(k)
-                changed = True
-                break
-        rings.append([proj(*nodes[n]) for n in ring if n in nodes])
-    return rings
-
-
 img = Image.new("L", (W, H), YARD)  # lo que no es calle ni edificio: patios / terrenos
 dr = ImageDraw.Draw(img)
 
@@ -128,20 +100,10 @@ for a_ in ov["areas"]:
     if a_["c"] == "airport":
         airport = [proj(q[1], q[0]) for q in a_["p"][0][0]]
 ov_water = np.array(_z[0]) > 0; del _z
-_g = np.array(img); _g[ov_water] = WATER; img = Image.fromarray(_g); dr = ImageDraw.Draw(img); del _g
-
-# 1) Río Paraná (multipolígono): agua afuera, islas como vegetación
-for r in rels:
-    if r.get("tags", {}).get("natural") != "water":
-        continue
-    outers = [m["ref"] for m in r["members"] if m["type"] == "way" and m["role"] == "outer"]
-    inners = [m["ref"] for m in r["members"] if m["type"] == "way" and m["role"] == "inner"]
-    for ring in assemble_rings(outers):
-        if len(ring) > 2:
-            dr.polygon(ring, fill=WATER)
-    for ring in assemble_rings(inners):
-        if len(ring) > 2:
-            dr.polygon(ring, fill=GRASS)
+# tierra firme es el pedazo más grande; las islas y la costa del Chaco, monte
+from scipy.ndimage import label as _label
+_lb, _n = _label(~ov_water); _isla = (_lb > 0) & (_lb != np.bincount(_lb.ravel())[1:].argmax() + 1); del _lb
+_g = np.array(img); _g[_isla] = GRASS; _g[ov_water] = WATER; del _isla; img = Image.fromarray(_g); dr = ImageDraw.Draw(img); del _g
 
 GREEN = {("leisure", "park"), ("leisure", "garden"), ("leisure", "pitch"), ("leisure", "playground"),
          ("leisure", "recreation_ground"), ("leisure", "track"), ("landuse", "grass"),
@@ -583,7 +545,7 @@ def dilate(mask, r):
 
 
 # 6) Veredas alrededor de las calles
-road_mask = np.isin(grid, [ROAD, PEATONAL, PARKING])
+road_mask = np.isin(grid, [ROAD, PARKING])
 side = dilate(road_mask, 1) & np.isin(grid, [BLOCK, OSMB, YARD])
 grid[side] = SIDEWALK
 
@@ -1482,7 +1444,15 @@ _px = aero["pista"][0::2]; _py = aero["pista"][1::2]
 notrees = [[round(min(_px) - 45), round(min(_py) - 60), round(max(_px) + 45), round(max(_py) + 60)]]
 _ax = [v for a_ in aero["plataforma"] for v in a_[0::2]]; _ay = [v for a_ in aero["plataforma"] for v in a_[1::2]]
 notrees.append([round(min(_px)), round(min(_ay) - 40), round(max(_ax) + 10), round(max(_ay) + 40)])
-corso = {}
+# corsódromo: el eje de la pista, del portón a la avenida, y los galpones de las comparsas del lado oeste
+corso = {"eje": [round(v, 2) for q in ((-27.4429878, -58.7511824), (-27.4486807, -58.7523097)) for v in proj(*q)],
+         "galpones": [[n_, *(round(v, 2) for v in proj(la_, lo_))] for n_, la_, lo_ in (
+             ("Arandú Beleza", -27.4429, -58.7519), ("Sapucay", -27.4433, -58.7520), ("Ará Berá", -27.4436, -58.7520),
+             ("Agrupaciones Musicales", -27.4442, -58.7521), ("Copacabana", -27.4447, -58.7523))]}
+for i in range(12):
+    t0, t1 = (corso["eje"][k] + (corso["eje"][k + 2] - corso["eje"][k]) * i / 12 for k in (0, 1))
+    t2, t3 = (corso["eje"][k] + (corso["eje"][k + 2] - corso["eje"][k]) * (i + 1) / 12 for k in (0, 1))
+    notrees.append([round(min(t0, t2) - 16), round(t1), round(max(t0, t2) + 16), round(t3)])
 # medias sombras: autos en batería debajo y parantes en las esquinas
 playones, _shade_quads, _r = [], [], random.Random(11)
 for q in shades:
@@ -1538,7 +1508,7 @@ while(p<a.length){x=a[p+3]+=x;y=a[p+4]+=y;p+=5+2*(a[p+2]-1)}M.buildings=a})();
 """
 OUT.parent.mkdir(exist_ok=True)
 data = {
-    "w": W, "h": H, "tileMeters": TILE_M, "bbox": BBOX, "lat0": LAT0, "despl": DESPL,
+    "w": W, "h": H, "tileMeters": TILE_M, "bbox": BBOX, "lat0": LAT0, "despl": DESPL, "centro": [DESPL[0], DESPL[1], W0, H0],
     "tiles": base64.b64encode(bytes(rle)).decode(),
     "nodes": [c for xy in node_xy for c in xy],
     "edges": [v for e in edges for v in e],
