@@ -162,7 +162,8 @@ vidrio, el edificio del CIT y la torre "vela" con el techo en diagonal).
 - `tools/fetch_osm.py`: descarga calles, edificios, plazas, río y puente.
 - `tools/fetch_buildings.py`: descarga las siluetas de edificios de Microsoft para el área.
 - `tools/build_map.py`: rasteriza todo a una grilla de tiles, más la red vial (con mano única/doble) para el tráfico.
-- `game/render3d.js`: motor 3D (edificios, fachadas, puente, sprites).
+- `game/render3d.js`: motor 3D (edificios, fachadas, sprites).
+- `game/costanera.js`, `game/puente.js`, `game/lugares.js`: la defensa costera, el Puente Belgrano y los lugares armados a mano.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
 Mapa © OpenStreetMap contributors (ODbL). Edificios © Microsoft, Global ML Building Footprints (ODbL).

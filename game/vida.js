@@ -410,7 +410,7 @@
       Promise.resolve(p.play()).then(r => { if (C.modal) C.closeModal(); if (r && r.ok) { cobrar(60); C.showMsg('¡GANASTE! · +$60', 2.5); } else C.showMsg('OTRA VEZ SERÁ', 2); }).catch(e => { console.error(e); if (C.modal) C.closeModal(); }); return true;
     });
     // gente esperando el colectivo en la dársena del Puerto
-    const COLA = []; if (L3) for (let k = 0; k < 7; k++) COLA.push({ x: (1493.5 + k * 2.6) * TS, y: (471.6 + k * 0.26) * TS, vx: 0, vy: 0, z: 0, a: Math.PI / 2 + (k % 3 - 1) * 0.5, dead: true, stand: true, vida: true, anim: 0, state: 'walk', t: 1e9, flee: 0, fx: 0, fy: 0, spr: C.pedSprites(C.randomOutfit()) });
+    const COLA = []; if (L3) for (let k = 0; k < 7; k++) COLA.push({ x: L3.terminal.x + (k * 2.6 - 8) * TS, y: L3.terminal.y + (k * 0.26 + 1.6) * TS, vx: 0, vy: 0, z: 0, a: Math.PI / 2 + (k % 3 - 1) * 0.5, dead: true, stand: true, vida: true, anim: 0, state: 'walk', t: 1e9, flee: 0, fx: 0, fy: 0, spr: C.pedSprites(C.randomOutfit()) });
     // aviso al pasar por un taller o una picada
     let avisoT = 0;
     function avisos(dt) {
