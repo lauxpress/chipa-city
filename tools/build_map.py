@@ -150,8 +150,30 @@ for a_ in ov["areas"]:
 for _, at, pts in sorted(areas, key=lambda a: -a[0]):
     dr.polygon(pts, fill=at)
 
-# las lagunas mandan sobre los bañados y reservas de la zona nueva
-_g = np.array(img); ov_water[OY:OY + H0, OX:OX + W0] = False; _g[ov_water & (_g != SAND)] = WATER; img = Image.fromarray(_g); dr = ImageDraw.Draw(img); del _g, ov_water
+# el río y las lagunas mandan sobre los bañados y reservas (sus polígonos llegan cortados en línea recta y tapaban el Paraná)
+_g = np.array(img); _g[ov_water & (_g != SAND)] = WATER; img = Image.fromarray(_g); dr = ImageDraw.Draw(img); del _g
+
+# Donde no van las casas de relleno: los lugares armados a mano en lugares.js (zonas) y el paseo entre la Costanera y el río
+from scipy.ndimage import distance_transform_edt as _edt
+_ni = Image.new("L", (W0, H0), 0); _nd = ImageDraw.Draw(_ni); _ci = Image.new("L", (W0, H0), 1); _cd = ImageDraw.Draw(_ci)
+for w in ways.values():
+    t = w.get("tags", {})
+    if t.get("highway") in ("trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "service", "pedestrian") and not t.get("bridge"):
+        pts = [(x - OX, y - OY) for x, y in way_pts(w)]
+        if len(pts) > 1:
+            _nd.line(pts, fill=1, width=3)
+            if t.get("name", "").startswith("Avenida Costanera"):
+                _cd.line(pts, fill=0, width=3)
+_wat = ov_water[OY:OY + H0, OX:OX + W0]
+_lib = ~(np.array(_ni) > 0) & (_edt(np.array(_ci)) < 34) & (_edt(~_wat) < 34)
+_lb, _n = _label(_lib | _wat); _big = np.bincount(_lb[_wat]).argmax()   # lo que toca el río sin cruzar una calle
+NOFILL = np.zeros((H, W), bool); NOFILL[OY:OY + H0, OX:OX + W0] = (_lb == _big) & ~_wat
+_zi = Image.new("L", (W, H), 0)
+for z_ in ([(1336, 459), (1355, 422), (1377, 420), (1372, 440), (1357, 459)], [(1462, 440), (1520, 440), (1520, 478), (1462, 474)],
+           [(752, 846), (772, 836), (796, 838), (808, 846), (808, 862), (797, 882), (770, 880), (752, 872)]):
+    ImageDraw.Draw(_zi).polygon([(x + OX, y + OY) for x, y in z_], fill=1)
+NOFILL |= np.array(_zi) > 0
+del ov_water, _lb, _lib, _wat, _zi
 
 # 3) Edificios: los de OSM (mapeados a mano) + los de Microsoft (detectados del satélite)
 osm_polys, osm_levels, osm_names, osm_ids = [], [], [], []
@@ -202,7 +224,7 @@ if MSB.exists():
         ms_polys.append(pts)
     # las casas que faltan: Microsoft y Google (vía Overture) que no se superponen con lo que ya hay
     have = _STree(_osm_shapes + [g for g in (_SPoly(q).buffer(0) for q in ms_polys) if not g.is_empty]); hs = have.geometries
-    n0 = len(ms_polys); filled = 0
+    n0 = len(ms_polys); filled = nofill = 0
     for src, fl, nm, cls, ring in ov["buildings"]:
         if src == 0:
             continue
@@ -212,11 +234,13 @@ if MSB.exists():
         g = _SPoly(pts).buffer(0)
         if g.is_empty or g.area * TILE_M ** 2 < 14:
             continue
+        if NOFILL[min(H - 1, int(g.centroid.y)), min(W - 1, max(0, int(g.centroid.x)))]:
+            nofill += 1; continue
         if sum(g.intersection(hs[i]).area for i in have.query(g)) > 0.12 * g.area:
             continue
         mdr.polygon(pts, fill=1); ms_polys.append(pts)
         filled += OX <= pts[0][0] < OX + W0 and OY <= pts[0][1] < OY + H0
-    print("edificios: centro", n0, "+ casas que faltaban", filled, "+ zona nueva", len(ms_polys) - n0 - filled, "+ OSM zona nueva", osm_ov)
+    print("edificios: centro", n0, "+ casas que faltaban", filled, "+ zona nueva", len(ms_polys) - n0 - filled, "+ OSM zona nueva", osm_ov, "sin relleno (costa y lugares a mano):", nofill)
     grid[(np.array(mimg) > 0) & (grid == YARD)] = BLOCK
     grid[(np.array(mimg) > 0) & (grid == FOOTPATH)] = BLOCK
 
