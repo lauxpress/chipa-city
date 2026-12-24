@@ -69,6 +69,16 @@ Nadie hace commits: el orquestador integra y commitea. Si necesitás algo de un 
 
 Las misiones los llaman por id; el módulo devuelve una Promise con el resultado.
 
+**Misiones que se encuentran** (`game/secretas.js`, 5): no figuran en la lista de misiones. Aparecen al pasar cerca de quien
+te espera, quedan con ★ en el mapa, en el cuaderno (G) y en Minijuegos, y se guardan en `vida.S.secretas`. Escenas: `carcel`,
+`pesca`, `cementerio`, `changos`; la quinta es el caminante, que anda por la red de calles (personaje inventado: no ponerle
+nombre ni rasgos de nadie real). El cementerio y el shopping se ubican con `MAPDATA.poi.cementerio` y `MAPDATA.poi.centenario`
+(o por el nombre del edificio o lugar); mientras el mapa no los tenga, esas dos se juegan desde Minijuegos.
+
+Opciones al registrar una escena: `smooth: true` (resolución completa y tipografía del HUD nuevo), `correr: true` (stick a
+fondo = SHIFT) y `touch: { big, small }` (botones propios en el celular). `st.panel(w, h, draw(g, t), key(code))` abre una
+lámina 2D (nota, candado) y resuelve cuando `key` devuelve `true`.
+
 `Chipa.scenes.play(id, opts)` → `Promise<{ok: boolean, score?, data?}>` (scenes.js)
 
 | id | Qué es | Vista |
