@@ -164,7 +164,7 @@
 <canvas id="screen"></canvas>
 <canvas id="screen3d"></canvas>
 <div class="hud" id="street"></div>
-<div class="hud" id="hint">ENTER: subir/bajar · M: mapa · T: changa · G: cuaderno · H: ayuda</div>
+<div class="hud" id="hint">ENTER: subir/bajar · T: changa · M: mapa · ESC: menú</div>
 <div class="hud" id="score">$0</div>
 <div class="hud" id="wanted"></div>
 <div class="hud" id="weapon"></div>
@@ -179,13 +179,12 @@
   <h1><img src="logo.svg" alt="CHIPA CITY"></h1>
   <div class="sub">Mapa real de Corrientes · ciudad viva</div>
   <div class="keys">
-    <b>FLECHAS / WASD</b> caminar · manejar<br>
-    <b>ENTER / F</b> robar auto · bajarse<br>
-    <b>ESPACIO</b> disparar (a pie) · freno de mano (en auto)<br>
-    <b>Q / E</b> cambiar arma<br>
-    <b>CANA</b> si hacés lío te busca la cana: perdelos 8 segundos para bajar una estrella<br>
-    <b>T</b> empezar / dejar una changa (remís en auto, reparto en moto) · <b>G</b> cuaderno<br>
-    <b>M</b> mapa de la ciudad · <b>N</b> sonido · <b>H</b> esta ayuda
+    <b>FLECHAS / WASD</b> caminar · manejar &nbsp; <b>SHIFT</b> correr<br>
+    <b>ENTER / F</b> subir a un auto · bajarse · hablar<br>
+    <b>ESPACIO</b> disparar (apunta solo) · freno de mano (en auto) &nbsp; <b>B</b> bocina<br>
+    <b>CANA</b> si hacés lío te busca: perdelos 8 segundos o pintá el auto en un taller<br>
+    <b>T</b> changa (remís en auto, reparto en moto) · <b>G</b> cuaderno · <b>TAB</b> misiones<br>
+    <b>M</b> mapa · <b>ESC</b> menú y minijuegos · <b>H</b> esta ayuda
   </div>
   <div class="start">PRESIONÁ ENTER PARA EMPEZAR</div>
   <div class="credit">Mapa © OpenStreetMap contributors · Edificios © Microsoft (ODbL) · Alturas: Google Open Buildings (CC BY 4.0)</div>
@@ -201,6 +200,7 @@
 <script src="futbol.js"></script>
 <script src="missions.js"></script>
 <script src="vida.js"></script>
+<script src="menu.js"></script>
 <script src="touch.js"></script>
 </body>
 </html>

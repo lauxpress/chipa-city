@@ -237,6 +237,9 @@
     let job = null, marker = null;
     const NOMBRES = ['Doña Chela', 'El Tano', 'La Negra', 'Don Abundio', 'Mabel', 'El Cabezón', 'Ña Tomasa', 'El Profe', 'Yoli', 'El Rulo', 'La Tere', 'Don Cosme'];
     const HUMOR = [['apurado', 0.8, '¡Dale que llego tarde!'], ['tranqui', 1.25, 'Sin apuro, chamigo.'], ['charlatán', 1, '¿Vos sabés lo que le pasó a mi cuñado?'], ['mareado', 1.1, 'Despacito en las curvas, eh.']];
+    function vereda(x, y) { const q = nearWalk(x, y, 9); return q || [x, y]; }
+    function pasajeroEspera(x, y) { const q = vereda(x, y), p = C.makePed(q[0], q[1], C.randomOutfit()); p.dead = true; p.stand = true; p.vida = true; p.a = Math.atan2(y - q[1], x - q[0]); return p; }
+    function sacar(p) { const k = C.peds.indexOf(p); if (k >= 0) C.peds.splice(k, 1); }
     function setMarker(x, y, color, label) {
       if (marker) { const k = C.markers.indexOf(marker); if (k >= 0) C.markers.splice(k, 1); marker = null; }
       if (x !== undefined) { marker = { x, y, color, label, r: 12 }; C.markers.push(marker); }
@@ -266,6 +269,7 @@
         const q = destino(c.x, c.y, 60, 260); if (!q) { C.showMsg('NO HAY PASAJEROS POR ACÁ', 2); return; }
         const h = pick(HUMOR);
         job = { kind: 'remis', fase: 'buscar', name: pick(NOMBRES), humor: h, x: q[0], y: q[1], t: 0 };
+        job.pax = null; job.outfit = 1;
         setMarker(q[0], q[1], '#30c0e8', 'PASAJERO');
         card('CHANGA', 'Remís', job.name + ' pidió un auto en ' + lugarDe(q[0], q[1]) + '. <b style="display:inline;font-size:14px">T</b> para dejar.', 5);
       }
@@ -277,7 +281,7 @@
       setMarker(q[0], q[1], '#f0c030', 'PEDIDO');
     }
     function endJob(ok, msg) {
-      setMarker(); jobEl.style.display = 'none';
+      setMarker(); jobEl.style.display = 'none'; if (job && job.pax) { sacar(job.pax); job.pax = null; }
       if (ok) { S.changas++; save(); }
       if (msg) C.showMsg(msg, 3);
       job = null;
@@ -292,7 +296,10 @@
       if (job.kind === 'remis') {
         if (job.fase === 'buscar') {
           jobEl.innerHTML = 'REMÍS · buscá a <em>' + job.name + '</em> · ' + Math.round(d / m2px(1)) + ' m';
+          if (d < 700 && (!job.pax || !C.peds.includes(job.pax))) job.pax = pasajeroEspera(job.x, job.y);
+          if (d < 60 && spd > 25 && job.pax && !job.hola) { job.hola = 1; say(job.pax, '¡Acá, acá!', 2); }
           if (d < 34 && spd < 25) {
+            if (job.pax) { sacar(job.pax); job.pax = null; }
             const q = destino(c.x, c.y, 250, 800); if (!q) { endJob(false); return; }
             job.fase = 'llevar'; job.dist = Math.sqrt(d2(c.x, c.y, q[0], q[1])); job.x = q[0]; job.y = q[1]; job.t = 0; job.hp0 = c.hp;
             job.limit = (14 + job.dist / m2px(8)) * job.humor[1];
@@ -302,8 +309,9 @@
         } else {
           jobEl.innerHTML = 'REMÍS · llevá a <em>' + job.name + '</em> · ' + Math.round(d / m2px(1)) + ' m · ' + (falta ? falta + ' s' : '<em>¡tarde!</em>');
           if (d < 34 && spd < 25) {
-            const base = Math.round(job.dist / m2px(1) * 0.9), prop = falta > 0 ? Math.round(base * 0.5) : 0, golpe = Math.max(0, Math.round((job.hp0 - c.hp) * 4));
+            const base = 40 + Math.round(job.dist / m2px(1) * 0.28), prop = falta > 0 ? Math.round(base * 0.5) : 0, golpe = Math.max(0, Math.round((job.hp0 - c.hp) * 2.5));
             const total = Math.max(40, base + prop - golpe); cobrar(total);
+            { const q = vereda(c.x, c.y), p = C.makePed(q[0], q[1], C.randomOutfit()); p.t = 3; say(p, falta > 0 ? '¡Gracias, che!' : 'Por fin…', 2.5); }
             card('REMÍS · +$' + total, job.name, falta > 0 ? (golpe ? '"Llegamos… pero me dejaste la cadera en la esquina."' : '"¡Un lujo! Tomá, para el tereré."') : '"Tarde, pero llegamos. La próxima voy caminando."', 5);
             endJob(true);
           }
@@ -311,12 +319,85 @@
       } else {
         jobEl.innerHTML = 'REPARTO · pedido <em>' + (job.total - job.left + 1) + '/' + job.total + '</em> · ' + Math.round(d / m2px(1)) + ' m · ' + (falta ? falta + ' s' : '<em>¡se enfría!</em>');
         if (d < 34 && spd < 80) {
-          const n = 60 + (falta > 0 ? Math.min(60, Math.round(falta * 1.5)) : 0); job.pay += n; cobrar(n); job.left--;
+          const n = 35 + (falta > 0 ? Math.min(35, falta) : 0); job.pay += n; cobrar(n); job.left--;
           if (job.left <= 0) { card('REPARTO · +$' + job.pay, 'Canasto vacío', 'Cinco de cinco. La patrona dice que mañana hay más.', 5); endJob(true); return; }
           C.showMsg('ENTREGADO · +$' + n, 1.5); nextDrop();
         }
       }
       if (job) jobEl.style.display = 'block';
+    }
+
+    // ------------------------------------------------------------ talleres: arreglan y pintan el auto; pintado, la cana te pierde
+    const G = C.graph, esquina = (x, y) => { const n = C.nearestNode(x, y); return [G.nx[n], G.ny[n]]; };
+    const enCalle = (x, y) => { // punto sobre el cordón de la calle más cercana
+      const e = C.nearestDriveEdge(x, y), s = Math.max(30, Math.min(G.elen[e] - 30, (x - G.nx[G.ea[e]]) * G.edx[e] + (y - G.ny[G.ea[e]]) * G.edy[e])), q = C.lanePoint(e, s, 1); return q;
+    };
+    const TALLERES = [];
+    { const est = bldXY('Estación de servicio (techo)'); if (est) TALLERES.push({ name: 'Estación de servicio', x: est[0], y: est[1] }); }
+    for (const [name, pl] of [['Taller El Rulo', 'Plaza Independencia'], ['Taller Tres Hermanos', 'Plaza Libertad'], ['Chapa y Pintura Don Cosme', 'Plaza Teniente Pedro Aramburu'], ['Taller La Bujía', 'Plaza Torrent']]) {
+      const q = placeXY(pl); if (!q) continue; const p = enCalle(q[0] + 90, q[1] + 60); TALLERES.push({ name, x: p[0], y: p[1] });
+    }
+    for (const t of TALLERES) C.icons.push({ x: t.x, y: t.y, color: '#ff9f3f', ch: 'T', name: t.name });
+    const PINTURA = ['#c83c3c', '#3c6cc8', '#e8e8e8', '#3c9a5a', '#d8b03c', '#8a3cc8', '#5ab0d0', '#e07830'];
+    const cercaDe = (l, r) => { const o = pos(); return l.find(t => d2(o.x, o.y, t.x, t.y) < r * r); };
+    C.hooks.interact.push(car => {
+      if (!car || busy() || job || car.type === 'bus') return false;
+      const t = cercaDe(TALLERES, 46); if (!t || Math.hypot(car.vx, car.vy) > 30) return false;
+      const lv = C.wantedLevel(), roto = car.hp < 97; if (!roto && !lv) return false;
+      const cost = 60 + Math.round((100 - car.hp) * 1.2) + lv * 90;
+      if (P.score < cost) { C.showMsg('EL ARREGLO SALE $' + cost, 2); return true; }
+      if (lv && C.cars.some(c => c.mode === 'cop' && !c.wreck && d2(c.x, c.y, car.x, car.y) < 300 * 300)) { C.showMsg('CON LA CANA MIRANDO NO', 2); return true; }
+      P.score -= cost; C.fixCar(car, pick(PINTURA)); if (lv) C.clearPolice(); C.savePlayer();
+      beep(300, 0.1); setTimeout(() => beep(450, 0.1), 120); setTimeout(() => beep(600, 0.16), 240);
+      card('TALLER · −$' + cost, t.name, lv ? '"Quedó otro auto. Yo a vos no te vi."' : '"Un chapazo por acá, una manito de pintura… joya."', 4); return true;
+    });
+    C.hooks.horn.push(c => { // bocinazo al Gauchito: es saludo y es pedido
+      const g = LUGARES.find(l => l.id === 'gauchito'); if (!g || d2(c.x, c.y, g.x, g.y) > 170 * 170 || S.gauchito === Math.floor(S.hora / 6)) return;
+      S.gauchito = Math.floor(S.hora / 6); save(); P.hp = 100; c.hp = Math.min(100, c.hp + 25); card('BOCINAZO', 'Gauchito Gil', 'Lo saludaste al pasar. Hoy manejás protegido.', 4);
+    });
+
+    // ------------------------------------------------------------ picadas: contrarreloj por la ciudad, con medallas y récord
+    const PICADAS = [
+      ['costanera', 'Vuelta de la Costanera', ['Parque Mitre', 'Paseo Punta San Sebastián', 'Paseo Punta Tacurú', 'Parque Cambá Cuá', 'Paseo Arazaty']],
+      ['plazas', 'La de las plazas', ['Plaza La Cruz', 'Plaza Juan Torres de Vera y Aragón', 'Plaza 25 de Mayo', 'Plaza Cabral', 'Plaza Torrent', 'Plaza La Cruz']],
+      ['avenidas', 'Picada de las avenidas', ['Plaza Libertad', 'Plaza España', 'Plazoleta Evita', 'Plaza Independencia', 'Plaza de los Inmigrantes']],
+    ].map(([id, name, pl]) => {
+      const pts = pl.map(placeXY).filter(Boolean).map(q => esquina(q[0], q[1])); let L = 0;
+      for (let i = 1; i < pts.length; i++) { const p = C.findPath(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]); if (p) for (let k = 1; k < p.length; k++) L += Math.hypot(G.nx[p[k]] - G.nx[p[k - 1]], G.ny[p[k]] - G.ny[p[k - 1]]); }
+      return { id, name, pts, x: pts.length ? pts[0][0] : 0, y: pts.length ? pts[0][1] : 0, oro: Math.round(L / 128), plata: Math.round(L / 100), bronce: Math.round(L / 76) };
+    }).filter(p => p.pts.length > 2);
+    for (const p of PICADAS) C.icons.push({ x: p.x, y: p.y, color: '#e86aa0', ch: 'P', name: p.name });
+    if (!S.picadas) S.picadas = {};
+    let race = null;
+    function endRace(msg) { race = null; setMarker(); jobEl.style.display = 'none'; if (msg) C.showMsg(msg, 2.5); }
+    C.hooks.interact.push(car => {
+      if (!car || busy() || job || race || C.wantedLevel()) return false;
+      const p = cercaDe(PICADAS, 60); if (!p || Math.hypot(car.vx, car.vy) > 30) return false;
+      race = { p, i: 1, t: -3, car, n: 4 }; setMarker(p.pts[1][0], p.pts[1][1], '#e86aa0', 'CONTROL');
+      const r = S.picadas[p.id]; card('PICADA', p.name, 'Oro ' + p.oro + ' s · Plata ' + p.plata + ' s · Bronce ' + p.bronce + ' s' + (r ? ' · Tu récord: ' + r.toFixed(1) + ' s' : ''), 4); return true;
+    });
+    function picada(dt) {
+      if (!race) return;
+      if (busy() || P.dead || P.car !== race.car) { endRace('PICADA CANCELADA'); return; }
+      race.t += dt; const c = race.car, p = race.p;
+      if (race.t < 0) { const n = Math.ceil(-race.t); c.vx = c.vy = 0; if (n !== race.n) { race.n = n; C.showMsg(String(n), 0.9); beep(440, 0.12); } return; }
+      if (race.n) { race.n = 0; C.showMsg('¡DALE!', 1); beep(880, 0.25); }
+      const q = p.pts[race.i], d = Math.sqrt(d2(c.x, c.y, q[0], q[1]));
+      jobEl.style.display = 'block'; jobEl.innerHTML = p.name.toUpperCase() + ' · <em>' + race.t.toFixed(1) + ' s</em> · control ' + race.i + '/' + (p.pts.length - 1) + ' · ' + Math.round(d / m2px(1)) + ' m';
+      if (d > 62) { if (race.t > p.bronce * 2.5) endRace('SE HIZO TARDE'); return; }
+      race.i++; beep(700 + race.i * 60, 0.1);
+      if (race.i < p.pts.length) { setMarker(p.pts[race.i][0], p.pts[race.i][1], '#e86aa0', 'CONTROL'); return; }
+      const t = race.t, m = t <= p.oro ? ['ORO', 400] : t <= p.plata ? ['PLATA', 220] : t <= p.bronce ? ['BRONCE', 110] : ['LLEGASTE', 30], old = S.picadas[p.id], rec = !old || t < old;
+      if (rec) S.picadas[p.id] = t; save(); endRace(); cobrar(m[1]);
+      card('PICADA · +$' + m[1], m[0] + ' · ' + t.toFixed(1) + ' s', rec ? '¡Récord nuevo!' : 'Tu récord sigue en ' + old.toFixed(1) + ' s.', 6);
+    }
+    // aviso al pasar por un taller o una picada
+    let avisoT = 0;
+    function avisos(dt) {
+      avisoT -= dt; if (avisoT > 0 || job || race || busy() || !P.car || Math.hypot(P.car.vx, P.car.vy) > 90) return;
+      const t = cercaDe(TALLERES, 60), p = cercaDe(PICADAS, 70);
+      if (t && (P.car.hp < 97 || C.wantedLevel())) { avisoT = 6; C.showMsg('ENTER: TALLER · $' + (60 + Math.round((100 - P.car.hp) * 1.2) + C.wantedLevel() * 90), 2.4); }
+      else if (p && !C.wantedLevel()) { avisoT = 8; C.showMsg('ENTER: ' + p.name.toUpperCase(), 2.4); }
     }
 
     // ------------------------------------------------------------ cuaderno
@@ -325,7 +406,8 @@
       bookOn = on; bookEl.style.display = on ? 'flex' : 'none'; if (!on) return;
       const nl = Object.keys(S.lugares).length, nc = Object.keys(S.chipas).length;
       bookEl.innerHTML = '<div><h2>Cuaderno de Corrientes</h2><p>🥯 Chipás de oro: <b>' + nc + '/' + CHIPAS.length + '</b> · Changas hechas: <b>' + S.changas + '</b> · Ganado en changas: <b>$' + S.ganado + '</b></p>' +
-        '<p style="opacity:.75">T: changa (auto = remís, moto = reparto) · ENTER junto a una vendedora: chipá · G o ESC: cerrar</p>' +
+        '<p style="opacity:.75">T: changa (auto = remís, moto = reparto) · ENTER junto a una vendedora: chipá · En el mapa: <b>T</b> taller, <b>P</b> picada · G o ESC: cerrar</p>' +
+        '<h3>PICADAS</h3>' + PICADAS.map(p => '<div class="l' + (S.picadas[p.id] ? '' : ' no') + '"><b>' + p.name + '</b>' + (S.picadas[p.id] ? 'Récord ' + S.picadas[p.id].toFixed(1) + ' s · ' : '') + 'oro ' + p.oro + ' s, plata ' + p.plata + ' s, bronce ' + p.bronce + ' s</div>').join('') +
         '<h3>LUGARES · ' + nl + '/' + LUGARES.length + '</h3>' +
         LUGARES.map(l => S.lugares[l.id] ? '<div class="l"><b>' + l.name + '</b>' + l.text + '</div>' : '<div class="l no"><b>???</b>Todavía no pasaste por acá.</div>').join('') + '</div>';
     }
@@ -334,14 +416,14 @@
       if (e.repeat) return false;
       if (busy()) { if (e.code === 'KeyT' && C.missions && C.missions.active && !C.modal) C.showMsg('TERMINÁ LA MISIÓN PRIMERO', 2); return false; }
       if (e.code === 'KeyG') { book(true); return true; }
-      if (e.code === 'KeyT') { if (job) endJob(false, 'CHANGA CANCELADA'); else startJob(); return true; }
+      if (e.code === 'KeyT') { if (race) endRace('PICADA CANCELADA'); else if (job) endJob(false, 'CHANGA CANCELADA'); else startJob(); return true; }
       return false;
     });
 
     // ------------------------------------------------------------ ciclo
     let slow = 0, tip = 25;
     C.hooks.update.push(dt => {
-      reloj(dt); changa(dt); charla(dt); recoger();
+      reloj(dt); changa(dt); picada(dt); avisos(dt); charla(dt); recoger();
       slow -= dt; if (slow <= 0) { slow = 0.35; lugares(); objetos(); despoblar(); }
       if (tip > 0) { tip -= dt; if (tip <= 0 && !busy()) card('CIUDAD VIVA', 'Hay cosas para hacer', 'Con <b style="display:inline;font-size:14px">T</b> arriba de un auto hacés de remís (en moto, reparto). Buscá los 40 chipás de oro y los lugares con historia. <b style="display:inline;font-size:14px">G</b> abre el cuaderno.', 9); }
     });
@@ -357,7 +439,7 @@
       requestAnimationFrame(raf);
     })(last);
     { const r = R3(); if (r && r.setDay) r.setDay(S.hora); }
-    C.vida = { S, LUGARES, CHIPAS, VENDEDORAS, setHora: h => { S.hora = h; lastMin = -1; }, say, get job() { return job; }, startJob };
+    C.vida = { TALLERES, PICADAS, get race() { return race; }, S, LUGARES, CHIPAS, VENDEDORAS, setHora: h => { S.hora = h; lastMin = -1; }, say, get job() { return job; }, startJob };
   }
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot);
 })();

@@ -119,7 +119,7 @@
   const inCar = () => !!(window.Chipa && Chipa.player && Chipa.player.car);
   const LAYOUTS = {
     world: { big: [['Space', () => inCar() ? 'FRENO' : 'TIRO'], ['Enter', () => inCar() ? 'BAJAR' : 'SUBIR']],
-             small: [['Tab', 'MISIÓN'], ['KeyM', 'MAPA'], ['KeyQ', 'ARMA-'], ['KeyE', 'ARMA+'], ['Escape', 'ESC'],
+             small: [['Tab', 'MISIÓN'], ['KeyM', 'MAPA'], ['KeyQ', 'ARMA-'], ['KeyE', 'ARMA+'], ['Escape', 'MENÚ'],
              // vida.js: T empieza/deja una changa, G abre el cuaderno (solo en el modo normal)
              ['KeyT', 'CHANGA', 'vida'], ['KeyG', 'CUADERNO', 'vida']] },
     scene: { big: [['Space', 'ACCIÓN'], ['Enter', 'OK']],

@@ -68,9 +68,10 @@ window.createRender3D = function (G) {
     const f = nearestF ? T.NearestFilter : T.LinearFilter;
     return new T.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { minFilter: f, magFilter: f, type: RT_TYPE, depthBuffer: false, stencilBuffer: false });
   }
-  let rtScene = null, rtVol = null, rtB = [], devW = 1, devH = 1, inW = 1, inH = 1, pixK = 1;
+  let rtScene = null, rtLight = null, rtVol = null, rtB = [], devW = 1, devH = 1, inW = 1, inH = 1, pixK = 1;
   function makeTargets() {
-    for (const r of [rtScene, rtVol, ...rtB]) if (r) r.dispose();
+    for (const r of [rtScene, rtLight, rtVol, ...rtB]) if (r) r.dispose();
+    rtLight = rt(Math.ceil(inW * 0.6), Math.ceil(inH * 0.6));
     rtScene = new T.WebGLRenderTarget(inW, inH, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, type: RT_TYPE, stencilBuffer: false, samples: GL2 ? POST.msaa : 0 });
     rtScene.depthTexture = new T.DepthTexture(inW, inH);
     rtScene.depthTexture.type = T.UnsignedIntType;
@@ -151,11 +152,12 @@ window.createRender3D = function (G) {
     }`, { tSrc: { value: null }, uDir: { value: new T.Vector2() } });
   const finalMat = fsMat(`
     varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS}
-    uniform sampler2D tScene, tVol, tB1, tB2; uniform vec2 uIn; uniform float uPix;
+    uniform sampler2D tScene, tVol, tB1, tB2, tLight; uniform float uLit; uniform vec2 uIn; uniform float uPix;
     uniform vec3 uFogCol; uniform float uFogMax, uFogH, uBloom, uClouds, uVig, uExp, uVolOn;
     void main() {
       vec2 ip = floor(gl_FragCoord.xy / uPix) + 0.5, uv = ip / uIn;
       vec3 col = texture2D(tScene, uv).rgb;
+      if (uLit > 0.0) col += (col * 0.92 + 0.012) * texture2D(tLight, uv).rgb * uLit;
       float vz; vec3 wp = worldAt(uv, vz);
       float h = clamp(wp.z, 0.0, 2000.0);
       // sombras de nubes que pasan (solo donde pega el sol)
@@ -180,9 +182,48 @@ window.createRender3D = function (G) {
       col *= 1.0 - uVig * smoothstep(0.25, 0.85, length(q));
       col += (ign(gl_FragCoord.xy) - 0.5) / 255.0;
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-    }`, { ...shadowUniforms(), ...camUniforms(), tScene: { value: null }, tVol: { value: null }, tB1: { value: null }, tB2: { value: null },
+    }`, { ...shadowUniforms(), ...camUniforms(), tScene: { value: null }, tLight: { value: null }, uLit: { value: 0 }, tVol: { value: null }, tB1: { value: null }, tB2: { value: null },
     uIn: { value: new T.Vector2(1, 1) }, uPix: { value: 1 }, uFogCol: { value: LIGHT.fog }, uFogMax: { value: LIGHT.fogMax }, uFogH: { value: LIGHT.fogH },
     uBloom: { value: POST.bloom }, uClouds: { value: POST.clouds }, uVig: { value: POST.vignette }, uExp: { value: POST.exposure }, uVolOn: { value: 1 } });
+  // ------------------------------------------------------------ alumbrado: faroles y faros de los autos
+  // Pasada aparte sobre la imagen ya dibujada: con la profundidad se sabe dónde está cada punto (piso, pared, auto) y cada
+  // luz lo ilumina según su distancia. Las luces se mezclan con MAX: donde se pisan dos gana la más fuerte, nunca se queman.
+  const NL = 220, lA = new Float32Array(NL * 4), lB = new Float32Array(NL * 4), lC = new Float32Array(NL * 4);
+  const lightGeo = new T.InstancedBufferGeometry();
+  lightGeo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  const aLA = new T.InstancedBufferAttribute(lA, 4), aLB = new T.InstancedBufferAttribute(lB, 4), aLC = new T.InstancedBufferAttribute(lC, 4);
+  for (const a of [aLA, aLB, aLC]) a.setUsage(T.DynamicDrawUsage);
+  lightGeo.setAttribute('aA', aLA); lightGeo.setAttribute('aB', aLB); lightGeo.setAttribute('aC', aLC);
+  const lightMat = new T.ShaderMaterial({
+    // aA: posición y alcance · aB: color e intensidad ya multiplicados, y tipo (0 farol, 1 faro de auto) · aC: dirección, ancho relativo y altura
+    vertexShader: `attribute vec4 aA, aB, aC; varying vec4 vA, vB, vC;
+      void main() { vA = aA; vB = aB; vC = aC; vec2 c = aA.xy + (aB.w > 0.5 ? aC.xy * aA.w * 0.5 : vec2(0.0));
+        gl_Position = projectionMatrix * viewMatrix * vec4(c + position.xy * aA.w * (aB.w > 0.5 ? 0.75 : 1.12) + vec2(0.0, 10.0), 6.0, 1.0); }`,
+    fragmentShader: `#include <packing>
+      ${GLSL_WPOS} uniform vec2 uRes; varying vec4 vA, vB, vC;
+      void main() {
+        float vz; vec3 w = worldAt(gl_FragCoord.xy / uRes, vz); vec2 d = w.xy - vA.xy; float f;
+        if (vB.w > 0.5) { // haz de los faros: arranca angosto y se abre
+          float t = dot(d, vC.xy) / vA.w, s = abs(d.x * vC.y - d.y * vC.x) / vA.w;
+          f = smoothstep(0.0, 0.1, t) * pow(max(0.0, 1.0 - t), 1.3) * (1.0 - smoothstep(0.35, 1.0, s / (0.12 + 0.34 * t)));
+          f *= 1.0 - smoothstep(vA.z + 6.0, vA.z + 16.0, w.z);
+        } else {
+          vec2 q = vec2(dot(d, vC.xy), d.x * vC.y - d.y * vC.x); q.x *= vC.z;
+          float r = clamp(1.0 - length(q) / vA.w, 0.0, 1.0); f = r * r * (3.0 - 2.0 * r); f = f * 0.75 + r * r * r * 0.25;
+          f *= 1.0 - smoothstep(vC.w - 7.0, vC.w + 3.0, w.z - vA.z); // por encima del farol no alumbra
+        }
+        gl_FragColor = vec4(vB.rgb * f, 1.0);
+      }`,
+    uniforms: { ...camUniforms(), uRes: { value: new T.Vector2(1, 1) } }, depthTest: false, depthWrite: false, transparent: true,
+    blending: T.CustomBlending, blendEquation: GL2 ? T.MaxEquation : T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, side: T.DoubleSide });
+  const lightMesh = new T.Mesh(lightGeo, lightMat); lightMesh.frustumCulled = false;
+  const lightScene = new T.Scene(); lightScene.add(lightMesh);
+  let nLights = 0;
+  function addLight(x, y, z, reach, r, g2, b, kind, dx, dy, wide, h) { // x, y del mapa (la y se invierte acá)
+    if (nLights >= NL) return; const k = nLights++ * 4;
+    lA[k] = x; lA[k + 1] = -y; lA[k + 2] = z; lA[k + 3] = reach; lB[k] = r; lB[k + 1] = g2; lB[k + 2] = b; lB[k + 3] = kind;
+    lC[k] = dx; lC[k + 1] = -dy; lC[k + 2] = wide; lC[k + 3] = h;
+  }
   const SHADOW_USERS = [volMat, finalMat];
   let tNow = 0;
   const { TS, CPX, FLOOR } = G, TT = G.T;
@@ -740,49 +781,7 @@ window.createRender3D = function (G) {
       else box(g, x, y, h, 6, 5, 4, [0.8, 0.82, 0.86], [0.6, 0.62, 0.68]); // aire acondicionado
     }
   }
-  // faroles: amarillos de doble brazo en los parterres (como en la 3 de Abril) y grises de un brazo en las veredas;
-  // semáforos amarillos (como los de Corrientes) donde OSM marca uno
-  const SIGNALS = [];
-  for (let i = 0; i + 1 < G.SIGNALS.length; i += 2) SIGNALS.push([(G.SIGNALS[i] + 0.5) * TS, (G.SIGNALS[i + 1] + 0.5) * TS]);
-  let GLOW = [], nightK = 0;
-  function furniture(cx, cy, g) {
-    const x0 = cx * G.CH, y0 = cy * G.CH, yellow = rgb('#e0c030'), gray = rgb('#7a7a82'), head = rgb('#d8d8d0');
-    const RL = G.T_ALL.ROADLIKE;
-    for (let ly = 0; ly < G.CH; ly++) for (let lx = 0; lx < G.CH; lx++) {
-      const tx = x0 + lx, ty = y0 + ly, t = G.tileAt(tx, ty), px = tx * TS + TS / 2, py = ty * TS + TS / 2;
-      if (t === G.T_ALL.MEDIAN && G.hash(tx, ty, 51) < 0.07) {
-        const alongX = G.tileAt(tx, ty - 1) !== t || G.tileAt(tx, ty + 1) !== t; // la calle está arriba/abajo
-        const ax = alongX ? 0 : 1, ay = alongX ? 1 : 0;
-        obox(g, px, py, 1, 0, 1.5, 1.5, 0, 46, yellow, mul(yellow, 0.75));
-        obox(g, px, py, ax, ay, 12, 1, 44, 46, yellow, mul(yellow, 0.8));
-        for (const sg of [1, -1]) { box(g, px + ax * 12 * sg - 2.5, py + ay * 12 * sg - 2.5, 41, 5, 5, 3, head, mul(head, 0.7)); GLOW.push([px + ax * 12 * sg, py + ay * 12 * sg, 40]); }
-      } else if (t === G.T_ALL.SIDE && G.hash(tx, ty, 52) < 0.03) {
-        let dx = 0, dy = 0;
-        if (RL[G.tileAt(tx + 1, ty)]) dx = 1; else if (RL[G.tileAt(tx - 1, ty)]) dx = -1; else if (RL[G.tileAt(tx, ty + 1)]) dy = 1; else if (RL[G.tileAt(tx, ty - 1)]) dy = -1; else continue;
-        obox(g, px - dx * 4, py - dy * 4, 1, 0, 1, 1, 0, 38, gray, mul(gray, 0.75));
-        obox(g, px + dx * 2, py + dy * 2, dx || 1, dy, dx ? 6 : 1, dx ? 1 : 6, 36, 38, gray, mul(gray, 0.8));
-        box(g, px + dx * 8 - 2, py + dy * 8 - 2, 33, 4, 4, 3, head, mul(head, 0.7)); GLOW.push([px + dx * 8, py + dy * 8, 32]);
-      }
-    }
-    for (const [sx, sy] of SIGNALS) {
-      if (Math.floor(sx / CPX) !== cx || Math.floor(sy / CPX) !== cy) continue;
-      // poste en la esquina de vereda más cercana y brazo hacia el cruce
-      let best = null;
-      for (let r = 1; r < 7 && !best; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-        const tx = Math.floor(sx / TS) + dx, ty = Math.floor(sy / TS) + dy;
-        if (G.tileAt(tx, ty) === G.T_ALL.SIDE && (!best || dx * dx + dy * dy < best[2])) best = [tx * TS + TS / 2, ty * TS + TS / 2, dx * dx + dy * dy];
-      }
-      if (!best) continue;
-      const [bx, by] = best, vx = sx - bx, vy = sy - by, l = Math.hypot(vx, vy) || 1, ux = vx / l, uy = vy / l, armL = Math.min(26, l * 0.6);
-      obox(g, bx, by, 1, 0, 1.5, 1.5, 0, 34, rgb('#e0c030'), rgb('#a88c20'));
-      obox(g, bx + ux * armL / 2, by + uy * armL / 2, ux, uy, armL / 2, 1, 32, 34, rgb('#e0c030'), rgb('#a88c20'));
-      const hx = bx + ux * armL, hy = by + uy * armL;
-      obox(g, hx, hy, ux, uy, 3, 3, 20, 31, rgb('#e8c828'), rgb('#b09018'));
-      box(g, hx - 1, hy - 3, 31, 2, 2, 1, rgb('#ff3020'), rgb('#ff3020'));
-      box(g, hx - 1, hy - 1, 31, 2, 2, 1, rgb('#ffb020'), rgb('#ffb020'));
-      box(g, hx - 1, hy + 1, 31, 2, 2, 1, rgb('#30e060'), rgb('#30e060'));
-    }
-  }
+  let nightK = 0; // 0 de día, 1 de noche
   // ---- casas y edificios comunes: paredes con zócalo y aberturas, techo a cuatro aguas (teja) o a dos (chapa)
   // sobre el rectángulo de la planta, o terraza con parapeto; toldos en los comercios
   function pitchedRoof(o, h, hip, rc, rg, plain, paint) {
@@ -858,12 +857,6 @@ window.createRender3D = function (G) {
   }
   // ------------------------------------------------------------ hora del día (la maneja vida.js con setDay)
   const radial = new T.CanvasTexture(cv(64, 64, g => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }));
-  const glowMat = new T.PointsMaterial({ map: radial, size: 110, color: 0xffe2b0, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
-  // charco de luz en el piso: núcleo ancho y borde suave. Antes no se veía: los quads quedaban de espaldas a la cámara
-  // (la y se invierte al armar la geometría y el material era de una sola cara, así que se descartaban) -> DoubleSide.
-  const poolTex = new T.CanvasTexture(cv(64, 64, g => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.7)'); gr.addColorStop(0.62, 'rgba(255,255,255,.26)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }));
-  const poolMat = new T.MeshBasicMaterial({ map: poolTex, color: 0xffb468, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  glowMat.visible = poolMat.visible = false;
   const NIGHT = { sun: new T.Color(0.62, 0.68, 0.92), sky: new T.Color(0.4, 0.45, 0.66), fog: new T.Color(0.16, 0.2, 0.36) }, WARM = new T.Color(1.0, 0.58, 0.3);
   const DAY = { sun: LIGHT.sun.clone(), sky: LIGHT.sky.clone(), fog: LIGHT.fog.clone() };
   const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -876,7 +869,7 @@ window.createRender3D = function (G) {
     finalMat.uniforms.uFogMax.value = LIGHT.fogMax + 0.05 * (1 - d);
     const el = (d > 0.03 ? 22 + 26 * Math.sin(Math.PI * sst(5.5, 20.3, h)) : 44) * Math.PI / 180;
     SUNDIR.set(Math.cos(el) * Math.cos(LIGHT.az), Math.cos(el) * Math.sin(LIGHT.az), Math.sin(el)).normalize();
-    glowMat.opacity = (1 - d) * 0.95; poolMat.opacity = (1 - d) * 0.9; nightK = 1 - d; for (const m of NIGHTMATS) m.emissiveIntensity = nightK * 1.25; shadowMat.opacity = nightK * 0.7; glowMat.visible = poolMat.visible = d < 0.97;
+    nightK = 1 - d; for (const m of NIGHTMATS) m.emissiveIntensity = nightK * 1.25;
   }
   function buildBlock(cx, cy) {
     const group = new T.Group(), list = BCENT.get(KEY(cx, cy)) || [];
@@ -884,15 +877,6 @@ window.createRender3D = function (G) {
     for (const bd of list) {
       if (bd.name && LM[bd.name]) { buildLandmark(bd, bd.name, getG, lines); continue; }
       buildGeneric(bd, getG, lines);
-    }
-    GLOW = []; furniture(cx, cy, getG('plain'));
-    if (GLOW.length) { // de noche: un halo en cada farol y su charco de luz en el piso
-      const pp = [], gq = Geo();
-      for (const [x, y, z] of GLOW) { pp.push(x, -y, z); const r = 64; quad4(gq, [x - r, y - r, 0.9], [x + r, y - r, 0.9], [x + r, y + r, 0.9], [x - r, y + r, 0.9], [1, 1, 1]); }
-      const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute(pp, 3));
-      const pts = new T.Points(pg, glowMat); pts.matrixAutoUpdate = false; pts.updateMatrix(); pts.renderOrder = 4; group.add(pts);
-      const qg = new T.BufferGeometry(); qg.setAttribute('position', new T.Float32BufferAttribute(gq.pos, 3)); qg.setAttribute('uv', new T.Float32BufferAttribute(gq.uv, 2));
-      const pm = new T.Mesh(qg, poolMat); pm.matrixAutoUpdate = false; pm.updateMatrix(); pm.renderOrder = 3; group.add(pm);
     }
     for (const k in geos) group.add(toMesh(geos[k], k === 'plain' ? plainMat : k.startsWith('r_') ? roofMat(k.slice(2)) : k.startsWith('lm_') ? lmMat(k.slice(3)) : facMat(k)));
     if (lines.pos.length) group.add(toLines(lines));
@@ -1182,7 +1166,7 @@ window.createRender3D = function (G) {
     if (!m) { m = new T.MeshLambertMaterial({ map: nearest(new T.CanvasTexture(c)), alphaTest: 0.5 }); sprMats.set(c, m); }
     return m;
   }
-  const shadowMat = new T.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, map: radial }); // de noche: luz de los faros
+  const oldShadowMat = new T.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, map: radial }); // de noche: luz de los faros
   const casterMat = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   const casterGeo = new T.BoxGeometry(1, 1, 1); casterGeo.translate(0, 0, 0.5);
   function pool(mat, geo, opts) {
@@ -1196,7 +1180,7 @@ window.createRender3D = function (G) {
       finish() { for (let i = used; i < arr.length; i++) arr[i].visible = false; },
     };
   }
-  const sprites = pool(null, null, { receiveShadow: true }), shadows = pool(shadowMat), casters = pool(casterMat, casterGeo, { castShadow: true, renderOrder: -1 });
+  const sprites = pool(null, null, { receiveShadow: true }), shadows = pool(oldShadowMat), casters = pool(casterMat, casterGeo, { castShadow: true, renderOrder: -1 });
   function place(o, x, y, z, a, w, h) { o.position.set(x, -y, z); o.rotation.set(0, 0, -a - Math.PI / 2); o.scale.set(w, h, 1); }
   function caster(x, y, z, a, l, w, h) { const o = casters.get(); o.position.set(x, -y, z); o.rotation.set(0, 0, -a); o.scale.set(l, w, h); }
   let fxTex = null, fxMesh = null;
@@ -1259,6 +1243,44 @@ window.createRender3D = function (G) {
   }
   function wheels(L, W, r, wl) {
     for (const sx of [1, -1]) for (const sy of [1, -1]) part(sx * L * 0.31, sy * (W / 2 - 0.5), r / 2, wl || 3.4, 1.7, r, C_TYRE);
+  }
+  // halos: un brillo chico alrededor de cada foco encendido, siempre de cara a la cámara
+  const HALON = 400, haloMesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: radial, transparent: true, blending: T.AdditiveBlending, depthWrite: false }), HALON);
+  haloMesh.setColorAt(0, new T.Color(1, 1, 1)); haloMesh.frustumCulled = false; haloMesh.count = 0; haloMesh.renderOrder = 4; scene.add(haloMesh);
+  let haloK = 0; const qCam = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), TILT), mH = new T.Matrix4();
+  function halo(x, y, z, r, col, k) { if (haloK >= HALON || k <= 0.01) return; mH.compose(vP.set(x, -y, z), qCam, vS.set(r * 2, r * 2, 1)); haloMesh.setMatrixAt(haloK, mH); haloMesh.setColorAt(haloK++, cTmp.copy(col).multiplyScalar(k)); }
+  const C_POLE = colOf('#5d646e'), C_YEL = colOf('#e0b428'), C_LAMP = colOf('#fff0cc'), C_LAMPOFF = colOf('#c9cbc8'), C_BLACK = colOf('#24262b'),
+    C_SODIO = colOf('#ffb45c'), C_LED = colOf('#ffe3b4'), SEMA = [colOf('#30e060'), colOf('#ffb020'), colOf('#ff3020')], qF = new T.Quaternion(), axF = new T.Vector3();
+  // columnas de alumbrado y semáforos. Local: x = hacia dónde va el brazo. Al voltearlas caen para el lado del golpe.
+  function drawPole(p) {
+    qE.setFromAxisAngle(AX_Z, -Math.atan2(p.uy, p.ux));
+    if (p.down) { const e = 1 - (1 - p.fall) * (1 - p.fall); qF.setFromAxisAngle(axF.set(Math.sin(p.fa), Math.cos(p.fa), 0), Math.min(1, e) * 1.5); qE.premultiply(qF); }
+    mE.compose(vP.set(p.x, -p.y, 0), qE, ONE); eDark = 1;
+    const on = nightK > 0.12 && !p.down, K = nightK;
+    if (p.kind === 'semaforo') {
+      const A = p.arm; part(0, 0, 13.5, 1.5, 1.5, 27, C_YEL); part(A / 2, 0, 26.4, A, 1.1, 1.1, C_YEL, 0.92);
+      const st = p.down ? -1 : G.lightState(p.L, p.axis);
+      // la cabeza mira al que viene (y local: adelante o atrás según el sentido de la calle)
+      const fr = (p.fx * -p.uy + p.fy * p.ux) > 0 ? 1 : -1; // hacia dónde avanza el tránsito, en y local
+      for (const [hx, hz] of [[A, 22.2], [0, 15.5]]) {
+        part(hx, 0, hz, 2.8, 2.6, 8.4, C_BLACK);
+        for (let i = 0; i < 3; i++) { const lit = st === 2 - i; part(hx, fr * 1.25, hz + 2.6 - i * 2.6, 1.9, 0.7, 1.9, SEMA[2 - i], lit ? 1.7 : 0.2); if (hx) part(hx, 0, hz + 4.4, 2.2, 2.2, 0.3, st >= 0 ? SEMA[st] : C_BLACK, st >= 0 ? 1.5 : 1); }
+        if (st >= 0 && hx) halo(p.x + p.ux * hx - p.fx * 1.6, p.y + p.uy * hx - p.fy * 1.6, hz + 5, 6 + 3 * K, SEMA[st], 0.28 + 0.4 * K);
+      }
+      return;
+    }
+    if (p.kind === 'parterre') {
+      part(0, 0, 1.2, 3.4, 3.4, 2.4, C_YEL, 0.75); part(0, 0, 17.5, 1.7, 1.7, 35, C_YEL); part(0, 0, 35, 27, 1.1, 1.1, C_YEL, 0.95);
+      for (const sg of [1, -1]) {
+        part(sg * 13.5, 0, 35, 6.4, 3, 1.3, C_POLE); part(sg * 13.6, 0, 34.2, 5, 2.2, 0.5, on ? C_LAMP : C_LAMPOFF, on ? 1 + K * 0.7 : 1);
+        if (on) halo(p.x + p.ux * sg * 13.6, p.y + p.uy * sg * 13.6, 33.6, 11, C_SODIO, 0.62 * K);
+      }
+      if (on) addLight(p.x, p.y, 0, 132, 2.05, 1.3, 0.62, 0, p.ux, p.uy, 0.92, 33);
+      return;
+    }
+    part(0, 0, 1, 2.6, 2.6, 2, C_POLE, 0.8); part(0, 0, 14.5, 1.3, 1.3, 29, C_POLE); part(5.5, 0, 29.2, 12, 0.9, 0.9, C_POLE);
+    part(12.5, 0, 29.3, 5.6, 2.7, 1.1, C_POLE, 1.15); part(12.6, 0, 28.6, 4.4, 2, 0.5, on ? C_LAMP : C_LAMPOFF, on ? 1 + K * 0.7 : 1);
+    if (on) { halo(p.x + p.ux * 12.6, p.y + p.uy * 12.6, 28.2, 9, C_LED, 0.55 * K); addLight(p.x + p.ux * 15, p.y + p.uy * 15, 0, 104, 1.75, 1.28, 0.78, 0, p.ux, p.uy, 1, 28); }
   }
   // devuelve true si arriba del auto hay que pegar el sprite original (colectivos y vehículos de misión)
   function drawCar(c, flash, isPlayer) {
@@ -1336,6 +1358,9 @@ window.createRender3D = function (G) {
     if (cop) part(0.9, 0, 10.7, 2.2, 3.3, 0.5, hair, 0.8); // visera
     part(1.56, 0.75, 9.45, 0.12, 0.55, 0.7, C_EYE); part(1.56, -0.75, 9.45, 0.12, 0.55, 0.7, C_EYE);
     if (gun && !p.dead) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
+    if (p.canasto) { // sombrilla a gajos, para encontrarla de lejos
+      part(-4, 3, 8, 0.6, 0.6, 16, C_WHITE); for (const [q, w, z] of [[0, 15, 15.6], [1, 11.5, 16.5], [0, 7.5, 17.4], [1, 3, 18.2]]) part(-4, 3, z, w, w, 1, q ? C_WHITE : C_TAIL);
+    }
     if (p.canasto) { part(2.6, 0, 5.2, 2.6, 4.2, 2, colOf('#c89a50')); part(2.6, 0, 6.3, 2.2, 3.8, 0.5, colOf('#f0d090')); } // canasto de chipá
     eDark = 1;
   }
@@ -1405,14 +1430,19 @@ window.createRender3D = function (G) {
     order.sort((a, b) => a[2] - b[2]);
     for (const [x, y] of order) getBlock(x, y);
     // autos y peatones
-    sprites.reset(); shadows.reset(); casters.reset(); boxK = 0;
+    sprites.reset(); shadows.reset(); casters.reset(); boxK = 0; haloK = 0; nLights = 0;
     const vis = (x, y) => x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
     const flash = (G.frameNo() >> 3) & 1;
     for (const c of G.cars) {
       if (!vis(c.x, c.y)) continue;
       const siren = c.cop && !c.wreck && (c.mode === 'cop' || c === player.car);
       const top = drawCar(c, siren && flash, c === player.car);
-      if (nightK > 0.05 && !c.wreck && (c.mode !== 'phys' || c === player.car)) { const f = c.l / 2 + 24; place(shadows.get(), c.x + Math.cos(c.a) * f, c.y + Math.sin(c.a) * f, (c.z || 0) + 0.9, c.a, 34, 56); }
+      if (nightK > 0.05 && !c.wreck && !(c.burn > 0) && (c.mode === 'ai' || c.mode === 'cop' || c === player.car)) {
+        const f = c.l / 2, ca = Math.cos(c.a), sa = Math.sin(c.a), mine = c === player.car;
+        addLight(c.x + ca * f, c.y + sa * f, c.z || 0, mine ? 150 : 96, mine ? 1.9 : 1.25, mine ? 1.75 : 1.12, mine ? 1.35 : 0.85, 1, ca, sa, 1, 12);
+        const w = c.type === 'moto' ? 0 : c.w * 0.31;
+        for (const sg of w ? [1, -1] : [1]) { halo(c.x + ca * (f + 0.6) - sa * w * sg, c.y + sa * (f + 0.6) + ca * w * sg, (c.z || 0) + 3.4, 4, C_HEAD, 0.5 * nightK); halo(c.x - ca * (f + 0.6) - sa * w * sg, c.y - sa * (f + 0.6) + ca * w * sg, (c.z || 0) + 3.4, 3.4, C_RED, (c.brake ? 0.75 : 0.3) * nightK); }
+      }
       if (top) place(sprites.get(sprMat(c.spr)), c.x, c.y, (c.z || 0) + top, c.a, c.w * 0.94, c.l * 0.96);
     }
     for (const p of G.peds) {
@@ -1425,6 +1455,9 @@ window.createRender3D = function (G) {
       o2.rotation.set(Math.PI / 2 - TILT, 0, 0); o2.scale.set(img.width, img.height, 1);
     }
     if (!player.car) drawPed(player, player.spr.o || PLY_O, !player.dead, false);
+    // columnas: las que se ven, y un margen para que su luz entre en cuadro
+    G.polesNear(vcx, vcy, Math.hypot(gw, gh) / 2 + 130, p => { if (p.x > gx0 - 130 && p.x < gx0 + gw + 130 && p.y > gy0 - 130 && p.y < gy0 + gh + 130) drawPole(p); });
+    haloMesh.count = haloK; haloMesh.instanceMatrix.needsUpdate = true; haloMesh.instanceColor.needsUpdate = true;
     boxMesh.count = boxK; boxMesh.instanceMatrix.needsUpdate = true; boxMesh.instanceColor.needsUpdate = true;
     sprites.finish(); shadows.finish(); casters.finish();
     // efectos (balas, partículas, pickups) en una capa 2D a la altura del jugador
@@ -1445,9 +1478,16 @@ window.createRender3D = function (G) {
   function post(camH) {
     const sm = sun.shadow.map ? sun.shadow.map.texture : null;
     for (const m of SHADOW_USERS) { const u = m.uniforms; u.uShadowMap.value = sm; u.uHasShadow.value = sm ? 1 : 0; u.uTime.value = tNow; }
-    for (const m of [volMat, finalMat]) {
+    for (const m of [volMat, finalMat, lightMat]) {
       const u = m.uniforms; u.tDepth.value = rtScene.depthTexture; u.uNear.value = camera.near; u.uFar.value = camera.far;
       u.uAspect.value = camera.aspect; u.uCamPos.value.copy(camera.position);
+    }
+    // alumbrado
+    finalMat.uniforms.uLit.value = nLights ? nightK : 0; finalMat.uniforms.tLight.value = rtLight.texture;
+    if (nLights && nightK > 0.02) {
+      lightGeo.instanceCount = nLights; aLA.needsUpdate = aLB.needsUpdate = aLC.needsUpdate = true;
+      lightMat.uniforms.uRes.value.set(rtLight.width, rtLight.height);
+      renderer.setRenderTarget(rtLight); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(lightScene, camera); renderer.setClearColor(0x2a5aa8, 1);
     }
     // luz volumétrica (a media resolución)
     volMat.uniforms.uVolCol.value.copy(LIGHT.sun).multiplyScalar(POST.vol);
