@@ -14,6 +14,15 @@ const tiles = new Uint8Array(W * H);
   const bin = atob(MD.tiles); let p = 0;
   for (let i = 0; i < bin.length; i += 2) { const v = bin.charCodeAt(i), n = bin.charCodeAt(i + 1); tiles.fill(v, p, p + n); p += n; }
 }
+const LUG = window.LUGARES3D || null; // lugares armados a mano (lugares.js)
+if (LUG) for (const [poly, t, over] of LUG.tiles) { // retoques del piso: polígono (en tiles) -> tipo, a veces solo sobre algunos tipos
+  const ys = poly.map(p => p[1]), y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(H - 1, Math.ceil(Math.max(...ys)));
+  for (let y = y0; y <= y1; y++) {
+    const xs = []; for (let k = 0, j = poly.length - 1; k < poly.length; j = k++) { const a = poly[j], b = poly[k]; if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); }
+    xs.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.max(0, Math.round(xs[i])); x <= Math.min(W - 1, Math.round(xs[i + 1])); x++) { const k = y * W + x, q = tiles[k]; if (over ? over.includes(q) : q !== T_ROAD && q !== T_MEDIAN && q !== T_SIDE) tiles[k] = t; }
+  }
+}
 const tileAt = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H) ? T_BLOCK : tiles[ty * W + tx];
 const tileAtPx = (x, y) => tileAt(Math.floor(x / TS), Math.floor(y / TS));
 const SOLID     = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
@@ -336,7 +345,14 @@ const ROOF_PAL = {
   const pg = ((MD.props && MD.props.playgrounds) || []).map(([x, y, r]) => [(x + 0.5) * TS, (y + 0.5) * TS, r * TS / MD.tileMeters + 16]);
   for (let i = BLD.length - 1; i >= 0; i--) {
     const b = BLD[i], x = (b.minx + b.maxx) / 2, y = (b.miny + b.maxy) / 2;
+    const inn = q => { const px = (q[0] + 0.5) * TS, py = (q[1] + 0.5) * TS; return b.m2 < 700 ? px > b.minx - 2 && px < b.maxx + 2 && py > b.miny - 2 && py < b.maxy + 2 : inPoly(b, px, py); };
+    if (LUG && !(b.id >= LUG.first) && LUG.remove.some(inn)) { BLD.splice(i, 1); continue; }
     if (b.name === 'Centro Administrativo Corrientes' || pg.some(p => dist2(p[0], p[1], x, y) < p[2] * p[2])) BLD.splice(i, 1);
+  }
+  if (LUG) for (const [tx, ty, name, r] of LUG.names) { // ponerle nombre (y ficha) al edificio que está en ese punto
+    const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS; let best = null, bd = ((r || 8) * TS) ** 2;
+    for (const b of BLD) { const d = dist2(clamp(x, b.minx, b.maxx), clamp(y, b.miny, b.maxy), x, y) + dist2((b.minx + b.maxx) / 2, (b.miny + b.maxy) / 2, x, y) * 0.05; if (!b.name && d < bd) { bd = d; best = b; } }
+    if (best) best.name = name;
   }
 }
 // torreones de La Unidad: pegados a la muralla (en las esquinas si hay una cerca); venían corridos hacia la calle
@@ -372,6 +388,11 @@ const ROUND = []; // columnas gruesas que también chocan: [x, y, radio]
         for (let gx = Math.max(0, Math.round(xs[i] / SMC)), g1 = Math.min(SMW, Math.round(xs[i + 1] / SMC)); gx < g1; gx++) { const k = gy * SMW + gx; solidBits[k >> 3] |= 1 << (k & 7); }
     }
   }
+}
+if (LUG) {
+  const bit = (x, y) => { const gx = Math.floor(x / SMC), gy = Math.floor(y / SMC); if (gx < 0 || gy < 0 || gx >= SMW || gy >= SMH) return; const k = gy * SMW + gx; solidBits[k >> 3] |= 1 << (k & 7); };
+  for (const w of LUG.walls) for (let i = 0; i + 1 < w.length; i++) { const ax = (w[i][0] + 0.5) * TS, ay = (w[i][1] + 0.5) * TS, bx = (w[i + 1][0] + 0.5) * TS, by = (w[i + 1][1] + 0.5) * TS, n = Math.ceil(Math.hypot(bx - ax, by - ay) / 1.5); for (let k = 0; k <= n; k++) bit(ax + (bx - ax) * k / n, ay + (by - ay) * k / n); }
+  for (const [x, y, r] of LUG.round) ROUND.push([(x + 0.5) * TS, (y + 0.5) * TS, r * TS]);
 }
 function roofPalOf(bd) {
   const pals = ROOF_PAL[bd.style];
@@ -655,6 +676,7 @@ function buildPoles() {
       }
     }
   }
+  if (LUG) for (const [x, y] of LUG.globos) add({ x: (x + 0.5) * TS, y: (y + 0.5) * TS, ux: 1, uy: 0, kind: 'globo' });
   // semáforos: columna en el cordón derecho, a la altura de la línea de frenado, con el brazo sobre la calzada
   for (const L of LIGHTS) {
     const inside = new Set(L.nodes);
@@ -716,6 +738,7 @@ function treesFor(cx, cy) {
   const mine = (x, y) => x >= cxp && x < cxp + CPX && y >= cyp && y < cyp + CPX;
   const free = (x, y, r) => {
     if (solidPx(x, y) || solidPx(x - 3, y) || solidPx(x + 3, y) || solidPx(x, y - 3) || solidPx(x, y + 3) || polesNear(x, y, 13, () => true)) return false;
+    if (LUG && LUG.clear.some(q => dist2((q[0] + 0.5) * TS, (q[1] + 0.5) * TS, x, y) < (q[2] * TS) ** 2)) return false;
     for (const b of BRIDGES) { const q = bridgeAxis(b, x, y); if (q.d < b.wpx / 2 + 10 + r * 1.6 && bridgeZ(b, q.s) > 1) return false; }
     return true;
   };
@@ -1179,6 +1202,7 @@ function buildChunkHD(cx, cy) {
     g.fillStyle = '#4a3a2a'; g.fillRect(lx2 - 2.4, ly2 - 2.4, 4.8, 4.8);
     g.fillStyle = '#5e4a34'; g.fillRect(lx2 - 2.4, ly2 - 2.4, 4.8, 1);
   }
+  if (LUG) { g.setTransform(GS, 0, 0, GS, 0, 0); LUG.ground(g, cxp, cyp, CPX); }
   lastTrees = treesFor(cx, cy);
   g.setTransform(GS, 0, 0, GS, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   return cv;
@@ -2020,6 +2044,8 @@ function updateAI(c, dt) {
   if (c.nextE >= 0 && remain < 60) { const d = Math.abs(angDiff(Math.atan2(edy[c.nextE], edx[c.nextE]), Math.atan2(edy[c.e], edx[c.e]))); if (d > 0.5) vmax = Math.min(vmax, d > 1.2 ? 32 : 42); }
   // los colectivos paran cada tanto
   if (c.isBus) {
+    // la dársena del Puerto es parada obligada
+    if (LUG && !(c.stopT > 0) && simT > (c.termT || 0) && Math.abs(c.x - LUG.terminal.x) < 150 && dist2(c.x, c.y, LUG.terminal.x, LUG.terminal.y) < 130 * 130) { c.termT = simT + 60; c.stopT = 5; }
     if (c.stopT > 0) { c.stopT -= dt; vmax = 0; }
     else if ((c.stopIn -= dt) <= 0 && remain > 90) { c.stopIn = rand(18, 32); c.stopT = rand(2.5, 4); }
   }

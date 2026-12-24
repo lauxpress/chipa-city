@@ -1154,6 +1154,7 @@ window.createRender3D = function (G) {
       prism8(gp, x, y, r, H, H + 4 * MPXp, w, w);
       pyramid(gp, x, y, 1, 0, r * 0.9, H + 4 * MPXp, H + 5.5 * MPXp, mul(w, 0.9));
     }
+    if (window.LUGARES3D) window.LUGARES3D.build3d({ obox, prism8, quad4, rgb, mul, g: gp });
     if (gp.pos.length) scene.add(toMesh(gp, plainMat));
   })();
 
@@ -1267,6 +1268,11 @@ window.createRender3D = function (G) {
         for (let i = 0; i < 3; i++) { const lit = st === 2 - i; part(hx, fr * 1.25, hz + 2.6 - i * 2.6, 1.9, 0.7, 1.9, SEMA[2 - i], lit ? 1.7 : 0.2); if (hx) part(hx, 0, hz + 4.4, 2.2, 2.2, 0.3, st >= 0 ? SEMA[st] : C_BLACK, st >= 0 ? 1.5 : 1); }
         if (st >= 0 && hx) halo(p.x + p.ux * hx - p.fx * 1.6, p.y + p.uy * hx - p.fy * 1.6, hz + 5, 6 + 3 * K, SEMA[st], 0.28 + 0.4 * K);
       }
+      return;
+    }
+    if (p.kind === 'globo') { // farol bajo de paseo
+      part(0, 0, 0.8, 2.6, 2.6, 1.6, C_BLACK); part(0, 0, 7.5, 0.9, 0.9, 15, C_BLACK); part(0, 0, 16, 3.2, 3.2, 3.2, on ? C_LAMP : C_WHITE, on ? 1 + K * 0.5 : 1); part(0, 0, 18, 2, 2, 0.6, C_BLACK);
+      if (on) { halo(p.x, p.y, 16.4, 9, C_LED, 0.6 * K); addLight(p.x, p.y, 0, 74, 1.9, 1.45, 0.9, 0, 1, 0, 1, 24); }
       return;
     }
     if (p.kind === 'parterre') {
@@ -1457,6 +1463,7 @@ window.createRender3D = function (G) {
     if (!player.car) drawPed(player, player.spr.o || PLY_O, !player.dead, false);
     // columnas: las que se ven, y un margen para que su luz entre en cuadro
     G.polesNear(vcx, vcy, Math.hypot(gw, gh) / 2 + 130, p => { if (p.x > gx0 - 130 && p.x < gx0 + gw + 130 && p.y > gy0 - 130 && p.y < gy0 + gh + 130) drawPole(p); });
+    if (window.LUGARES3D) window.LUGARES3D.frame({ halo, addLight, K: nightK, warm: C_SODIO, neon: colOf('#ff3a78'), vis: (x, y) => x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 });
     haloMesh.count = haloK; haloMesh.instanceMatrix.needsUpdate = true; haloMesh.instanceColor.needsUpdate = true;
     boxMesh.count = boxK; boxMesh.instanceMatrix.needsUpdate = true; boxMesh.instanceColor.needsUpdate = true;
     sprites.finish(); shadows.finish(); casters.finish();

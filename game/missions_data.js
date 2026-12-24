@@ -33,7 +33,7 @@ window.MISSION_PLACES = {
   costanera_tucuman:[-27.46149, -58.84125], // Av. Costanera y Tucumán
   costanera_pelle:  [-27.46434, -58.84654], // Av. Costanera y Pellegrini
   boca_tunel:       [-27.46113, -58.83366], // Costanera Norte, frente a San Francisco (Córdoba y Torres de Vera)
-  patagonia:        [-27.46934, -58.85410], // Cerveza Patagonia, jardín cervecero (Costanera y Edison)
+  patagonia:        [-27.46975, -58.85424], // Cerveza Patagonia, jardín cervecero (Costanera y Edison)
   marriott:         [-27.47464, -58.85568], // Costanera Sur y Lavalle
   // Barrio del trabajo / puente
   trabajo:          [-27.47040, -58.85030], // manzana Bolívar / Belgrano / Padre Borgatti / Don Bosco

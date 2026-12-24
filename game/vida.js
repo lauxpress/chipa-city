@@ -115,6 +115,8 @@
       ['dpec', 'La DPEC', bldXY('Dirección Provincial de Energía (DPEC)'), 'Cuando hay tormenta, en el grupo del barrio preguntan todos lo mismo: "¿a ustedes también se les cortó?".'],
       ['museo', 'Museo Histórico', bldXY('Museo Histórico de Corrientes "Tte. de Gdor. Manuel Cabral de Melo y Alpoin"'), 'Lo que se encuentra se devuelve acá. Es de todos.'],
       ['bonpland', 'Museo Bonpland', bldXY('Museo de Ciencias Naturales "Amado Bonpland"'), 'Amado Bonpland, el botánico francés que viajó con Humboldt, pasó sus últimos años en la provincia estudiando la yerba mate.'],
+      ['nacional', 'Escuela Nacional', bldXY('Escuela Nacional'), 'Mirada desde arriba, la planta dibuja dos figuras cruzadas. En la ciudad siempre se dijo que son la escuadra y el compás. ¿Casualidad del arquitecto? Cada correntino tiene su versión.'],
+      ['usina', 'La Usina', bldXY('Usina de Corrientes'), 'La vieja usina de la Costanera. Los barcos le traían el combustible hasta la pasarela de hierro que todavía entra en el río.'],
     ].filter(l => l[2]).map(l => ({ id: l[0], name: l[1], x: l[2][0], y: l[2][1], box: l[2][2] || null, text: l[3] }));
     function lugares() {
       const o = pos();
@@ -164,7 +166,7 @@
         if (!c.prop) c.prop = prop(c.x, c.y, chipaSpr);
         if (!C.peds.includes(c.prop)) C.peds.push(c.prop);
       }
-      for (const v of VENDEDORAS) if (d2(o.x, o.y, v.x, v.y) < near && !C.peds.includes(v)) C.peds.push(v);
+      for (const v of [...VENDEDORAS, ...COLA]) if (d2(o.x, o.y, v.x, v.y) < near && !C.peds.includes(v)) C.peds.push(v);
     }
     // se revisa en cada paso (no cada 0.35 s): en auto se pasan 70 px en ese tiempo y el chipá se salteaba
     function recoger() {
@@ -392,10 +394,28 @@
       if (rec) S.picadas[p.id] = t; save(); endRace(); cobrar(m[1]);
       card('PICADA · +$' + m[1], m[0] + ' · ' + t.toFixed(1) + ' s', rec ? '¡Récord nuevo!' : 'Tu récord sigue en ' + old.toFixed(1) + ' s.', 6);
     }
+    // ------------------------------------------------------------ minijuegos en su lugar: pool, básquet, truco y fútbol
+    const L3 = window.LUGARES3D, PUERTAS = [], poi2 = k => poiXY(k);
+    { const c = bldXY('Crash Pool Bar'); if (c && L3) { // la puerta: la vereda de Córdoba más cercana al edificio
+        const b = C.BLD.find(b => b.name === 'Crash Pool Bar'), e = C.nearestDriveEdge(b.minx, (b.miny + b.maxy) / 2), t = (b.miny + b.maxy) / 2, q = nearWalk(b.minx - 10, t, 14) || [b.minx - 12, t];
+        L3.crash = { x: b.minx, y: q[1] }; PUERTAS.push({ name: 'CRASH POOL BAR', ch: '8', x: q[0], y: q[1], play: () => C.pool.play() }); }
+      if (L3 && L3.playon) PUERTAS.push({ name: 'BÁSQUET EN EL PLAYÓN', ch: 'B', x: (L3.playon[0] + 0.5) * TS, y: (L3.playon[1] + 0.5) * TS, r: 60, play: () => C.basquet.play() });
+      const pt = poi2('patagonia'), hu = poi2('huracan'), paso = (tipo, id) => { for (const m of window.MISSIONS || []) for (const s of m.steps || []) if (s.type === tipo && (!id || s.id === id)) return Object.assign({}, s.opts); return {}; };
+      if (pt) PUERTAS.push({ name: 'TRUCO EN LA CERVECERÍA', ch: 'C', x: pt[0], y: pt[1], play: () => C.scenes.play('patagonia', paso('scene', 'patagonia')) });
+      if (hu) PUERTAS.push({ name: 'PICADO EN HURACÁN', ch: 'F', x: hu[0], y: hu[1], play: () => C.futbol.play(paso('futbol')) }); }
+    for (const p of PUERTAS) C.icons.push({ x: p.x, y: p.y, color: '#7ad0f0', ch: p.ch, name: p.name });
+    C.hooks.interact.push(car => {
+      if (car || busy() || job || race || C.wantedLevel()) return false;
+      const p = PUERTAS.find(p => d2(P.x, P.y, p.x, p.y) < (p.r || 34) ** 2); if (!p || C.cars.some(c => !c.wreck && d2(c.x, c.y, P.x, P.y) < 24 * 24)) return false;
+      Promise.resolve(p.play()).then(r => { if (C.modal) C.closeModal(); if (r && r.ok) { cobrar(60); C.showMsg('¡GANASTE! · +$60', 2.5); } else C.showMsg('OTRA VEZ SERÁ', 2); }).catch(e => { console.error(e); if (C.modal) C.closeModal(); }); return true;
+    });
+    // gente esperando el colectivo en la dársena del Puerto
+    const COLA = []; if (L3) for (let k = 0; k < 7; k++) COLA.push({ x: (1493.5 + k * 2.6) * TS, y: (471.6 + k * 0.26) * TS, vx: 0, vy: 0, z: 0, a: Math.PI / 2 + (k % 3 - 1) * 0.5, dead: true, stand: true, vida: true, anim: 0, state: 'walk', t: 1e9, flee: 0, fx: 0, fy: 0, spr: C.pedSprites(C.randomOutfit()) });
     // aviso al pasar por un taller o una picada
     let avisoT = 0;
     function avisos(dt) {
-      avisoT -= dt; if (avisoT > 0 || job || race || busy() || !P.car || Math.hypot(P.car.vx, P.car.vy) > 90) return;
+      avisoT -= dt; if (avisoT <= 0 && !P.car && !busy() && !job && !C.wantedLevel()) { const p = PUERTAS.find(p => d2(P.x, P.y, p.x, p.y) < ((p.r || 34) + 10) ** 2); if (p) { avisoT = 6; C.showMsg('ENTER: ' + p.name, 2.4); } }
+      if (avisoT > 0 || job || race || busy() || !P.car || Math.hypot(P.car.vx, P.car.vy) > 90) return;
       const t = cercaDe(TALLERES, 60), p = cercaDe(PICADAS, 70);
       if (t && (P.car.hp < 97 || C.wantedLevel())) { avisoT = 6; C.showMsg('ENTER: TALLER · $' + (60 + Math.round((100 - P.car.hp) * 1.2) + C.wantedLevel() * 90), 2.4); }
       else if (p && !C.wantedLevel()) { avisoT = 8; C.showMsg('ENTER: ' + p.name.toUpperCase(), 2.4); }

@@ -25,6 +25,9 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (microcentro, Co
 | G | cuaderno de la ciudad |
 | M | mapa de la ciudad |
 | N | sonido on/off |
+| Shift | correr |
+| B | bocina |
+| ESC / P | menú: minijuegos, opciones, guardar y cargar la partida |
 | H | ayuda |
 
 **En el celular:** aparecen un joystick (apoyá el pulgar en la mitad izquierda) y botones a la derecha que cambian según

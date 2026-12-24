@@ -29,7 +29,7 @@
     // los minijuegos sueltos usan las mismas opciones que en su misión (rival, dificultad, textos)
     const opt = (tipo, id) => { for (const m of window.MISSIONS || []) for (const s of m.steps || []) if (s.type === tipo && (tipo === 'futbol' || s.id === id)) return Object.assign({}, s.opts); return {}; };
     const jugar = f => () => { cerrar(); Promise.resolve(f()).then(r => { if (C.modal) C.closeModal(); C.showMsg(r && r.ok ? '¡GANASTE!' : 'OTRA VEZ SERÁ', 2); }).catch(e => { console.error(e); if (C.modal) C.closeModal(); }); };
-    const MINI = [['Fútbol 5', 'cancha de barrio', () => C.futbol.play(opt('futbol'))], ['Truco en la Costanera', 'a 15 puntos', () => C.scenes.play('patagonia', opt('scene', 'patagonia'))],
+    const MINI = [['Fútbol 5', 'cancha de barrio', () => C.futbol.play(opt('futbol'))], ['Pool en el Crash', 'bola 8', () => C.pool.play()], ['Básquet en Regatas', 'un minuto', () => C.basquet.play()], ['Truco en la Costanera', 'a 15 puntos', () => C.scenes.play('patagonia', opt('scene', 'patagonia'))],
       ['Los túneles', 'laberinto', () => C.scenes.play('tunel', opt('scene', 'tunel'))], ['Las cuevas de la Higuera', 'tesoro', () => C.scenes.play('higuera', opt('scene', 'higuera'))],
       ['El archivo de Gobierno', 'sigilo', () => C.scenes.play('casa_gobierno', opt('scene', 'casa_gobierno'))], ['Tablero eléctrico', 'puzzle', () => C.scenes.play('trabajo', opt('scene', 'trabajo'))],
       ['El altar del Gauchito', 'acertijo', () => C.scenes.play('santuario', opt('scene', 'santuario'))]];
@@ -53,11 +53,12 @@
       mini: () => ['Minijuegos', [...(C.missions && C.missions.active ? [] : MINI.map(([n, d, f]) => [n, d, jugar(f)])), ['Volver', '', () => ir('main')]], C.missions && C.missions.active ? '<p>Terminá la misión primero.</p>' : ''],
       opc: () => ['Opciones', [['Sonido', O.sonido ? 'sí' : 'no', () => { O.sonido = !O.sonido; C.sfx.toggle(); saveO(); dibujar(); }],
         ['Calidad gráfica', O.calidad, () => { O.calidad = { alta: 'media', media: 'baja', baja: 'alta' }[O.calidad]; saveO(); apply(); dibujar(); }],
-        ['Cámara', O.cerca ? 'cerca' : 'normal', () => { O.cerca = !O.cerca; saveO(); dibujar(); }], ['Volver', '', () => ir('main')]]],
+        ['Cámara', O.cerca ? 'cerca' : 'normal', () => { O.cerca = !O.cerca; saveO(); dibujar(); }],
+        ['Contar mi visita', window.ChipaContador && ChipaContador.activo ? 'sí' : 'no', () => { if (window.ChipaContador) ChipaContador.activo = !ChipaContador.activo; dibujar(); }], ['Volver', '', () => ir('main')]]],
       part: () => ['Partida', [['Descargar mi partida', '.json', exportar], ['Cargar una partida', '.json', importar], [borrar ? '¿Seguro? Se pierde todo' : 'Empezar de cero', borrar ? 'tocá de nuevo' : '', () => { if (!borrar) { borrar = 1; dibujar(); } else recargar(() => { for (const k of KEYS) localStorage.removeItem(k); }); }], ['Volver', '', () => ir('main')]],
         '<p>El juego se guarda solo en este navegador. Descargá la partida para llevarla a otro.</p>'],
       ctrl: () => ['Controles', [['Volver', '', () => ir('main')]], '<p><b>WASD / flechas</b> caminar hacia ese lado · manejar</p><p><b>Shift</b> correr · <b>Espacio</b> tirar (apunta solo) o freno de mano</p><p><b>Enter</b> subir, bajar, hablar, taller, picada</p><p><b>B</b> bocina · <b>Q / E</b> cambiar arma</p><p><b>T</b> changa · <b>G</b> cuaderno · <b>M</b> mapa · <b>TAB</b> misiones · <b>N</b> sonido</p><p>En el mapa: <b>T</b> taller (arregla, pinta y despista a la cana), <b>P</b> picada, <b>H</b> hospital.</p>'],
-      cred: () => ['Créditos', [['Volver', '', () => ir('main')]], '<p>Mapa © OpenStreetMap contributors (ODbL).</p><p>Edificios © Microsoft Global ML Building Footprints (ODbL).</p><p>Alturas: Google Open Buildings (CC BY 4.0).</p><p>Three.js (MIT) · Tipografía Fredoka (OFL).</p><p>Los personajes de las misiones son inventados.</p>'],
+      cred: () => ['Créditos', [['Volver', '', () => ir('main')]], '<p>Mapa © OpenStreetMap contributors (ODbL).</p><p>Edificios © Microsoft Global ML Building Footprints (ODbL).</p><p>Alturas: Google Open Buildings (CC BY 4.0).</p><p>Three.js (MIT) · Tipografía Fredoka (OFL).</p><p>Los personajes de las misiones son inventados.</p><p>Contador de jugadores anónimo: abacus.jasoncameron.dev' + (window.ChipaContador && ChipaContador.total ? ' · van <b>' + ChipaContador.total + '</b>' : '') + '</p>'],
     };
     const tecla = code => setTimeout(() => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); }, 30);
     function ir(p) { page = p; sel = 0; borrar = 0; dibujar(); }

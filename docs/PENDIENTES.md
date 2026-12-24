@@ -110,7 +110,16 @@ Cómo funciona ahora:
   `tryDodge` (esquiva lo parado), `TRAP` (tramos que no se toman).
 - **vida.js:** talleres, picadas, pasajeros visibles. **menu.js:** pausa, opciones, minijuegos, partida.
 
-Falta:
-- Puntos 6 a 11 y 16: Escuela Nacional, San Sebastián, zona Usina, Puerto, pool, básquet y contador de jugadores.
-- Jugar las 10 misiones a mano: se probaron salteando pasos, no manejando.
-- Los tiempos de las picadas están calculados, no jugados. Probar en un celular real.
+Puntos 6 a 11 y 16 (24/12/2026):
+- **lugares.js** arma a mano la Escuela Nacional, Punta San Sebastián, la zona Usina, el Puerto y Regatas: retoca tiles,
+  saca y agrega edificios y dibuja lo que no entra en una ficha de landmarks.js.
+- **pool.js** y **basquet.js**: minijuegos; se entra desde el menú o en el lugar (íconos 8 y B del mapa).
+- **contador.js**: contador anónimo (abacus.jasoncameron.dev), uno por navegador, solo en el sitio publicado.
+
+A confirmar o corregir (se hicieron sin las capturas de referencia, que quedaron en un chat viejo):
+- Escuela Nacional: las alas se dedujeron de la huella satelital. Revisar proporciones de la "escuadra" y el "compás".
+- El Mirador: ubicado por descarte en Costanera, en el restaurante sin nombre de OSM al lado de La Usina.
+- El colegio de la zona Usina figura como Pío XI en OSM (la lista decía Pío XII).
+- Crash Pool Bar: Córdoba 1461 calculado entre las alturas 1401 y 1499; confirmar el edificio.
+
+Falta: jugar las 10 misiones a mano, probar en un celular real, y la misión del gimnasio (caso real: ficcionalizar).
