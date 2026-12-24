@@ -23,6 +23,7 @@ if (LUG) for (const [poly, t, over] of LUG.tiles) { // retoques del piso: políg
     for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.max(0, Math.round(xs[i])); x <= Math.min(W - 1, Math.round(xs[i + 1])); x++) { const k = y * W + x, q = tiles[k]; if (over ? over.includes(q) : q !== T_ROAD && q !== T_MEDIAN && q !== T_SIDE) tiles[k] = t; }
   }
 }
+if (window.COSTANERA) window.COSTANERA.piso(tiles, W, H, MD); // muro, paseo y escollera (costanera.js)
 const tileAt = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H) ? T_BLOCK : tiles[ty * W + tx];
 const tileAtPx = (x, y) => tileAt(Math.floor(x / TS), Math.floor(y / TS));
 const SOLID     = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
@@ -204,7 +205,8 @@ TEX[T_BRIDGEW] = USE3D ? TEX[T_WATER] : TEX[T_BRIDGE]; // en 3D el tablero va ar
 const PATHS = [];
 for (const pl of MD.paths || []) for (let i = 0; i + 3 < pl.length; i += 2) {
   const ax = (pl[i] + 0.5) * TS, ay = (pl[i + 1] + 0.5) * TS, bx = (pl[i + 2] + 0.5) * TS, by = (pl[i + 3] + 0.5) * TS;
-  const put = (x0, y0, x1, y1) => PATHS.push({ ax: x0, ay: y0, bx: x1, by: y1, minx: Math.min(x0, x1), maxx: Math.max(x0, x1), miny: Math.min(y0, y1), maxy: Math.max(y0, y1) });
+  const enZona = (x, y) => LUG && LUG.zonas.some(z => { let d = false; for (let k = 0, j = z.length - 1; k < z.length; j = k++) if ((z[j][1] > y) !== (z[k][1] > y) && x < z[j][0] + (y - z[j][1]) / (z[k][1] - z[j][1]) * (z[k][0] - z[j][0])) d = !d; return d; }); // en los lugares calcados a mano no van los senderos del mapa
+  const put = (x0, y0, x1, y1) => !enZona((x0 + x1) / 2 / TS - 0.5, (y0 + y1) / 2 / TS - 0.5) && PATHS.push({ ax: x0, ay: y0, bx: x1, by: y1, minx: Math.min(x0, x1), maxx: Math.max(x0, x1), miny: Math.min(y0, y1), maxy: Math.max(y0, y1) });
   // un sendero que corre pegado a la vereda ES la vereda: esos pedazos no se pintan (dejaban triangulitos en el pasto)
   const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / 10)), ux = (bx - ax) / (L || 1), uy = (by - ay) / (L || 1);
   const hug = t => { const x = ax + (bx - ax) * t, y = ay + (by - ay) * t; for (const d of [-14, -7, 0, 7, 14]) { const q = tileAtPx(x - uy * d, y + ux * d); if (q === T_SIDE || q === T_ROAD) return true; } return false; };
@@ -739,6 +741,7 @@ function treesFor(cx, cy) {
   const free = (x, y, r) => {
     if (solidPx(x, y) || solidPx(x - 3, y) || solidPx(x + 3, y) || solidPx(x, y - 3) || solidPx(x, y + 3) || polesNear(x, y, 13, () => true)) return false;
     if (LUG && LUG.clear.some(q => dist2((q[0] + 0.5) * TS, (q[1] + 0.5) * TS, x, y) < (q[2] * TS) ** 2)) return false;
+    if (window.COSTANERA && window.COSTANERA.cerca(x / TS - 0.5, y / TS - 0.5)) return false;
     for (const b of BRIDGES) { const q = bridgeAxis(b, x, y); if (q.d < b.wpx / 2 + 10 + r * 1.6 && bridgeZ(b, q.s) > 1) return false; }
     return true;
   };

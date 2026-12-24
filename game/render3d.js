@@ -198,7 +198,7 @@ window.createRender3D = function (G) {
     // aA: posición y alcance · aB: color e intensidad ya multiplicados, y tipo (0 farol, 1 faro de auto) · aC: dirección, ancho relativo y altura
     vertexShader: `attribute vec4 aA, aB, aC; varying vec4 vA, vB, vC;
       void main() { vA = aA; vB = aB; vC = aC; vec2 c = aA.xy + (aB.w > 0.5 ? aC.xy * aA.w * 0.5 : vec2(0.0));
-        gl_Position = projectionMatrix * viewMatrix * vec4(c + position.xy * aA.w * (aB.w > 0.5 ? 0.75 : 1.12) + vec2(0.0, 10.0), 6.0, 1.0); }`,
+        gl_Position = projectionMatrix * viewMatrix * vec4(c + position.xy * aA.w * (aB.w > 0.5 ? 0.75 : 1.12) + vec2(0.0, 10.0), aA.z + 6.0, 1.0); }`,
     fragmentShader: `#include <packing>
       ${GLSL_WPOS} uniform vec2 uRes; varying vec4 vA, vB, vC;
       void main() {
@@ -327,12 +327,14 @@ window.createRender3D = function (G) {
     losa: hd(16, 16, g => { R(g, '#fff', 0, 0, 16, 16); const r = lcg(3); for (let i = 0; i < 40; i++) { g.fillStyle = r() < 0.6 ? 'rgba(0,0,0,.06)' : 'rgba(0,0,0,.03)'; g.fillRect(r() * 16, r() * 16, 0.6 + r() * 1.6, 0.6 + r() * 1.6); } }),
     membrana: hd(16, 16, g => { R(g, '#fff', 0, 0, 16, 16); R(g, '#dedede', 15.7, 0, 0.3, 16); R(g, '#e6e6e6', 0, 7.85, 16, 0.3); }),
   };
-  const DECK = cv(64, 32, g => {
-    R(g, '#76767c', 0, 0, 64, 32); const r = lcg(11);
-    for (let i = 0; i < 120; i++) R(g, r() < 0.5 ? '#828288' : '#6a6a70', Math.floor(r() * 64), Math.floor(r() * 32), 1, 1);
-    R(g, '#e8e8e8', 4, 0, 1, 32); R(g, '#e8e8e8', 59, 0, 1, 32);
-    R(g, '#e0c040', 31, 0, 2, 14);
-  });
+  const DECK = hd(64, 32, g => { // calzada con doble línea amarilla, banquina y vereda peatonal de cada lado
+    R(g, '#6c6d73', 0, 0, 64, 32); const r = lcg(11);
+    for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.07)'; g.fillRect(r() * 64, r() * 32, 0.5 + r() * 2.4, 0.5 + r() * 2.4); }
+    for (const x of [15.5, 25, 38, 47]) { g.fillStyle = 'rgba(0,0,0,.07)'; g.fillRect(x, 0, 3, 32); } // huellas
+    for (const x of [0, 56.5]) { R(g, '#b9b6ad', x, 0, 7.5, 32); for (let y = 0; y < 32; y += 4) R(g, '#9d9a92', x, y, 7.5, 0.25); }
+    R(g, '#ececec', 9.4, 0, 0.7, 32); R(g, '#ececec', 53.9, 0, 0.7, 32);
+    R(g, '#e6bc34', 31, 0, 0.6, 32); R(g, '#e6bc34', 32.5, 0, 0.6, 32); R(g, 'rgba(0,0,0,.35)', 0, 0, 64, 0.35);
+  }, 6);
   const rep = c => { const t = nearest(new T.CanvasTexture(c)); t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
   const smooth = c => { const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter;
     if (GL2) { t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); } else { t.minFilter = T.LinearFilter; t.generateMipmaps = false; }
@@ -373,7 +375,7 @@ window.createRender3D = function (G) {
   const facMat = k => mats[k] || (mats[k] = nightWin(new T.MeshLambertMaterial({ map: smooth(FAC[k].c), vertexColors: true, side: T.DoubleSide }), FAC[k].m, FAC[k].w, FACMOD[k] || 16));
   const roofMat = k => mats['r_' + k] || (mats['r_' + k] = seeThrough(new T.MeshLambertMaterial({ map: smooth(ROOFTEX[k]), vertexColors: true, side: T.DoubleSide })));
   const plainMat = seeThrough(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
-  const deckMat = new T.MeshLambertMaterial({ map: rep(DECK), side: T.DoubleSide });
+  const deckMat = new T.MeshLambertMaterial({ map: smooth(DECK), side: T.DoubleSide });
   const lineMat = new T.LineBasicMaterial({ vertexColors: true });
   const groundShadowMat = new T.MeshBasicMaterial({ color: 0x0a0018, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide });
 
@@ -566,6 +568,19 @@ window.createRender3D = function (G) {
     }
     obox(g, cx, cy, ux, uy, 1, 1, z0 + h, z0 + h + 6, [0.85, 0.85, 0.8], [0.6, 0.6, 0.58]); // linterna y cruz
   }
+  // techo de tejas para plantas con alas y patios: la altura en cada punto sale de la distancia al borde
+  function techoAlas(bd, h, rise, rc, g) {
+    const p = bd.pts, n = bd.n, D = 7, U = 1 / 16, cerca = (x, y) => { // [distancia, punto más próximo, lado]
+      let b = null; for (let k = 0, j = n - 1; k < n; j = k++) { const ax = p[2 * j], ay = p[2 * j + 1], ux = p[2 * k] - ax, uy = p[2 * k + 1] - ay, L = ux * ux + uy * uy || 1, t = Math.max(0, Math.min(1, ((x - ax) * ux + (y - ay) * uy) / L)), qx = ax + ux * t, qy = ay + uy * t, d = Math.hypot(x - qx, y - qy); if (!b || d < b[0]) b = [d, qx, qy, ux / Math.sqrt(L), uy / Math.sqrt(L)]; } return b; };
+    const nx = Math.ceil((bd.maxx - bd.minx) / D) + 1, ny = Math.ceil((bd.maxy - bd.miny) / D) + 1, V = [];
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = bd.minx + (i - 0.5) * D, y = bd.miny + (j - 0.5) * D, c = cerca(x, y), dentro = G.rectInside(bd, x, y, 0, 0); V.push(dentro ? [x, y, h + Math.min(rise, c[0] * 0.55), 1] : [c[1], c[2], h, 0]); }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const q = [V[j * (nx + 1) + i], V[j * (nx + 1) + i + 1], V[(j + 1) * (nx + 1) + i + 1], V[(j + 1) * (nx + 1) + i]]; if (!(q[0][3] || q[1][3] || q[2][3] || q[3][3])) continue;
+      const e = cerca((q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4), mx = (q[0][0] + q[2][0]) / 2 - e[1], my = (q[0][1] + q[2][1]) / 2 - e[2], l = Math.hypot(mx, my) || 1;
+      const c = mul(rc, 0.9 - 0.12 * (mx * 0.6 + my * 0.8) / l * -1), uv = q.map(v => [(v[0] * e[3] + v[1] * e[4]) * U, Math.abs((v[0] - e[1]) * -e[4] + (v[1] - e[2]) * e[3]) * U]);
+      quad4(g, q[0], q[1], q[2], q[3], c, uv);
+    }
+  }
   const STREETISH = t => !(t === TT.BLOCK || t === TT.OSMB || t === TT.YARD);
   function buildLandmark(bd, name, getG, lines) {
     const spec = LM[name], p = bd.pts, n = bd.n, h = spec.height * MPX, st = spec.storey * MPX;
@@ -578,6 +593,7 @@ window.createRender3D = function (G) {
     let trib = null;
     if (spec.tribuna) {
       let pc = [o.cx, o.cy], bestD = Infinity;
+      if (spec.tribuna.hacia) { pc = spec.tribuna.hacia.map(v => (v + 0.5) * TS); bestD = 0; } // punto fijado en la ficha
       for (const q of G.PROPS.pitches || []) {
         const x = ((q[0] + q[2] + q[4] + q[6]) / 4 + 0.5) * TS, y = ((q[1] + q[3] + q[5] + q[7]) / 4 + 0.5) * TS, d = Math.hypot(x - o.cx, y - o.cy);
         if (d < bestD) { bestD = d; pc = [x, y]; }
@@ -598,11 +614,17 @@ window.createRender3D = function (G) {
       quad4(fac, [ax, ay, z0], [bx, by, z0], [bx, by, zb], [ax, ay, za], [light, light, light], [[0, 0], [len / 48, 0], [len / 48, (zb - z0) / st], [0, (za - z0) / st]]);
       if (z0 > 0) quad4(plain, [ax, ay, z0], [bx, by, z0], [bx, by, z0 + 1], [ax, ay, z0 + 1], mul(wall, 0.5)); // canto inferior
     }
-    if (spec.roof.shape === 'gable') { // techo a dos aguas sobre el rectángulo, con el triángulo del frente
-      const rh = Math.min(o.lb * 0.7, 22), C = (sa, sb, z) => [o.cx + o.ax * o.la * sa + o.bx * o.lb * sb, o.cy + o.ay * o.la * sa + o.by * o.lb * sb, z];
+    // los faldones usan la textura de las casas y sobresalen como alero; sin roof.tex, los rojizos son de teja y el resto de chapa
+    const tex = spec.roof.tex || (rc[0] > rc[2] * 1.45 ? 'teja' : 'chapa'), techo = getG('r_' + tex), ale = 2.6;
+    const alero = (sa, sb) => [o.cx + o.ax * (o.la + ale * 0.4) * sa + o.bx * (o.lb + ale) * sb, o.cy + o.ay * (o.la + ale * 0.4) * sa + o.by * (o.lb + ale) * sb, h - ale * 0.25];
+    let area = 0; for (let k = 0, j = n - 1; k < n; j = k++) area += p[2 * j] * p[2 * k + 1] - p[2 * k] * p[2 * j + 1];
+    if (spec.roof.shape === 'hip' && Math.abs(area) / 2 < o.la * o.lb * 3.4) techoAlas(bd, h, spec.roof.rise || 14, rc, techo);
+    else if (spec.roof.shape === 'gable') { // techo a dos aguas sobre el rectángulo, con el triángulo del frente
+      const rh = Math.min(o.lb * 0.7, spec.roof.rise || 22), C = (sa, sb, z) => [o.cx + o.ax * o.la * sa + o.bx * o.lb * sb, o.cy + o.ay * o.la * sa + o.by * o.lb * sb, z];
       const R0 = [o.cx - o.ax * o.la, o.cy - o.ay * o.la, h + rh], R1 = [o.cx + o.ax * o.la, o.cy + o.ay * o.la, h + rh];
-      quad4(plain, C(-1, -1, h), C(1, -1, h), R1, R0, mul(rc, 0.95));
-      quad4(plain, C(1, 1, h), C(-1, 1, h), R0, R1, mul(rc, 0.72));
+      const sl = Math.hypot(o.lb, rh) / 16, U = o.la / 16, uv = [[-U, 0], [U, 0], [U, sl], [-U, sl]];
+      quad4(techo, alero(-1, -1), alero(1, -1), R1, R0, mul(rc, 1.02), uv);
+      quad4(techo, alero(1, 1), alero(-1, 1), R0, R1, mul(rc, 0.84), uv);
       tri3(plain, C(-1, -1, h), C(-1, 1, h), R0, mul(trim, 0.9));
       tri3(plain, C(1, 1, h), C(1, -1, h), R1, mul(trim, 0.8));
       const oc = mul(rc, 0.5); lines.pos.push(R0[0], -R0[1], R0[2] + 0.3, R1[0], -R1[1], R1[2] + 0.3); lines.col.push(...oc, ...oc);
@@ -610,10 +632,11 @@ window.createRender3D = function (G) {
       const rh = Math.min(o.lb * 0.75, spec.roof.rise || 22), r0 = Math.max(0, o.la - o.lb);
       const C = (sa, sb) => [o.cx + o.ax * o.la * sa + o.bx * o.lb * sb, o.cy + o.ay * o.la * sa + o.by * o.lb * sb, h];
       const R0 = [o.cx - o.ax * r0, o.cy - o.ay * r0, h + rh], R1 = [o.cx + o.ax * r0, o.cy + o.ay * r0, h + rh];
-      quad4(plain, C(-1, -1), C(1, -1), R1, R0, mul(rc, 0.95));
-      quad4(plain, C(1, 1), C(-1, 1), R0, R1, mul(rc, 0.7));
-      tri3(plain, C(-1, 1), C(-1, -1), R0, mul(rc, 0.84));
-      tri3(plain, C(1, -1), C(1, 1), R1, mul(rc, 0.62));
+      const sl = Math.hypot(o.lb, rh) / 16, U = o.la / 16, V = o.lb / 16, u0 = r0 / 16, uv = [[-U, 0], [U, 0], [u0, sl], [-u0, sl]];
+      quad4(techo, alero(-1, -1), alero(1, -1), R1, R0, mul(rc, 1), uv);
+      quad4(techo, alero(1, 1), alero(-1, 1), R0, R1, mul(rc, 0.84), uv);
+      const cul = (a, b, c, col) => { pv(techo, a[0], a[1], a[2], -V, 0, col); pv(techo, b[0], b[1], b[2], V, 0, col); pv(techo, c[0], c[1], c[2], 0, sl, col); };
+      cul(alero(-1, 1), alero(-1, -1), R0, mul(rc, 0.92)); cul(alero(1, -1), alero(1, 1), R1, mul(rc, 0.78));
       const oc = mul(rc, 0.5);
       for (const [a, b] of [[R0, R1], [C(-1, -1), R0], [C(-1, 1), R0], [C(1, -1), R1], [C(1, 1), R1]]) { lines.pos.push(a[0], -a[1], a[2] + 0.3, b[0], -b[1], b[2] + 0.3); lines.col.push(...oc, ...oc); }
     } else if (spec.roof.shape === 'vault') { // bóveda de chapa (estadios, mercados)
@@ -637,7 +660,7 @@ window.createRender3D = function (G) {
           const ax = p[2 * j], ay = p[2 * j + 1], bx = p[2 * k], by = p[2 * k + 1], l = Math.hypot(bx - ax, by - ay); if (l < 1) continue;
           const ux = (bx - ax) / l, uy = (by - ay) / l, nxo = uy * bd.sign, nyo = -ux * bd.sign;
           obox(plain, (ax + bx) / 2 - nxo * 2, (ay + by) / 2 - nyo * 2, ux, uy, l / 2 + 2, 2, h, h + 5, pc, mul(pc, 0.78));
-          for (let d = 4; d < l - 2; d += 6) obox(plain, ax + ux * d - nxo * 2, ay + uy * d - nyo * 2, ux, uy, 0.6, 2.2, h + 5, h + 6, mul(pc, 0.7), mul(pc, 0.6));
+          if (!/vidrio|moderno|paneles|balcones|lamas|perforado/.test(spec.style || '')) for (let d = 4; d < l - 2; d += 6) obox(plain, ax + ux * d - nxo * 2, ay + uy * d - nyo * 2, ux, uy, 0.6, 2.2, h + 5, h + 6, mul(pc, 0.7), mul(pc, 0.6));
         }
       }
     }
@@ -904,22 +927,12 @@ window.createRender3D = function (G) {
   }
 
   // ------------------------------------------------------------ puentes (el General Belgrano, atirantado)
-  // Referencia: torres en "A" con los tensores en abanico desde el vértice, vano central de ~245 m
-  // corrido hacia la costa correntina (~517 m del agua), pilas cada ~80 m y defensas triangulares rojas.
+  // la forma está en puente.js
   const bridgeGroup = new T.Group(); scene.add(bridgeGroup);
   function prism(g, pts, z0, z1, top, side) { // prisma vertical de base poligonal convexa
     const n = pts.length, shades = [1, 0.84, 0.68, 0.9, 0.78, 0.95];
     for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; quad(g, a[0], a[1], b[0], b[1], z0, z1, 0, 0, 0, 0, mul(side, shades[i % 6])); }
     for (let i = 1; i + 1 < n; i++) { pv(g, pts[0][0], pts[0][1], z1, 0, 0, top); pv(g, pts[i][0], pts[i][1], z1, 0, 0, top); pv(g, pts[i + 1][0], pts[i + 1][1], z1, 0, 0, top); }
-  }
-  function leg(g, bx, by, tx, ty, z1, ux, uy, w, col) { // pata inclinada de sección w x w, del agua al vértice
-    const hx = tx - bx, hy = ty - by, hl = Math.hypot(hx, hy) || 1, h = [hx / hl, hy / hl];
-    const off = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([su, sh]) => [ux * su * w / 2 + h[0] * sh * w / 2, uy * su * w / 2 + h[1] * sh * w / 2]);
-    const shades = [1, 0.8, 0.66, 0.9];
-    for (let i = 0; i < 4; i++) {
-      const a = off[i], b = off[(i + 1) % 4];
-      quad4(g, [bx + a[0], by + a[1], 0], [bx + b[0], by + b[1], 0], [tx + b[0], ty + b[1], z1], [tx + a[0], ty + a[1], z1], mul(col, shades[i]));
-    }
   }
   function leg3(g, B, Tp, cx, cy, w, col) { // pata de sección w x w entre dos puntos 3D (cx,cy = eje transversal)
     const hx = Tp[0] - B[0], hy = Tp[1] - B[1], hl = Math.hypot(hx, hy) || 1, h = [hx / hl, hy / hl];
@@ -930,108 +943,7 @@ window.createRender3D = function (G) {
       quad4(g, [B[0] + a[0], B[1] + a[1], B[2]], [B[0] + c[0], B[1] + c[1], B[2]], [Tp[0] + c[0], Tp[1] + c[1], Tp[2]], [Tp[0] + a[0], Tp[1] + a[1], Tp[2]], mul(col, shades[i]));
     }
   }
-  (function buildBridges() {
-    const gp = Geo(), gd = Geo(), gs = Geo(), cables = { pos: [], col: [] };
-    const concrete = rgb('#b4b0a8'), concreteD = rgb('#8a867e'), rail = rgb('#e0e0d8'), pyl = rgb('#dedad2'), cableC = rgb('#f2f2f2');
-    const red = rgb('#c0604a'), redD = rgb('#8a3e32');
-    for (const b of G.BRIDGES) {
-      const hw = b.wpx / 2, step = 16, S = [];
-      for (let s = 0; s <= b.L; s += step) S.push(s);
-      if (S[S.length - 1] < b.L) S.push(b.L);
-      const P = S.map(s => G.bridgePoint(b, s));
-      const N = P.map((q, i) => {
-        const a = P[Math.max(0, i - 1)], c = P[Math.min(P.length - 1, i + 1)];
-        const dx = c.x - a.x, dy = c.y - a.y, l = Math.hypot(dx, dy) || 1;
-        return { ux: dx / l, uy: dy / l, nx: -dy / l, ny: dx / l };
-      });
-      const Nat = s => N[Math.min(N.length - 1, Math.max(0, Math.round(s / step)))];
-      const Z = S.map(s => G.bridgeZ(b, s));
-      let nextPier = 0;
-      for (let i = 0; i + 1 < S.length; i++) {
-        const z0 = Math.max(0.7, Z[i]), z1 = Math.max(0.7, Z[i + 1]);
-        if (Z[i] < 0.2 && Z[i + 1] < 0.2) continue; // ya en el piso: lo dibuja el mapa
-        const a = P[i], c = P[i + 1], na = N[i], nc = N[i + 1];
-        const aL = [a.x + na.nx * hw, a.y + na.ny * hw], aR = [a.x - na.nx * hw, a.y - na.ny * hw];
-        const cL = [c.x + nc.nx * hw, c.y + nc.ny * hw], cR = [c.x - nc.nx * hw, c.y - nc.ny * hw];
-        const v0 = S[i] / 32, v1 = S[i + 1] / 32;
-        quad4(gd, [aR[0], aR[1], z0], [aL[0], aL[1], z0], [cL[0], cL[1], z1], [cR[0], cR[1], z1], [1, 1, 1], [[0, v0], [1, v0], [1, v1], [0, v1]]);
-        for (const [A, C, sh] of [[aL, cL, 0.9], [aR, cR, 0.7]]) {
-          if (z0 < 3 && z1 < 3) continue; // en la punta de la rampa no hay costados ni barandas
-          quad4(gp, [A[0], A[1], Math.max(0, z0 - 9)], [C[0], C[1], Math.max(0, z1 - 9)], [C[0], C[1], z1], [A[0], A[1], z0], mul(concrete, sh));
-          quad4(gp, [A[0], A[1], z0], [C[0], C[1], z1], [C[0], C[1], z1 + 5], [A[0], A[1], z0 + 5], mul(rail, sh));
-        }
-        const o0 = z0 * 0.42, o1 = z1 * 0.42;
-        quad4(gs, [aR[0] + o0, aR[1] + o0, 0.6], [aL[0] + o0, aL[1] + o0, 0.6], [cL[0] + o1, cL[1] + o1, 0.6], [cR[0] + o1, cR[1] + o1, 0.6], [0, 0, 0]);
-        // pilas cada ~80 m (una columna ancha bajo el tablero)
-        if (S[i] >= nextPier && z0 > 18) {
-          nextPier = S[i] + 427;
-          obox(gp, a.x, a.y, na.nx, na.ny, hw * 0.72, 7, 0, z0 - 9, concrete, concreteD);
-          quad4(gs, [a.x - na.nx * hw * 0.7, a.y - na.ny * hw * 0.7, 0.7], [a.x + na.nx * hw * 0.7, a.y + na.ny * hw * 0.7, 0.7],
-                [a.x + na.nx * hw * 0.7 + z0 * 0.42, a.y + na.ny * hw * 0.7 + z0 * 0.42, 0.7], [a.x - na.nx * hw * 0.7 + z0 * 0.42, a.y - na.ny * hw * 0.7 + z0 * 0.42, 0.7], [0, 0, 0]);
-        }
-      }
-      if (!b.pylons) continue;
-      // ¿dónde empieza el agua del lado de Corrientes (el extremo este)?
-      const eastAtEnd = P[P.length - 1].x > P[0].x;
-      let sShore = null;
-      for (let k = 0; k < S.length; k++) {
-        const i = eastAtEnd ? S.length - 1 - k : k;
-        if (G.tileAt(Math.floor(P[i].x / TS), Math.floor(P[i].y / TS)) === TT.BRIDGEW) { sShore = S[i]; break; }
-      }
-      const sC = sShore === null ? b.L / 2 : sShore + (eastAtEnd ? -2757 : 2757);
-      const HP = b.pylonPx;
-      for (const sp of [sC - 653, sC + 653]) {
-        // Cada torre: dos marcos en "A", uno a cada lado del tablero, con las patas abiertas a lo largo del puente,
-        // sobre una base maciza de hormigón; arriba los une un cabezal y los tensores bajan desde la cabeza de cada A.
-        const q = G.bridgePoint(b, sp), nn = Nat(sp), zd = G.bridgeZ(b, sp), off = hw + 14, spread = 70, base = 22;
-        const brown = rgb('#7a5a48');
-        obox(gp, q.x, q.y, nn.ux, nn.uy, spread + 24, off + 18, 0, base, mul(brown, 1.05), mul(brown, 0.78));
-        quad4(gs, [q.x - nn.nx * (off + 18), q.y - nn.ny * (off + 18), 0.8], [q.x + nn.nx * (off + 18), q.y + nn.ny * (off + 18), 0.8],
-              [q.x + nn.nx * (off + 18) + 9, q.y + nn.ny * (off + 18) + 9, 0.8], [q.x - nn.nx * (off + 18) + 9, q.y - nn.ny * (off + 18) + 9, 0.8], [0, 0, 0]);
-        const tops = [];
-        for (const sgn of [1, -1]) {
-          const cx = q.x + nn.nx * off * sgn, cy = q.y + nn.ny * off * sgn, apex = [cx, cy, HP];
-          for (const dir of [1, -1]) leg3(gp, [cx + nn.ux * spread * dir, cy + nn.uy * spread * dir, base], apex, nn.nx, nn.ny, 9, pyl);
-          const f = (zd - 16 - base) / (HP - base), half = spread * (1 - f);
-          obox(gp, cx, cy, nn.ux, nn.uy, half, 4, zd - 22, zd - 12, pyl, mul(pyl, 0.85)); // tirante a la altura del tablero
-          obox(gp, cx, cy, nn.ux, nn.uy, 9, 6, HP - 26, HP + 6, pyl, mul(pyl, 0.8));     // cabeza de la A (anclaje de tensores)
-          tops.push([cx, cy]);
-          const sx = HP * 0.42; // sombra de la A sobre el agua
-          tri3(gs, [cx + nn.ux * spread, cy + nn.uy * spread, 0.8], [cx - nn.ux * spread, cy - nn.uy * spread, 0.8], [cx + sx, cy + sx, 0.8], [0, 0, 0]);
-        }
-        obox(gp, q.x, q.y, nn.nx, nn.ny, off, 5, HP - 14, HP + 2, pyl, mul(pyl, 0.88)); // cabezal que une las dos A
-        obox(gp, q.x, q.y, nn.nx, nn.ny, off, 6, zd - 24, zd - 12, pyl, mul(pyl, 0.88)); // travesaño bajo el tablero
-        // tensores: de la cabeza de cada A al borde del tablero de su mismo lado, hacia los dos lados del puente
-        for (let k = 1; k <= 12; k++) for (const dir of [1, -1]) {
-          const s2 = sp + dir * (40 + k * 50);
-          if (s2 < 0 || s2 > b.L) continue;
-          const d = G.bridgePoint(b, s2), nd = Nat(s2), ez = G.bridgeZ(b, s2) + 5;
-          for (const sgn of [1, -1]) {
-            const [tx, ty] = tops[sgn > 0 ? 0 : 1];
-            cables.pos.push(tx, -ty, HP - 22 + k * 1.3, d.x + nd.nx * (hw - 2) * sgn, -(d.y + nd.ny * (hw - 2) * sgn), ez);
-            cables.col.push(...cableC, ...cableC);
-          }
-        }
-      }
-      // defensas triangulares rojas que protegen las pilas del canal de navegación
-      const defensa = (sp, dist, base, len) => {
-        const q = G.bridgePoint(b, sp), nn = Nat(sp);
-        for (const sgn of [1, -1]) {
-          const cx = q.x + nn.nx * dist * sgn, cy = q.y + nn.ny * dist * sgn;
-          const tri = [[cx - nn.ux * base / 2, cy - nn.uy * base / 2], [cx + nn.ux * base / 2, cy + nn.uy * base / 2],
-                       [cx + nn.nx * len * sgn, cy + nn.ny * len * sgn]];
-          prism(gp, sgn > 0 ? tri : [tri[1], tri[0], tri[2]], 0, 20, red, redD);
-          quad4(gs, [tri[0][0] + 8, tri[0][1] + 8, 0.7], [tri[1][0] + 8, tri[1][1] + 8, 0.7], [tri[2][0] + 8, tri[2][1] + 8, 0.7], [tri[2][0] + 8, tri[2][1] + 8, 0.7], [0, 0, 0]);
-        }
-      };
-      for (const sp of [sC - 653, sC + 653]) defensa(sp, 190, 180, 250);
-      for (const sp of [sC - 1472, sC + 1472]) defensa(sp, 330, 130, 170);
-    }
-    if (gd.pos.length) bridgeGroup.add(toMesh(gd, deckMat));
-    if (gp.pos.length) bridgeGroup.add(toMesh(gp, plainMat));
-    // (las sombras falsas pintadas en el agua ya no hacen falta: ahora las tira el sol)
-    if (cables.pos.length) bridgeGroup.add(toLines(cables));
-  })();
+  if (window.PUENTE3D) window.PUENTE3D.build({ G, TT, TS, HPM: TS / (G.MD.tileMeters || 2.25), VS: G.VS, Geo, rgb, mul, quad4, tri3, obox, leg3, toMesh, toLines, plainMat, deckMat, group: bridgeGroup });
 
   // ------------------------------------------------------------ pórtico de carteles de la Av. 3 de Abril
   function signCanvas(lines, w, h, bg) {
@@ -1082,6 +994,16 @@ window.createRender3D = function (G) {
     const shades = [0.7, 0.62, 0.72, 0.85, 1, 1, 0.95, 0.8];
     for (let i = 0; i < 8; i++) { const a = C[i], b = C[(i + 1) % 8]; quad(g, a[0], a[1], b[0], b[1], z0, z1, 0, 0, 0, 0, mul(side, shades[i])); }
     for (let i = 1; i < 7; i++) { pv(g, C[0][0], C[0][1], z1, 0, 0, top); pv(g, C[i][0], C[i][1], z1, 0, 0, top); pv(g, C[i + 1][0], C[i + 1][1], z1, 0, 0, top); }
+  }
+  // cartel con texto, reclinado para que se lea desde la cámara; de noche se enciende solo
+  function cartel(x, y, a, w, h, z, texto, bg, fg) {
+    const ux = Math.cos(a), uy = Math.sin(a), W = Math.round(512 * Math.min(1, w / 48)), H = Math.round(W * h / w), t = smooth(cv(W, H, g => {
+      g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = fg; g.lineWidth = H * 0.05; g.strokeRect(H * 0.07, H * 0.07, W - H * 0.14, H - H * 0.14);
+      g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 ' + Math.round(H * 0.62) + 'px "Arial Narrow", Arial, sans-serif'; g.fillText(texto, W / 2, H * 0.54, W - H * 0.5);
+    })), m = new T.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0, side: T.DoubleSide }), g = Geo();
+    NIGHTMATS.push(m);
+    quad4(g, [x - ux * w / 2, y - uy * w / 2, z], [x + ux * w / 2, y + uy * w / 2, z], [x + ux * w / 2 + uy * h * 0.7, y + uy * w / 2 - ux * h * 0.7, z + h * 0.72], [x - ux * w / 2 + uy * h * 0.7, y - uy * w / 2 - ux * h * 0.7, z + h * 0.72], [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    scene.add(toMesh(g, m));
   }
   (function buildProps() {
     const PR = G.PROPS || {}, gp = Geo(), gs = Geo(), MPXp = FLOOR / 3, px = t => (t + 0.5) * TS;
@@ -1154,7 +1076,8 @@ window.createRender3D = function (G) {
       prism8(gp, x, y, r, H, H + 4 * MPXp, w, w);
       pyramid(gp, x, y, 1, 0, r * 0.9, H + 4 * MPXp, H + 5.5 * MPXp, mul(w, 0.9));
     }
-    if (window.LUGARES3D) window.LUGARES3D.build3d({ obox, prism8, quad4, rgb, mul, g: gp });
+    if (window.LUGARES3D) window.LUGARES3D.build3d({ obox, prism8, quad4, tri3, rgb, mul, g: gp, cartel });
+    if (window.COSTANERA) for (const g of window.COSTANERA.build3d({ TS, Geo, rgb, mul, quad4, obox, prism8, pyramid })) scene.add(toMesh(g, plainMat));
     if (gp.pos.length) scene.add(toMesh(gp, plainMat));
   })();
 
@@ -1463,7 +1386,9 @@ window.createRender3D = function (G) {
     if (!player.car) drawPed(player, player.spr.o || PLY_O, !player.dead, false);
     // columnas: las que se ven, y un margen para que su luz entre en cuadro
     G.polesNear(vcx, vcy, Math.hypot(gw, gh) / 2 + 130, p => { if (p.x > gx0 - 130 && p.x < gx0 + gw + 130 && p.y > gy0 - 130 && p.y < gy0 + gh + 130) drawPole(p); });
-    if (window.LUGARES3D) window.LUGARES3D.frame({ halo, addLight, K: nightK, warm: C_SODIO, neon: colOf('#ff3a78'), vis: (x, y) => x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 });
+    const XF = { halo, addLight, K: nightK, warm: C_SODIO, led: C_LED, red: SEMA[2], neon: colOf('#ff3a78'), vis: (x, y) => x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 };
+    if (window.LUGARES3D) window.LUGARES3D.frame(XF);
+    if (window.PUENTE3D) window.PUENTE3D.frame(XF);
     haloMesh.count = haloK; haloMesh.instanceMatrix.needsUpdate = true; haloMesh.instanceColor.needsUpdate = true;
     boxMesh.count = boxK; boxMesh.instanceMatrix.needsUpdate = true; boxMesh.instanceColor.needsUpdate = true;
     sprites.finish(); shadows.finish(); casters.finish();
