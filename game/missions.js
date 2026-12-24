@@ -787,12 +787,18 @@ function boot() {
     const st = run.m.steps[run.i] || {}, cp = run.cp, fk = run.m.id + ':' + run.i; fallos.set(fk, (fallos.get(fk) || 0) + 1);
     failed = { m: run.m, reason: reason || 'MISIÓN FALLIDA', checkpoint: cp };
     ui.fail.innerHTML = `<div class="m-big red">MISIÓN FALLIDA</div><div class="m-reason">${esc(failed.reason)}</div>` +
-      `<div class="m-keys">${cp ? (st.type === 'futbol' ? 'ENTER: revancha' : st.type === 'scene' ? 'ENTER: reintentar la escena' : 'ENTER: reintentar desde acá') + ' · R: desde el principio' : 'ENTER: reintentar'} · ESC: salir</div>`;
-    show(ui.fail, true); failT = 60;
+      // se pueden tocar (celular) o usar con el teclado
+      `<div class="m-keys m-tap">${[['Enter', st.type === 'futbol' && cp ? 'revancha' : st.type === 'scene' && cp ? 'reintentar la escena' : cp ? 'reintentar desde acá' : 'reintentar'], cp && ['KeyR', 'desde el principio'], ['Escape', 'salir']]
+        .filter(Boolean).map(([k, t]) => `<span data-k="${k}"><b>${{ Enter: 'ENTER', KeyR: 'R', Escape: 'ESC' }[k]}: </b>${t}</span>`).join('')}</div>`;
+    show(ui.fail, true); failT = 60; document.body.classList.add('m-failed');
     C.sfx.blip(220, 0.3, 0.15); setTimeout(() => C.sfx.blip(150, 0.5, 0.15), 260);
     giverMarkers(true);
   }
-  function hideFail() { failed = null; show(ui.fail, false); }
+  function hideFail() { failed = null; show(ui.fail, false); document.body.classList.remove('m-failed'); }
+  ui.fail.addEventListener('click', e => {
+    const b = e.target.closest('[data-k]'), k = b && b.dataset.k; if (!k || !failed) return;
+    if (k === 'Escape') hideFail(); else retry(k === 'KeyR');
+  });
   function cancelRun() {
     const run = active; if (!run) return;
     active = null; cleanup(run); giverMarkers(true);
@@ -1314,7 +1320,7 @@ function boot() {
     const mk = rMarker(run, c.x, c.y, '#ff4060', tname, 12);
     let goalRing = null;
     if (to && goal === 'follow') { const dp = snapDrive(to[0], to[1]); goalRing = rMarker(run, dp.x, dp.y, '#80e060', 'Destino', 10); }
-    const LOSE = m2px(st.maxDist || 85), GRACE = st.grace || 6, CATCH_HP = st.catchHp || 30;
+    const LOSE = m2px((st.maxDist || 85) * (1 + 0.25 * Math.min(4, run.fallos))), GRACE = (st.grace || 6) + run.fallos, CATCH_HP = st.catchHp || 30;
     let lostT = 0, physT = 0, t = 0, startHp = c.hp;
     const roamSecs = st.secs || 60;
     // si arrancás a pie (salís del bar o de la cancha), hay un auto abierto cerca y el otro no sale hasta que te subas (30 s como mucho)
@@ -1421,7 +1427,16 @@ function boot() {
   }
   const SCENE_EXIT = { tunel: 'boca_tunel' };
   STEPS.scene = async (st, run) => {
-    const r = await external(run, st, 'scenes', M => M.play(st.id, Object.assign({ mission: run.m.id, flags: Object.assign({}, run.flags) }, st.opts || {})), ((st.opts && st.opts.titulo) || st.id || '').toUpperCase());
+    // cada intento fallido afloja la escena: menos dificultad, más reloj y más antorcha
+    const o = Object.assign({ mission: run.m.id, flags: Object.assign({}, run.flags) }, st.opts || {}), k = Math.min(4, run.fallos);
+    if (k) {
+      if (o.dificultad) o.dificultad = Math.max(1, o.dificultad - k);
+      if (o.tiempo) o.tiempo = Math.round(o.tiempo * (1 + 0.2 * k));
+      if (o.antorcha && o.antorcha.duracion) o.antorcha = Object.assign({}, o.antorcha, { duracion: Math.round(o.antorcha.duracion * (1 + 0.25 * k)) });
+      if (o.sigilo && o.sigilo.vistasMax) o.sigilo = Object.assign({}, o.sigilo, { vistasMax: o.sigilo.vistasMax + k });
+      if (o.puzzle && o.puzzle.tiempo) o.puzzle = Object.assign({}, o.puzzle, { tiempo: Math.round(o.puzzle.tiempo * (1 + 0.25 * k)) });
+    }
+    const r = await external(run, st, 'scenes', M => M.play(st.id, o), ((st.opts && st.opts.titulo) || st.id || '').toUpperCase());
     if (r && active === run) {
       run.stats['escena_' + st.id] = r.score != null ? r.score : true;
       if (r.data && typeof r.data === 'object' && r.data.flags) Object.assign(run.flags, r.data.flags);
@@ -1436,7 +1451,7 @@ function boot() {
   };
   STEPS.futbol = async (st, run) => {
     // cada partido perdido afloja un poco al rival en la revancha
-    const o = Object.assign({ mission: run.m.id }, st.opts || {}), k = run.fallos; o.dificultad = Math.max(1, (o.dificultad || 5) - k);
+    const o = Object.assign({ mission: run.m.id }, st.opts || {}), k = run.fallos; o.dificultad = Math.max(-3, (o.dificultad || 5) - k);
     const r = await external(run, st, 'futbol', M => M.play(o), 'FÚTBOL');
     if (r && active === run) {
       run.stats.futbol = { gj: r.golesJugador, gr: r.golesRival };

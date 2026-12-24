@@ -578,7 +578,7 @@ window.MISSIONS = [
         rival: 'Los Ñoquis de Planta FC',
         minutos: 4,
         jugadores: 5,
-        dificultad: 2,
+        dificultad: 1,
         estadio: 'huracan',
         equipoJugador: { nombre: 'Barrio Huracán', camiseta: '#f4f4f4', vivos: '#c8282a', arquero: '#e8c020' },
         equipoRival: { nombre: 'Los Ñoquis de Planta FC', camiseta: '#8a8a8a', vivos: '#2a2a3a', arquero: '#4a4a4a',
@@ -639,7 +639,7 @@ window.MISSIONS = [
       { type: 'cond', flag: 'tabaco_pombero', then: 4, else: 6 },
       // índice 4: túnel con ayuda del Pombero (le diste el cigarro)
       { type: 'scene', id: 'tunel', hint: 'SEGUÍ EL AGUA HASTA EL RÍO', opts: {
-        dificultad: 8, pomberoAyuda: true,
+        dificultad: 6, pomberoAyuda: true,
         titulo: 'Los túneles de las Siete Corrientes',
         intro: 'Escalones de ladrillo colonial, humedad, olor a río. La antorcha chisporrotea. Bajo la Cruz empieza la oscuridad.',
         objetivo: 'Cruzar las cinco galerías siguiendo la regla del Gauchito: seguí el agua y no el brillo. Salir por la boca de la Costanera.',
@@ -651,7 +651,7 @@ window.MISSIONS = [
           { nombre: 'Pasaje de los Frailes', bajo: 'el convento de San Francisco', texto: 'Cruces talladas y una inscripción: "Fr. B. pasó por aquí. Sin miedo."', peligro: 'agua que sube' },
           { nombre: 'Boca del río', bajo: 'la Costanera', texto: 'Luz de luna. El Paraná está bajo y la boca quedó a la vista.', peligro: 'corriente' },
         ],
-        antorcha: { duracion: 90, recargas: 'nichos con cebo de vela cada tantos pasillos' },
+        antorcha: { duracion: 150, recargas: 'nichos con cebo de vela cada tantos pasillos' },
         pombero: {
           aparece: 'En el Cruce de la Merced, un hombrecito peludo, sombrero de paja, sentado en una piedra.',
           lineas: ['Psst. ¿Tenés tabaco?', '(fuma) Ahora sí. Seguí mi silbido, gurí.', 'A la derecha no. A la derecha está el Kurupí. Mentira. Pero no vayas.'],
@@ -666,7 +666,7 @@ window.MISSIONS = [
       { type: 'cond', flag: 'tabaco_pombero', then: 7, else: 7 }, // salto: cierra la rama con Pombero
       // índice 6: túnel sin ayuda (el Pombero hace travesuras)
       { type: 'scene', id: 'tunel', hint: 'SEGUÍ EL AGUA HASTA EL RÍO', opts: {
-        dificultad: 9, pomberoAyuda: false,
+        dificultad: 7, pomberoAyuda: false,
         titulo: 'Los túneles de las Siete Corrientes',
         intro: 'Escalones de ladrillo colonial, humedad, olor a río. La antorcha chisporrotea. Bajo la Cruz empieza la oscuridad.',
         objetivo: 'Cruzar las cinco galerías siguiendo la regla del Gauchito: seguí el agua y no el brillo. Salir por la boca de la Costanera.',
@@ -678,7 +678,7 @@ window.MISSIONS = [
           { nombre: 'Pasaje de los Frailes', bajo: 'el convento de San Francisco', texto: 'Cruces talladas y una inscripción: "Fr. B. pasó por aquí. Sin miedo."', peligro: 'agua que sube' },
           { nombre: 'Boca del río', bajo: 'la Costanera', texto: 'Luz de luna. El Paraná está bajo y la boca quedó a la vista.', peligro: 'corriente' },
         ],
-        antorcha: { duracion: 75, recargas: 'nichos con cebo de vela cada tantos pasillos' },
+        antorcha: { duracion: 135, recargas: 'nichos con cebo de vela cada tantos pasillos' },
         pombero: {
           aparece: 'En el Cruce de la Merced, un hombrecito peludo, sombrero de paja, sentado en una piedra.',
           lineas: ['Psst. ¿Tenés tabaco?', '¿No? Mezquino.', '(silbido burlón desde el pasillo equivocado)'],

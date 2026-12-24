@@ -95,14 +95,14 @@ Cada pieza que se consigue se usa más adelante:
 |---|---|---|---|---|
 | 1 | Bautismo de remís | `taxi` (remís) | ninguna | 1 |
 | 2 | La 108 no espera | `route` colectivo | tiempo holgado, daño máx. 40% | 2 |
-| 3 | Promesa colorada | `collect` + escena `santuario` | 5 min, acertijo | 3 |
+| 3 | Promesa colorada | `collect` + escena `santuario` | 7 min, acertijo | 3 |
 | 4 | Bolsas del Ministerio | `route` basura + `choice` | 5:30, daño máx. 50% | 4 |
-| 5 | Colgados en tres barrios | escena `trabajo` + `cables` + `escape` | 6 min para 6 postes, 1★ | 5 |
-| 6 | Truco en el Patagonia | `goto` contra reloj + escena `patagonia` + `chase` follow | 2:30 para llegar, truco nivel 5-7, seguimiento 3 min | 6 |
+| 5 | Colgados en tres barrios | escena `trabajo` + `cables` + `escape` | 7:30 para 6 postes, 1★ | 5 |
+| 6 | Truco en el Patagonia | `goto` contra reloj + escena `patagonia` + `chase` follow | 3:20 para llegar, truco nivel 5-7, seguimiento 3 min | 6 |
 | 7 | Expediente 1865 | escena `casa_gobierno` (sigilo + puzzle) + `escape` | 5 min adentro, 2★ | 7 |
 | 8 | La Copa Sobreprecio | `futbol` + `chase` catch | rival sucio y árbitro comprado, 2:30 para alcanzar | 8 |
-| 9 | Donde la cruz no ardió | `goto` contra reloj + escena `tunel` + `escape` | 1:30 para llegar, dungeon nivel 8-9, 3★ | 9 |
-| 10 | Lo de todos | `goto` + `chase` catch + escena `higuera` + `escape` | 1:40, 2:00, 6 min bajo tierra, 4★ | 10 |
+| 9 | Donde la cruz no ardió | `goto` contra reloj + escena `tunel` + `escape` | 1:30 para llegar, dungeon nivel 6-7, 3★ | 9 |
+| 10 | Lo de todos | `goto` + `chase` catch + escena `higuera` + `escape` | 2:10, 2:00, 6 min bajo tierra, 3★ | 10 |
 
 Reglas de la curva: cada misión agrega **una** cosa nueva (tiempo, daño, policía, sigilo, combinación de pasos) y no
 repite el mismo plato principal. La policía aparece recién en la 5 con una estrella y sube de a una: 1, 2, 3, 4.
@@ -146,7 +146,7 @@ repite el mismo plato principal. La policía aparece recién en la 5 con una est
   ir al centro. Le juntás vela roja, cintas rojas, banderín, cigarros y chipá antes de que caiga el sol. En el
   santuario, el Gauchito "habla" con un acertijo que te deja la regla para los túneles.
 - **Jugabilidad:** `collect` de 5 objetos en Catedral, Mercado Municipal, Av. 3 de Abril y Córdoba, Plaza Torrent y
-  Plaza La Cruz (5 min) → escena **`santuario`**, nivel 3 → `choice` sobre el último cigarro.
+  Plaza La Cruz (7 min) → escena **`santuario`**, nivel 3 → `choice` sobre el último cigarro.
 - **Escena `santuario`:** poner cada ofrenda en su lugar (vela frente a la imagen, cintas en el espinillo, banderín en
   el mástil, cigarros y chipá en el plato) y responder el acertijo:
   *"Bajo la tierra camino sin pies, del río vengo y al río voy..."* → **el agua**. Revelación: **"En lo oscuro, seguí
@@ -178,7 +178,7 @@ repite el mismo plato principal. La policía aparece recién en la 5 con una est
   Cuando los cortás, Chiquito llama a la policía diciendo que robaste la camioneta.
 - **Jugabilidad:** escena **`trabajo`** (nivel 4): briefing con El Inge y puzzle de tablero tipo "pipes" (llevar la
   corriente de la ENTRADA 13,2 kV a la SALIDA PLAYÓN pasando por 3 térmicas, sin tocar cables rojos) → `vehicle dpec` →
-  `cables` con 6 postes y 3 s de ESPACIO cada uno (6 min) → `escape` 1★ → devolver la camioneta al playón.
+  `cables` con 6 postes y 3 s de ESPACIO cada uno (7:30) → `escape` 1★ → devolver la camioneta al playón.
 - **Notas:** cortar los colgados es trabajo legítimo: el jugador está del lado correcto y la cana llega por una denuncia
   falsa. Es la primera misión con policía.
 
@@ -246,7 +246,7 @@ repite el mismo plato principal. La policía aparece recién en la 5 con una est
   cuando el cartel del parque dice "Gomero de la India": ni sabían el nombre del árbol). Bajás por las raíces a las
   cuevas, encontrás el cofre de Fray Benicio y lo llevás al Museo Histórico con toda la policía detrás.
 - **Jugabilidad:** `vehicle remis` → `goto` contra reloj (1:40) → `chase catch` de la camioneta oficial (2:00) → `goto`
-  a pie → escena **`higuera`** (nivel 10, 6 min) → `escape` 4★ con el cofre → `goto` al Museo → epílogo según `honesto`.
+  a pie → escena **`higuera`** (nivel 10, 6 min) → `escape` 3★ con el cofre → `goto` al Museo → epílogo según `honesto`.
 - **Escena `higuera`:** cuatro zonas (raíces que son puertas, galería con nombres de vecinos de 1865, ojo de agua hacia la
   Punta Arazá, cámara del fraile), tres compuertas con los símbolos del plano (**cruz, agua, árbol**: cada uno remite a
   una misión anterior), la **Pora** como guardiana (si agarrás plata suelta te persigue y cierra las raíces; si llevás

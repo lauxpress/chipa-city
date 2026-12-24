@@ -132,9 +132,13 @@ Un lugar (`at`) es `[lat, lon]` o el nombre de una entrada de `MISSION_PLACES`. 
 | `collect` | `items: [{at, label}]`, `mode`, `icon` |
 | `cables` | `poles: [{at}]`, `hold` (s manteniendo ESPACIO al lado del poste) |
 | `chase` | `target: {kind, from: at, to: at}`, `goal`: `'follow'` (no perderlo de vista) o `'catch'` (chocarlo hasta frenarlo) |
-| `escape` | `stars` (nivel de búsqueda inicial) |
+| `escape` | `stars` (nivel de búsqueda inicial), `auto` (tipo de auto abierto que aparece cerca), `ventaja` (segundos sin que te persigan de cerca, 5 si no se pone) |
 | `scene` | `id` (ver catálogo), `opts` (libre: dificultad, textos, etc.) |
-| `futbol` | `opts: {rival, minutos, jugadores}` |
+| `futbol` | `opts: {rival, minutos, jugadores, dificultad 1-10, ritmo}` (`ritmo` 1 = velocidad vieja; si no se pone usa la de Opciones, 0.65) |
 | `timer` | `secs`, `text` |
 | `choice` | `prompt`, `options: [{text, set: {flag: valor}, goto: índice de paso opcional}]` |
 | `cond` | `flag`, `then: índice de paso`, `else: índice de paso` |
+
+**Reintentos:** cada paso jugable guarda un punto de control (lugar, vehículo, flags) y ENTER reintenta desde ahí. Cada fallo del mismo paso lo afloja: +20% de reloj, −1★ y 2 s más de ventaja en las fugas, −1 de dificultad en escenas y fútbol (el fútbol puede bajar hasta −3).
+
+**API nueva:** `Chipa.gps` (`[[x, y], …]` o `null`: camino amarillo en el minimapa), `Chipa.evade` (0 a 1, cuánto falta para perder a la policía), `Chipa.ventaja(s)`.

@@ -179,7 +179,7 @@ function createMatch(opts, done) {
   const F = FIELDS[NP];
   const { FW, FH, GW, GH, GD, AD, AW, CR } = F;
   const CY = FH / 2;
-  const DIF = clamp(Math.round(opts.dificultad || 5), 1, 10);
+  const DIF = clamp(Math.round(opts.dificultad == null ? 5 : opts.dificultad), -3, 10); // debajo de 1: revanchas
   const EJ = opts.equipoJugador || {}, ER = opts.equipoRival || {};
   const RIVAL = String(opts.rival || ER.nombre || 'Los del Barrio');
   const NAME0 = String(EJ.nombre || 'Huracán').toUpperCase();
@@ -256,7 +256,7 @@ function createMatch(opts, done) {
   const fromU = (t, u) => (M.side[t] === 1 ? u * FW : FW - u * FW);
   const inBox = (t, x, y) => { const gx = ownGoalX(t); return Math.abs(x - gx) < AD && Math.abs(y - CY) < AW / 2; };
   const speedOf = p => {
-    let s = p.team === 1 ? 72 + DIF * 2.8 : 100;
+    let s = p.team === 1 ? 69 + DIF * 3 : 100;
     if (p.team === 1 && tiredNow()) s *= 0.8;
     if (p.role === 'GK') s *= 0.9;
     if (isHuman(p)) s *= 1.05;
@@ -752,8 +752,8 @@ function createMatch(opts, done) {
         if (p.st === 'slide') { if (d < 8) slideBall(p); continue; }
         if (d < 6.5) {
           let rate;
-          if (p.team === 0) rate = isHuman(p) ? 7 - DIF * 0.45 : 1.8;
-          else rate = isHuman(o) ? 0.3 + DIF * 0.16 : 1.2 + DIF * 0.12;
+          if (p.team === 0) rate = isHuman(p) ? 7 - DIF * 0.45 : Math.max(1.6, 2.8 - DIF * 0.2);
+          else rate = isHuman(o) ? Math.max(0.05, 0.1 + DIF * 0.18) : 1.2 + DIF * 0.12;
           if (Math.random() < rate * dt) {
             if (Math.random() < 0.55) take(p);
             else { release(o); const a = Math.atan2(ball.y - p.y, ball.x - p.x) + rand(-0.8, 0.8); ball.vx = Math.cos(a) * 90; ball.vy = Math.sin(a) * 90; ball.last = p; ball.lastTeam = p.team; AU.touch(); }
@@ -809,7 +809,7 @@ function createMatch(opts, done) {
   }
   function gkTouch(p) {
     const spd = hyp(ball.vx, ball.vy);
-    const skill = p.team === 1 ? 0.36 + DIF * 0.045 : 1.08 - DIF * 0.05;
+    const skill = p.team === 1 ? 0.3 + DIF * 0.05 : 1.15 - DIF * 0.055;
     const pc = clamp(skill - (spd - 160) / 650 - (p.st === 'dive' ? 0.1 : 0), 0.12, 0.97);
     const r = Math.random();
     if (r < pc || spd < 70) {
@@ -1695,7 +1695,7 @@ function createMatch(opts, done) {
     ctx.fillStyle = 'rgba(8,10,20,.82)'; ctx.fillRect(Math.round(VW / 2 - wc / 2), y0 + 14, wc, 11);
     pxText(ctx, clk, Math.round(VW / 2), y0 + 16, M.clock > HALF && M.half < 3 ? '#ff8040' : '#a0e0ff', 8, 'center', null);
     // radar
-    const rw = 56, rh = Math.round(56 * FH / FW), rx = VW - rw - 5, ry = VH - rh - 5;
+    const rw = 56, rh = Math.round(56 * FH / FW), rx = window.ChipaTouch && ChipaTouch.on ? (VW - rw) >> 1 : VW - rw - 5, ry = VH - rh - 5; // con controles táctiles, al medio para no quedar abajo de los botones
     ctx.fillStyle = 'rgba(10,40,16,.75)'; ctx.fillRect(rx - 1, ry - 1, rw + 2, rh + 2);
     ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(rx + rw / 2, ry, 1, rh);
     ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; ctx.strokeRect(rx - 0.5, ry - 0.5, rw + 1, rh + 1);
@@ -1856,6 +1856,7 @@ function createMatch(opts, done) {
     removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKey, true);
     removeEventListener('blur', onBlur); removeEventListener('resize', resize);
     setTimeout(() => AU.close(), 1200);
+    document.body.classList.remove('en-futbol');
     cv.remove();
     try { if (Chipa.closeModal) Chipa.closeModal(); } catch (e) { console.error(e); }
     const r = M.result || { ok: false, golesJugador: M.score[0], golesRival: M.score[1] };
@@ -1865,7 +1866,7 @@ function createMatch(opts, done) {
   function start() {
     resize();
     buildGround(); buildFronts(); buildCrowd();
-    document.body.appendChild(cv);
+    document.body.appendChild(cv); document.body.classList.add('en-futbol');
     addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true);
     addEventListener('blur', onBlur); addEventListener('resize', resize);
     AU.init();

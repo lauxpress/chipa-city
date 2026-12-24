@@ -74,7 +74,7 @@ referencia para modelar a mano (no copiarlas).
 
 - DPEC o EPEC: confirmar el nombre de la camioneta de la misión 5 (en Corrientes la empresa es la DPEC).
 - La ubicación del altar del Gauchito Gil es inventada (Maipú y Necochea). Moverlo si hay uno real conocido.
-- Afinar la dificultad de las escenas (guardias del túnel y de la Casa de Gobierno) y los tiempos de las misiones.
+- ~~Afinar la dificultad de las escenas y los tiempos de las misiones.~~ Hecho: se jugaron las 10 misiones con un piloto automático por teclado. Falta que las pruebe gente.
 - La cámara de la higuera atraviesa algunas paredes.
 - Jugar todas las escenas a mano con el teclado.
 
