@@ -1600,7 +1600,7 @@ window.createRender3D = function (G) {
     if (kind === 2) return palm(g, x, y, h, rnd);
     const R = r * 1.55 + 1.5, Ht = 8 + R * 0.45 + rnd() * 4, zc = Ht + R * 0.42, top = zc + R * 0.65;
     WF = z => 1.5 * Math.max(0, (z - Ht * 0.5) / (top - Ht * 0.5)) ** 1.6;
-    vleg(g, [x, y, 0], [x + (rnd() - 0.5) * 2, y + (rnd() - 0.5) * 2, Ht + 2], 1.8, BARK[Math.floor(rnd() * 3)]);
+    vleg(g, [x, y, 0], [x + (rnd() - 0.5) * 2, y + (rnd() - 0.5) * 2, Ht + 2], r >= 8 ? 3 : 1.3, BARK[Math.floor(rnd() * 3)]);
     // lapachos rosados sobre todo, algún jacarandá y algún lapacho amarillo; la mitad de los "lapachos" ya sin flor
     if (kind === 1 && G.hash(Math.round(x), Math.round(y), 91) < 0.45) kind = 0;
     const pal = kind === 1 ? BLOOM[h < 0.62 ? 0 : h < 0.86 ? 2 : 3] : LEAF, col = pal[Math.floor(rnd() * pal.length)];

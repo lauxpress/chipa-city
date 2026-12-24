@@ -4,7 +4,8 @@
   function boot() {
     const C = window.Chipa; if (!C || C.menu) return;
     const KEYS = ['chipacity.partida.v1', 'chipacity.misiones.v1', 'chipa_vida_v1'], OPT = 'chipacity.opciones.v1';
-    let O = { sonido: true, calidad: window.matchMedia && matchMedia('(pointer: coarse)').matches ? 'media' : 'alta', cerca: false };
+    let O = { sonido: true, calidad: window.matchMedia && matchMedia('(pointer: coarse)').matches ? 'media' : 'alta', cerca: false, futbol: 'tranquilo' };
+    const RITMO = { lento: 0.5, tranquilo: 0.65, rápido: 1 };
     try { Object.assign(O, JSON.parse(localStorage.getItem(OPT) || '{}')); } catch (e) { /* de fábrica */ }
     const saveO = () => { try { localStorage.setItem(OPT, JSON.stringify(O)); } catch (e) { /* nada */ } };
     const css = document.createElement('style');
@@ -54,6 +55,7 @@
       opc: () => ['Opciones', [['Sonido', O.sonido ? 'sí' : 'no', () => { O.sonido = !O.sonido; C.sfx.toggle(); saveO(); dibujar(); }],
         ['Calidad gráfica', O.calidad, () => { O.calidad = { alta: 'media', media: 'baja', baja: 'alta' }[O.calidad]; saveO(); apply(); dibujar(); }],
         ['Cámara', O.cerca ? 'cerca' : 'normal', () => { O.cerca = !O.cerca; saveO(); dibujar(); }],
+        ['Velocidad del fútbol', O.futbol, () => { O.futbol = { lento: 'tranquilo', tranquilo: 'rápido', rápido: 'lento' }[O.futbol] || 'tranquilo'; C.futbol.ritmo = RITMO[O.futbol]; saveO(); dibujar(); }],
         ['Contar mi visita', window.ChipaContador && ChipaContador.activo ? 'sí' : 'no', () => { if (window.ChipaContador) ChipaContador.activo = !ChipaContador.activo; dibujar(); }], ['Volver', '', () => ir('main')]]],
       part: () => ['Partida', [['Descargar mi partida', '.json', exportar], ['Cargar una partida', '.json', importar], [borrar ? '¿Seguro? Se pierde todo' : 'Empezar de cero', borrar ? 'tocá de nuevo' : '', () => { if (!borrar) { borrar = 1; dibujar(); } else recargar(() => { for (const k of KEYS) localStorage.removeItem(k); }); }], ['Volver', '', () => ir('main')]],
         '<p>El juego se guarda solo en este navegador. Descargá la partida para llevarla a otro.</p>'],
@@ -84,6 +86,7 @@
     addEventListener('blur', () => { if (C.state === 'play' && !C.modal && !window.__freeze && document.hidden) abrir(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && C.state === 'play' && !C.modal && !window.__freeze) abrir(); });
     if (!O.sonido) C.sfx.toggle();
+    if (C.futbol) C.futbol.ritmo = RITMO[O.futbol] || 0.65;
     if (O.calidad !== 'alta') apply();
     for (const h of C.reviveSpots().hospital) C.icons.push({ x: h.x, y: h.y, color: '#ff6a80', ch: 'H', name: h.name });
     C.menu = { abrir, cerrar, get abierto() { return open; }, opciones: O, MINI };

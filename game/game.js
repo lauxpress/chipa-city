@@ -730,7 +730,9 @@ function buildPoles() {
     }
   });
 }
-// árboles de cada chunk [x, y, radio, tipo, azar, cazuela]: no crecen sobre el puente, dentro de un edificio ni encima de un farol
+// árboles de cada chunk [x, y, radio, tipo, azar, cazuela] (ver arbolDuro para cuáles frenan al auto): no crecen sobre el puente, dentro de un edificio ni encima de un farol
+// Solo frenan al auto los árboles de tronco grueso y las palmeras; a los chicos se los pasa por encima (render3d.js les dibuja el tronco fino)
+const arbolDuro = t => t[3] === 2 || t[2] >= 8;
 const treeCache = new Map();
 function treesFor(cx, cy) {
   const key = cy * 4096 + cx; let trees = treeCache.get(key); if (trees) return trees;
@@ -1704,7 +1706,7 @@ function damageCar(c, d) {
   if (c.wreck || d <= 0) return;
   c.hp -= d;
   if (c.hp <= 0 && c.burn <= 0) {
-    c.hp = 0; c.burn = 3;
+    c.hp = 0; c.burn = c === player.car ? 4.5 : 3; if (c === player.car) showMsg('¡SE PRENDE FUEGO! ENTER PARA SALTAR', 3);
     if (c.mode === 'ai') toPhys(c);
     if (c.npc) { ejectDriver(c); }
   }
@@ -1737,7 +1739,8 @@ function explode(c) {
   for (let i = 0; i < 25; i++) parts.push({ x: c.x + rand(-10, 10), y: c.y + rand(-10, 10), vx: rand(-15, 15), vy: rand(-15, 15), life: rand(1, 2.5), max: 2.5, kind: 'smoke', size: 3 });
   sfxAt(c.x, c.y, v => sfx.burst(1.2, 0.8 * v, 380));
   shake = 0.5;
-  const mine = dist2(c.x, c.y, player.x, player.y) < 600 * 600;
+  const mine = simT - (c.culpa ?? -99) < 12; // solo es delito si lo tiroteaste o lo chocaste vos
+
   if (mine) { player.score += 50; crime(c.cop ? 4 : 1.5); }
   for (const p of peds) if (!p.dead && dist2(p.x, p.y, c.x, c.y) < 50 * 50) killPed(p, mine);
   for (const o of cars) {
@@ -1750,7 +1753,7 @@ function explode(c) {
     }
   }
   if (player.car === c) killPlayer();
-  else if (!player.car && !player.dead && dist2(player.x, player.y, c.x, c.y) < 44 * 44) killPlayer();
+  else if (!player.car && !player.dead && dist2(player.x, player.y, c.x, c.y) < 44 * 44) herir(85 * (1 - Math.sqrt(dist2(player.x, player.y, c.x, c.y)) / 60));
   alertPeds(c.x, c.y, 260);
 }
 function carPhysics(c, dt, inp) {
@@ -1832,6 +1835,7 @@ function hitCircle(c, x, y, r) { // devuelve la normal hacia el auto y cuánto s
   if (d < 1e-3) { ex = -Math.sign(lx || 1); ey = 0; d = c.l / 2 - Math.abs(lx); return { nx: fx * ex, ny: fy * ex, pen: d + r }; }
   ex /= d; ey /= d; return { nx: fx * ex - fy * ey, ny: fy * ex + fx * ey, pen: r - d };
 }
+const aguante = c => c.l > 40 ? 22 : c.l > 28 ? 45 : 75; // golpe que voltea una columna: un colectivo o un camión la bajan casi sin querer
 function hitStreet(c) {
   if (c.z > 6) return;
   const R = c.l / 2 + 6;
@@ -1839,7 +1843,7 @@ function hitStreet(c) {
     const h = hitCircle(c, x, y, r); if (!h) return 0;
     const vn = c.vx * h.nx + c.vy * h.ny; if (vn >= 0 && soft) return 0;
     const imp = Math.max(0, -vn);
-    if (soft && imp > 75) { c.vx *= 0.8; c.vy *= 0.8; c.spin += rand(-0.6, 0.6); damageCar(c, 5 + imp * 0.03); }
+    if (soft && imp > aguante(c)) { c.vx *= 0.8; c.vy *= 0.8; c.spin += rand(-0.6, 0.6); damageCar(c, 5 + imp * 0.03); }
     else {
       const ox = c.x, oy = c.y; c.x += h.nx * h.pen; c.y += h.ny * h.pen; if (carHits(c.x, c.y, c.a, c)) { c.x = ox; c.y = oy; }
       if (vn < 0) { c.vx -= 1.25 * vn * h.nx; c.vy -= 1.25 * vn * h.ny; const rx = x - c.x, ry = y - c.y; c.spin = clamp(c.spin + (rx * h.ny - ry * h.nx) / (c.l * c.l) * imp * 0.7, -4, 4); }
@@ -1851,9 +1855,15 @@ function hitStreet(c) {
   polesNear(c.x, c.y, R, p => {
     if (p.down) return;
     const vx = c.vx, vy = c.vy;
-    if (bump(p.x, p.y, 1.6, true) > 75) { p.down = true; p.fall = 0; p.fa = Math.atan2(vy, vx); p.t = 45; DOWN.push(p); if (c === player.car) crime(0.35); }
+    if (bump(p.x, p.y, 1.6, true) > aguante(c)) { p.down = true; p.fall = 0; p.fa = Math.atan2(vy, vx); p.t = 45; DOWN.push(p); if (c === player.car) crime(0.35); }
   });
-  treesNear(c.x, c.y, R, t => { bump(t[0], t[1], t[3] === 2 ? 1.8 : 1.9, false); });
+  treesNear(c.x, c.y, R, t => {
+    if (arbolDuro(t)) { bump(t[0], t[1], t[3] === 2 ? 1.8 : 1.9, false); return; }
+    if (c !== player.car || c.rama === t || !hitCircle(c, t[0], t[1], 2)) return;
+    c.rama = t; c.vx *= 0.94; c.vy *= 0.94; // un ramazo: apenas afloja, sin daño
+    for (let i = 0; i < 9; i++) { const a = rand(Math.PI * 2), v = rand(8, 40); parts.push({ x: t[0], y: t[1], vx: Math.cos(a) * v + c.vx * 0.25, vy: Math.sin(a) * v + c.vy * 0.25, life: rand(0.4, 0.9), max: 0.9, kind: 'hoja', size: 2 }); }
+    sfxAt(t[0], t[1], v => sfx.burst(0.14, 0.14 * v, 3200));
+  });
   for (const [x, y, r] of ROUND) if (Math.abs(x - c.x) < R + r && Math.abs(y - c.y) < R + r) bump(x, y, r, false);
   for (const [x, y, r] of BIGTREES) if (Math.abs(x - c.x) < R + r && Math.abs(y - c.y) < R + r) bump(x, y, Math.min(16, r * 0.16), false);
 }
@@ -1869,6 +1879,12 @@ function carCircles(c) {
   const n = Math.max(2, Math.ceil(2 * d / (c.w * 0.8))), o = []; for (let i = 0; i <= n; i++) { const t = d - 2 * d * i / n; o.push([c.x + fx * t, c.y + fy * t]); }
   return o;
 }
+// Al auto del jugador el roce no lo rompe (cuenta lo que pasa de 35) y un mismo choque se cobra una sola vez, no en cada rebote
+function golpeAuto(c, v, k) {
+  if (c !== player.car) { damageCar(c, v * k); return; }
+  if (simT < (c.golpeT || 0)) return;
+  c.golpeT = simT + 0.6; damageCar(c, (v - 35) * k);
+}
 const massOf = c => c.type === 'moto' ? 0.35 : c.l > 40 ? 5 : c.l > 28 ? 2.6 : c.type === 'pickup' ? 1.25 : 1;
 function collideCars(a, b) {
   if (!sameLevel(a, b)) return;
@@ -1879,6 +1895,7 @@ function collideCars(a, b) {
     if (ov > best) { best = ov; bn = d > 0.001 ? [dx / d, dy / d] : [1, 0]; }
   }
   if (!bn) return;
+  if (a === player.car && !b.cop) b.culpa = simT;
   if (b.mode === 'ai') toPhys(b);
   if (a.mode === 'ai') toPhys(a);
   const ma = massOf(a), mb = massOf(b), ka = mb / (ma + mb), kb = ma / (ma + mb);
@@ -1893,7 +1910,7 @@ function collideCars(a, b) {
     const side = Math.sign((b.x - a.x) * Math.sin(b.a) - (b.y - a.y) * Math.cos(b.a)) || 1;
     b.spin = clamp(b.spin + side * j * kb * 0.02, -5, 5); a.spin = clamp(a.spin - side * j * ka * 0.01, -5, 5);
     if (-vrel > 35) {
-      damageCar(a, -vrel * 0.12); damageCar(b, -vrel * 0.14);
+      golpeAuto(a, -vrel, 0.12); golpeAuto(b, -vrel, 0.14);
       sfxAt(a.x, a.y, v => sfx.burst(0.3, 0.5 * v, 800));
       sparks((a.x + b.x) / 2, (a.y + b.y) / 2, 8);
       if (a === player.car || b === player.car) shake = Math.min(0.4, -vrel / 300);
@@ -2255,7 +2272,7 @@ function carHitsPeople(c) {
   const fx = Math.cos(c.a), fy = Math.sin(c.a);
   const inside = (x, y) => { const dx = x - c.x, dy = y - c.y, lx = dx * fx + dy * fy, ly = -dx * fy + dy * fx; return Math.abs(lx) < c.l / 2 + 2 && Math.abs(ly) < c.w / 2 + 2; };
   for (const p of peds) if (!p.dead && lvl(p) && dist2(p.x, p.y, c.x, c.y) < 400 && inside(p.x, p.y)) { killPed(p, c === player.car); alertPeds(p.x, p.y, 120); }
-  if (!player.car && !player.dead && lvl(player) && sp > 60 && dist2(player.x, player.y, c.x, c.y) < 400 && inside(player.x, player.y)) killPlayer();
+  if (!player.car && !player.dead && lvl(player) && sp > 60 && dist2(player.x, player.y, c.x, c.y) < 400 && inside(player.x, player.y) && simT > (player.golpeT || 0)) { player.golpeT = simT + 1.2; herir(clamp(sp * 0.4, 25, 60)); }
 }
 
 // ============================================================ ARMAS Y PARTÍCULAS
@@ -2297,6 +2314,11 @@ function cycleWeapon(dir) {
     if (player.ammo[WEAPONS[k].id] > 0) { player.weapon = k; return; }
   }
 }
+// lastima al jugador a pie; de un solo golpe con la vida llena no se muere
+function herir(d) {
+  player.hp -= d; splat(player.x, player.y, 4); shake = Math.max(shake, 0.15);
+  if (player.hp <= 0) killPlayer();
+}
 function updateBullets(dt) {
   for (const b of bullets) {
     b.life -= dt;
@@ -2307,14 +2329,14 @@ function updateBullets(dt) {
       for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < 25) { killPed(p, b.owner === 'player'); b.life = 0; break; }
       if (b.life <= 0) break;
       if (b.owner !== 'player' && !player.car && !player.dead && dist2(player.x, player.y, b.x, b.y) < 25) {
-        player.hp -= b.dmg; b.life = 0; splat(player.x, player.y, 4); shake = 0.15;
-        if (player.hp <= 0) killPlayer();
+        b.life = 0; herir(b.dmg);
         break;
       }
       for (const c of cars) {
         if (dist2(c.x, c.y, b.x, b.y) > 196) continue;
         const fx = Math.cos(c.a), fy = Math.sin(c.a), dx = b.x - c.x, dy = b.y - c.y;
         if (Math.abs(dx * fx + dy * fy) < c.l / 2 && Math.abs(-dx * fy + dy * fx) < c.w / 2) {
+          if (b.owner === 'player') c.culpa = simT;
           damageCar(c, b.dmg); sparks(b.x, b.y, 4); b.life = 0;
           if (c.cop && b.owner === 'player') crime(0.4);
           sfxAt(b.x, b.y, v => sfx.blip(900, 0.04, 0.06 * v)); break;
@@ -2358,7 +2380,7 @@ function placePickups() {
 // Nivel de búsqueda: el "calor" sube con cada delito; las estrellas salen de estos umbrales.
 const THRESH = [1, 4, 9, 16, 25];
 const COPS_PER_LEVEL = [0, 1, 2, 3, 5, 7];
-let heat = 0, evadeT = 0, arresting = false, copSpawnT = 0;
+let heat = 0, evadeT = 0, arresting = false, copSpawnT = 0, ventajaT = 0;
 const wantedLevel = () => THRESH.filter(t => heat >= t).length;
 function crime(n) {
   if (player.dead) return;
@@ -2505,17 +2527,19 @@ function clearPolice() {
   for (let i = peds.length - 1; i >= 0; i--) if (peds[i].cop) peds.splice(i, 1);
   sfx.siren(0);
 }
+const EVADE = 6;
 function updatePolice(dt) {
   const lv = wantedLevel();
-  if (arresting && !player.dead) { player.arrestT += dt; if (player.arrestT > (player.car ? 1.2 : 0.7)) bust(); }
+  if (arresting && !player.dead) { player.arrestT += dt; if (player.arrestT > (player.car ? 2 : 1)) bust(); }
   else player.arrestT = 0;
-  // para perderlos: 8 segundos sin ningún policía cerca baja una estrella
+  // para perderlos: 6 segundos sin ningún policía cerca baja una estrella
   if (lv > 0 && !player.dead) {
     let seen = false;
-    for (const c of cars) if (c.mode === 'cop' && dist2(c.x, c.y, player.x, player.y) < 420 * 420) { seen = true; break; }
+    for (const c of cars) if (c.mode === 'cop' && dist2(c.x, c.y, player.x, player.y) < 360 * 360) { seen = true; break; }
     if (!seen) for (const p of peds) if (p.cop && p.chase && !p.dead && dist2(p.x, p.y, player.x, player.y) < 320 * 320) { seen = true; break; }
-    evadeT = seen ? 0 : evadeT + dt;
-    if (evadeT > 8) { heat = lv > 1 ? THRESH[lv - 2] : 0; evadeT = 0; showMsg(lv > 1 ? 'BAJÓ LA PERSECUCIÓN' : '¡LOS PERDISTE!', 2); }
+    if (ventajaT > 0) seen = true; // la ventaja inicial no cuenta como escaparse
+    ventajaT -= dt; evadeT = seen ? 0 : evadeT + dt;
+    if (evadeT > EVADE) { heat = lv > 1 ? THRESH[lv - 2] : 0; evadeT = 0; showMsg(lv > 1 ? 'BAJÓ LA PERSECUCIÓN' : '¡LOS PERDISTE!', 2); }
   }
   copSpawnT -= dt;
   if (lv > 0 && copSpawnT <= 0 && !player.dead) {
@@ -2565,7 +2589,7 @@ function tryEnterExit() {
   for (const f of HOOKS.interact) if (f(player.car)) return;
   if (player.car) {
     const c = player.car;
-    if (Math.hypot(c.vx, c.vy) > 55) { showMsg('FRENÁ PARA BAJAR', 1); return; }
+    if (Math.hypot(c.vx, c.vy) > 55 && !(c.burn > 0)) { showMsg('FRENÁ PARA BAJAR', 1); return; } // si se prende fuego, se puede saltar
     const lx = Math.sin(c.a), ly = -Math.cos(c.a);
     for (const [s, f] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const px = c.x + lx * s * (c.w / 2 + 6) + Math.cos(c.a) * f * (c.l / 2 + 6);
@@ -2624,7 +2648,11 @@ function updatePlayer(dt) {
   const fx = mxv, fy = myv;
   const r = 3, free = (x, y) => (player.onBridge && player.z > 6) || !solidPx(x - r, y - r) && !solidPx(x + r, y - r) && !solidPx(x - r, y + r) && !solidPx(x + r, y + r);
   const mx = player.x + fx * spd * dt, my = player.y + fy * spd * dt;
-  treesNear(player.x, player.y, 12, t => { const dx = player.x - t[0], dy = player.y - t[1], d = Math.hypot(dx, dy); if (d < 4.6 && d > 0.01 && free(t[0] + dx / d * 4.6, t[1] + dy / d * 4.6)) { player.x = t[0] + dx / d * 4.6; player.y = t[1] + dy / d * 4.6; } });
+  treesNear(player.x, player.y, 12, t => { const dx = player.x - t[0], dy = player.y - t[1], d = Math.hypot(dx, dy), q = arbolDuro(t) ? 4.6 : 2.6;
+    if (d >= q || d < 0.01) return;
+    // de frente al tronco no se queda clavado: se corre de costado, para el lado que ya venía
+    const k = fx * dy - fy * dx > 0 ? 1 : -1, nx2 = t[0] + dx / d * q - fy * k * spd * dt * 0.7, ny2 = t[1] + dy / d * q + fx * k * spd * dt * 0.7;
+    if (free(nx2, ny2)) { player.x = nx2; player.y = ny2; } });
   if (free(mx, player.y)) player.x = mx;
   if (free(player.x, my)) player.y = my;
   pushOutOfCars(player, 3);
@@ -2728,10 +2756,11 @@ function updateHud(dt) {
   hud.wanted.classList.toggle('chase', lv > 0 && evadeT < 3);
   const w = WEAPONS[player.weapon], am = player.ammo[w.id];
   const hearts = '♥'.repeat(clamp(Math.ceil(player.hp / 25), 0, 4));
-  setHud('weapon', player.car ? `<span style="color:#ff4f6f">${hearts}</span><br>AUTO ${Math.max(0, Math.round(player.car.hp))}%`
+  setHud('weapon', player.car ? `<span style="color:#ff4f6f">${hearts}</span><br><span${player.car.hp < 35 ? ' style="color:#ff4f6f"' : ''}>AUTO ${Math.max(0, Math.round(player.car.hp))}%</span>`
     : `<span style="color:#ff4f6f">${hearts}</span><br>${w.name} ${am === Infinity ? '∞' : am}`);
   setHud('speed', player.car ? Math.round(Math.abs(player.car.vf) * 0.675) + ' KM/H' : '');
 }
+let GPS = null; // camino al objetivo: lo calcula missions.js
 const MSC = 2; // el minimapa se dibuja al doble de resolución
 function drawMini() {
   const S = 120, tx = player.x / TS, ty = player.y / TS, g = mctx;
@@ -2743,6 +2772,10 @@ function drawMini() {
   const blink = (performance.now() / 250 | 0) % 2;
   g.font = '700 6px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const i of ICONS) { const p = at(i.x, i.y); if (!inn(p)) continue; g.fillStyle = '#10131c'; g.beginPath(); g.arc(p[0], p[1], 4.4, 0, 7); g.fill(); g.fillStyle = i.color; g.beginPath(); g.arc(p[0], p[1], 3.6, 0, 7); g.fill(); g.fillStyle = '#10131c'; g.fillText(i.ch, p[0], p[1] + 0.4); }
+  if (GPS && GPS.length > 1) {
+    g.lineJoin = g.lineCap = 'round'; g.beginPath(); for (const q of GPS) { const p = at(q[0], q[1]); g.lineTo(p[0], p[1]); }
+    g.strokeStyle = '#10131c'; g.lineWidth = 3.4; g.stroke(); g.strokeStyle = '#ffd030'; g.lineWidth = 1.9; g.stroke();
+  }
   for (const c of cars) if (c.cop && c.mode === 'cop') { const p = at(c.x, c.y); if (inn(p)) { g.fillStyle = blink ? '#ff2a2a' : '#3a70ff'; g.beginPath(); g.arc(p[0], p[1], 2.2, 0, 7); g.fill(); } }
   for (const m of MARKERS) { // objetivos de misión (en el borde si quedan lejos)
     let [x, y] = at(m.x, m.y); const k = Math.max(Math.abs(x - S / 2), Math.abs(y - S / 2)) / (S / 2 - 4);
@@ -2884,6 +2917,7 @@ function drawFX(ox, oy, bw, bh, clear) {
     if (p.kind === 'fire') bctx.fillStyle = FIRE_COL[Math.floor(f * 4)];
     else if (p.kind === 'smoke') bctx.fillStyle = `rgba(60,56,60,${0.55 * f})`;
     else if (p.kind === 'flash') bctx.fillStyle = '#fff6a0';
+    else if (p.kind === 'hoja') bctx.fillStyle = f > 0.5 ? '#6fae4a' : '#4c8436';
     else bctx.fillStyle = f > 0.5 ? '#fff6c0' : '#f0a030';
     const s = p.kind === 'smoke' ? Math.round(p.size + (1 - f) * 5) : p.size;
     bctx.fillRect(Math.round(p.x - ox - s / 2), Math.round(p.y - oy - s / 2), s, s);
@@ -3082,6 +3116,9 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     player, cars, peds, cam, MD, TS, VTYPE, CAR_COLORS, WEAPONS, BLD, POLES, LIGHTS,
     graph: { nx, ny, ea, eb, ef, edx, edy, elen, out, DRIVE_EDGES },
     tileAt, tileAtPx, solidPx, SOLID, T: { BLOCK: T_BLOCK, ROAD: T_ROAD, SIDE: T_SIDE, GRASS: T_GRASS, WATER: T_WATER, PARK: T_PARK, MEDIAN: T_MEDIAN },
+    // policía: evade = de 0 a 1, cuánto falta para que baje una estrella; ventaja(s) = tardan s segundos en aparecer
+    get evade() { return evadeT / EVADE; }, ventaja(s) { copSpawnT = Math.max(copSpawnT, s); ventajaT = s + 3; },
+    get gps() { return GPS; }, set gps(l) { GPS = l; }, // camino al objetivo en el minimapa: [[x, y], …] en px, o null
     makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,
     carSprite, busSprite, sportSprite, motoSprite, pedSprites, randomOutfit,
     nearestDriveEdge, nearestNode, findPath, streetName, lanePoint, laneInfo,

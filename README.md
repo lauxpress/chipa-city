@@ -70,7 +70,7 @@ Las estrellas se prenden a 1, 4, 9, 16 y 25 de calor.
 
 - **Patrulleros:** salen fuera de pantalla y te persiguen calculando la ruta (A*) por la red de calles real, sin respetar la mano. De cerca te encaran y te chocan. Hay 1, 2, 3, 5 o 7 según las estrellas, y cada vez son más rápidos.
 - **Policías a pie:** cuando el patrullero llega y estás quieto, se bajan dos. Desde 2 estrellas disparan. Si te alcanzan a pie o con el auto parado: **¡TE AGARRÓ LA CANA!** Perdés las armas y el 30% de la plata.
-- **Perderlos:** 8 segundos sin ningún policía cerca baja una estrella.
+- **Perderlos:** 6 segundos sin ningún policía cerca baja una estrella; en un taller (T en el mapa) te los sacás de encima.
 
 ## Cosas para hacer en la ciudad
 

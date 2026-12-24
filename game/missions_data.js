@@ -180,7 +180,7 @@ window.MISSIONS = [
         { who: 'Don Abundio', text: 'Vela roja, cintas rojas, un banderín, cigarros y chipá calentito. Antes de que caiga el sol.' },
         { who: 'Don Abundio', text: 'Y el Profe Galarza me dijo que vos tenés un sobre del fraile. El Gauchito sabe de esas cosas.' },
       ] },
-      { type: 'collect', mode: 'any', icon: 'ofrenda', time: 300,
+      { type: 'collect', mode: 'any', icon: 'ofrenda', time: 420,
         hint: 'JUNTÁ LAS 5 OFRENDAS PARA EL GAUCHITO',
         onFail: 'Se hizo de noche. La promesa se cumple, pero otro día.',
         items: [
@@ -352,7 +352,7 @@ window.MISSIONS = [
         textoPierde: 'Saltó la térmica general. Se apaga el ventilador. Todos te miran en silencio.',
       } },
       { type: 'vehicle', kind: 'dpec', at: 'trabajo_playon', hint: 'SUBÍ A LA CAMIONETA DE LA DPEC' },
-      { type: 'cables', hold: 3, time: 360,
+      { type: 'cables', hold: 3, time: 450,
         hint: 'CORTÁ LOS 6 COLGADOS: FRENÁ AL LADO DEL POSTE Y MANTENÉ ESPACIO',
         onFail: 'Se hizo de noche y el cartel LED del Ministro sigue brillando. "PRÓXIMAMENTE: VOS, DESPEDIDO."',
         poles: [
@@ -393,7 +393,7 @@ window.MISSIONS = [
         { who: 'Profe Galarza', text: 'Lo único que hace es jugar al truco en el Patagonia, en la Costanera. Se va a las ocho en punto.' },
         { who: 'Profe Galarza', text: 'Apuesta todo, joven. Todo. Hasta lo que no es de él. Sobre todo lo que no es de él.' },
       ] },
-      { type: 'goto', at: 'patagonia', mode: 'any', r: 16, time: 150,
+      { type: 'goto', at: 'patagonia', mode: 'any', r: 16, time: 200,
         hint: 'LLEGÁ AL PATAGONIA ANTES DE LAS 8',
         onFail: 'Ñoquetti ya se fue. Mañana tiene "reunión" (siesta) en la Legislatura.' },
       { type: 'talk', look: LOOK.yanina, lines: [
@@ -545,7 +545,7 @@ window.MISSIONS = [
         { who: 'Vos', text: 'Al final, un árbol gigante en la punta del Parque Mitre. Y abajo: "Aquí descansa lo de todos".' },
         { who: 'Ordenanza Romero', text: '¡EY! ¿Y usted qué hace con eso? ¡Seguridaaad! ¡Llamen a la policía!' },
       ] },
-      { type: 'escape', stars: 2, hint: 'ESCAPÁ Y PERDÉ A LA POLICÍA' },
+      { type: 'escape', stars: 2, auto: 'sedan', hint: 'ESCAPÁ Y PERDÉ A LA POLICÍA' },
       { type: 'goto', at: 'plaza_cabral', mode: 'any', r: 14, hint: 'ENCONTRATE CON ÑA CATA EN LA PLAZA CABRAL' },
       { type: 'talk', look: LOOK.cata, lines: [
         { who: 'Ña Cata', text: '¿Me dejaste esperando en la 25 de Mayo con tres patrulleros dando vueltas? Ndeee.' },
@@ -576,13 +576,13 @@ window.MISSIONS = [
       { type: 'goto', at: 'huracan', mode: 'any', r: 30, hint: 'ANDÁ A LA CANCHA DE HURACÁN' },
       { type: 'futbol', hint: 'GANÁ EL PARTIDO', opts: {
         rival: 'Los Ñoquis de Planta FC',
-        minutos: 6,
+        minutos: 4,
         jugadores: 5,
-        dificultad: 8,
+        dificultad: 2,
         estadio: 'huracan',
         equipoJugador: { nombre: 'Barrio Huracán', camiseta: '#f4f4f4', vivos: '#c8282a', arquero: '#e8c020' },
         equipoRival: { nombre: 'Los Ñoquis de Planta FC', camiseta: '#8a8a8a', vivos: '#2a2a3a', arquero: '#4a4a4a',
-          estilo: 'Juegan sucio: patean de atrás y se tiran en el área. Se cansan rápido después del minuto 4 (son de planta).' },
+          estilo: 'Juegan sucio: patean de atrás y se tiran en el área. Se cansan rápido en el segundo tiempo (son de planta).' },
         arbitro: 'Comprado: cobra offside cuando el jugador pasa la mitad de la cancha con la pelota. Solo en el primer tiempo.',
         companeros: ['Tadeo (9)', 'El Flaco Ojeda (arquero)', 'Rulo (el colectivero, en defensa)', 'Gladys (sí, Gladys, de 5)'],
         empate: 'Penales: 3 por lado. Si siguen iguales, muerte súbita.',
@@ -696,7 +696,7 @@ window.MISSIONS = [
         { who: 'Vos', text: 'Profe, la policía. El Ministro dijo que somos ladrones de patrimonio.' },
         { who: 'Profe Galarza', text: 'Qué ironía. Corra, joven. Yo me escondo en el Paseo. Nos vemos donde termina el plano.' },
       ] },
-      { type: 'escape', stars: 3, hint: 'PERDÉ A LA POLICÍA (3 ESTRELLAS)' },
+      { type: 'escape', stars: 3, auto: 'sedan', ventaja: 8, hint: 'PERDÉ A LA POLICÍA (3 ESTRELLAS)' },
       { type: 'goto', at: 'puerto', mode: 'any', r: 18, hint: 'ENCONTRATE CON ÑA CATA EN EL PUERTO' },
       { type: 'talk', look: LOOK.cata, lines: [
         { who: 'Ña Cata', text: 'Viernes, luna llena y vos saliendo de un agujero. Pensé que eras el lobizón.' },
@@ -721,7 +721,7 @@ window.MISSIONS = [
         { who: 'Ña Cata', text: 'Llevate el remís. Hoy no cobro. Hoy manejás vos y que Dios y el Gauchito nos ayuden.' },
       ] },
       { type: 'vehicle', kind: 'remis', at: 'puerto', hint: 'SUBÍ AL REMÍS' },
-      { type: 'goto', at: 'parque_mitre', mode: 'vehicle', r: 30, time: 100,
+      { type: 'goto', at: 'parque_mitre', mode: 'vehicle', r: 30, time: 130,
         hint: 'LLEGÁ AL PARQUE MITRE ANTES QUE LAS TOPADORAS',
         onFail: 'Llegaste tarde. Ahora hay un cartel: "AQUÍ HABRÁ UN PASEO". Siempre habrá. Nunca hay.' },
       { type: 'talk', lines: [
@@ -780,7 +780,7 @@ window.MISSIONS = [
         { who: 'Ministro Sobreprecio', text: '¡Eso es del Estado! ¡O sea mío! ¡Policía! ¡Ese hombre es un tesorero trucho!' },
         { who: 'Ña Cata', text: '¡Subí el cofre al remís, mitaí! ¡Al Museo Histórico! ¡Ahí no lo toca nadie!' },
       ] },
-      { type: 'escape', stars: 4, hint: 'LLEVÁ EL COFRE Y PERDÉ A LA POLICÍA (4 ESTRELLAS)' },
+      { type: 'escape', stars: 3, auto: 'sport', ventaja: 8, hint: 'LLEVÁ EL COFRE Y PERDÉ A LA POLICÍA (3 ESTRELLAS)' },
       { type: 'goto', at: 'museo_historico', mode: 'vehicle', r: 16, hint: 'ENTREGÁ EL COFRE EN EL MUSEO HISTÓRICO' },
       { type: 'cond', flag: 'honesto', then: 12, else: 14 },
       // índice 12: epílogo si le llevaste los papeles al Profe (misión 4)

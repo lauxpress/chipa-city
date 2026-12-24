@@ -7,6 +7,7 @@
 //   opts.minutos       duración real del partido en minutos (def. 3; se reparte en dos tiempos)
 //   opts.jugadores     5 o 7 por lado (def. 5)
 //   opts.dificultad    1..10 (def. 5)
+//   opts.ritmo         velocidad del partido (1 = original; def. la de Opciones, 0.65). Los minutos siguen siendo minutos de reloj
 //   opts.necesitaGanar si es true, el empate no alcanza (hay gol de oro y si sigue empatado, ok = false)
 //   opts.titulo        título de la presentación
 //   opts.textos        { gol, golRival, entretiempo, final, ganaste, perdiste, empate, golDeOro, intro }
@@ -207,7 +208,8 @@ function createMatch(opts, done) {
   const SHORT1 = (s => s.length > 16 ? s.replace(/^(LOS|LAS|EL|LA) /, '').replace(/ F\.?C\.?$/, '') : s)(String(ER.corto || RIVAL).toUpperCase());
   const DEMO = !!opts.demo;
   const minutos = opts.minutos > 0 ? +opts.minutos : 3;
-  const HALF = minutos * 60 / 2;                // segundos reales por tiempo
+  const RITMO = clamp(+opts.ritmo || Chipa.futbol.ritmo || 0.65, 0.4, 1.2);
+  const HALF = minutos * 60 / 2 * RITMO;        // segundos de juego por tiempo (de reloj son minutos / 2)
   // los rivales "de planta" se cansan pasado el minuto 4 de 6 (dos tercios del partido)
   const tiredNow = () => TIRED && (M.half >= 3 || (M.half === 2 && M.clock > HALF / 3));
 
@@ -254,7 +256,7 @@ function createMatch(opts, done) {
   const fromU = (t, u) => (M.side[t] === 1 ? u * FW : FW - u * FW);
   const inBox = (t, x, y) => { const gx = ownGoalX(t); return Math.abs(x - gx) < AD && Math.abs(y - CY) < AW / 2; };
   const speedOf = p => {
-    let s = p.team === 1 ? 84 + DIF * 3.2 : 100;
+    let s = p.team === 1 ? 72 + DIF * 2.8 : 100;
     if (p.team === 1 && tiredNow()) s *= 0.8;
     if (p.role === 'GK') s *= 0.9;
     if (isHuman(p)) s *= 1.05;
@@ -446,7 +448,7 @@ function createMatch(opts, done) {
         if (!humanHere || ts[0][1] + 0.4 < interceptT(M.ctrl)) R.chase = ts[0][0];
         if (difOf(t) >= 6 && ts[1] && !humanHere) R.chase2 = ts[1][0];
       } else if (ball.owner.team !== t) {
-        if (!humanHere) R.press = ts[0][0];
+        R.press = ts[0][0]; // con vos en la cancha, el compañero más cercano también sale a presionar
         const own = [ownGoalX(t), CY];
         const cands = field.filter(p => p !== R.press);
         R.cover = nearestTo(cands, (ball.x + own[0]) / 2, (ball.y + own[1]) / 2);
@@ -503,7 +505,7 @@ function createMatch(opts, done) {
     const t = p.team, d = difOf(t), gx = oppGoalX(t), gk = gkOf(1 - t);
     const side = gk && gk.y > CY ? -1 : 1;
     let ty = CY + side * (GW / 2 - 5) * rand(0.5, 1);
-    ty += (1 - d / 11) * rand(-1, 1) * GW * 0.55;
+    ty += (1 - d / 11) * rand(-1, 1) * GW * (t === 1 ? 0.85 : 0.55);
     shoot(p, Math.atan2(ty - p.y, gx - p.x), rand(0.68, 0.98));
   }
   function carrierAI(p, dt) {
@@ -511,8 +513,8 @@ function createMatch(opts, done) {
     const dg = hyp(gx - p.x, CY - p.y), [, nd] = nearestOpp(p);
     p.thinkT -= dt;
     if (p.thinkT <= 0) {
-      p.thinkT = 0.16 + (10 - d) * 0.025 + rand(0.15);
-      const range = (70 + d * 7) * FW / 440;
+      p.thinkT = 0.16 + (10 - d) * (t === 1 ? 0.045 : 0.025) + rand(0.15);
+      const range = (t === 1 ? 50 + d * 9 : 70 + d * 7) * FW / 440;
       if (dg < range && Math.abs(CY - p.y) < dg * 0.85 && Math.random() < 0.5 + d * 0.04) { aiShoot(p); return; }
       if (nd < 17 && Math.random() < 0.42 + d * 0.03) { const q = bestPassTarget(p, p.face, false); if (q) { passTo(p, q); return; } }
       if (Math.random() < 0.08 + d * 0.008) {
@@ -531,7 +533,7 @@ function createMatch(opts, done) {
       p.dribA = best;
     }
     p.face += clamp(angDiff(p.face, p.dribA), -7 * dt, 7 * dt);
-    const s = speedOf(p) * 0.9;
+    const s = speedOf(p) * (t === 1 ? 0.74 + d * 0.02 : 0.9); // con la pelota se corre más lento
     p.dvx = Math.cos(p.face) * s; p.dvy = Math.sin(p.face) * s;
   }
   function gkDistribute(p) {
@@ -750,8 +752,8 @@ function createMatch(opts, done) {
         if (p.st === 'slide') { if (d < 8) slideBall(p); continue; }
         if (d < 6.5) {
           let rate;
-          if (p.team === 0) rate = isHuman(p) ? 4.2 - DIF * 0.2 : 1.8;
-          else rate = isHuman(o) ? 1.0 + DIF * 0.35 : 2.2;
+          if (p.team === 0) rate = isHuman(p) ? 7 - DIF * 0.45 : 1.8;
+          else rate = isHuman(o) ? 0.3 + DIF * 0.16 : 1.2 + DIF * 0.12;
           if (Math.random() < rate * dt) {
             if (Math.random() < 0.55) take(p);
             else { release(o); const a = Math.atan2(ball.y - p.y, ball.x - p.x) + rand(-0.8, 0.8); ball.vx = Math.cos(a) * 90; ball.vy = Math.sin(a) * 90; ball.last = p; ball.lastTeam = p.team; AU.touch(); }
@@ -807,7 +809,7 @@ function createMatch(opts, done) {
   }
   function gkTouch(p) {
     const spd = hyp(ball.vx, ball.vy);
-    const skill = p.team === 1 ? 0.42 + DIF * 0.045 : 0.66;
+    const skill = p.team === 1 ? 0.36 + DIF * 0.045 : 1.08 - DIF * 0.05;
     const pc = clamp(skill - (spd - 160) / 650 - (p.st === 'dive' ? 0.1 : 0), 0.12, 0.97);
     const r = Math.random();
     if (r < pc || spd < 70) {
@@ -1842,7 +1844,7 @@ function createMatch(opts, done) {
   function frame(now) {
     if (closed) return;
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
-    acc += dt;
+    acc += dt * RITMO;
     let n = 0;
     while (acc >= STEP && n < 8) { update(STEP); acc -= STEP; n++; if (closed) return; }
     draw(dt);
@@ -1884,6 +1886,7 @@ function createMatch(opts, done) {
 // ============================================================ API
 let busy = null;
 Chipa.futbol = {
+  ritmo: 0.65, // lo cambia el menú de opciones
   play(opts = {}) {
     if (busy) return busy;
     busy = new Promise(resolve => {
