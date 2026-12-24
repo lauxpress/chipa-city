@@ -27,6 +27,7 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (microcentro, Co
 | N | sonido on/off |
 | Shift | correr |
 | B | bocina |
+| R | radio del auto: cambiar de tema o apagarla |
 | ESC / P | menú: minijuegos, opciones, guardar y cargar la partida |
 | H | ayuda |
 
@@ -82,6 +83,19 @@ Aunque no hagas misiones, la ciudad sigue funcionando:
 - **Vendedoras de chipá** en las plazas: a pie, junto a una de ellas, ENTER te vende un chipá por $50 y te cura.
 - **Changas:** con T arriba de un auto hacés de remís (llevá al pasajero antes de que se impaciente). Arriba de una moto hacés el reparto de chipá: cinco pedidos.
 - **Cuaderno (G):** muestra los lugares descubiertos, los chipás de oro, las changas hechas y lo ganado.
+
+## Música
+
+Arriba de cualquier auto suena la radio (`game/radio.js`), con cuatro temas originales de aire correntino: dos chamamés,
+un rasguido doble y un vals. **R** cambia de tema o la apaga, y en ESC → Opciones se elige el volumen.
+
+No son grabaciones: melodía y arreglo están escritos nota por nota en `tools/make_musica.py`, que sintetiza acordeón,
+bandoneón, guitarra y contrabajo. Para cambiar un tema o agregar otro, se edita ahí y se corre
+`python tools/make_musica.py` (necesita numpy y ffmpeg); si es nuevo, sumarlo también a `TEMAS` en `game/radio.js`.
+
+**"Corrientes soñadora"** (letra y música de Rodolfo Seoane Riera, fallecido en 2015) tiene derechos vigentes: en la
+Argentina duran la vida del autor más 70 años, o sea hasta fines de 2085. Una versión propia también necesita el permiso
+de los herederos o de quien tenga los derechos, así que no está en el juego.
 
 ## Regenerar el mapa
 

@@ -44,7 +44,7 @@
   .tc-b.sm { width: 52px; height: 42px; font-size: 10px; letter-spacing: -.2px; background: rgba(20,20,28,.72); border-radius: 12px; }
   .tc-b.sm.vida { background: rgba(31,122,76,.82); }
   .tc-b.down { filter: brightness(1.5); transform: scale(.93); }
-  /* dos columnas para que entren los 7 botones; debajo del reloj (vida.js) y del minimapa */
+  /* dos columnas para que entren los 8 botones; debajo del reloj (vida.js) y del minimapa */
   #tc-top { position: fixed; right: 12px; top: 222px; display: grid; grid-template-columns: 52px 52px; gap: 6px; }
   #tc-top .tc-b { position: static; }
   #tc-toggle { position: fixed; z-index: 61; left: 10px; top: 140px; width: 40px; height: 32px;
@@ -121,7 +121,9 @@
     world: { big: [['Space', () => inCar() ? 'FRENO' : 'TIRO'], ['Enter', () => inCar() ? 'BAJAR' : 'SUBIR']],
              small: [['Tab', 'MISIÓN'], ['KeyM', 'MAPA'], ['KeyQ', 'ARMA-'], ['KeyE', 'ARMA+'], ['Escape', 'MENÚ'],
              // vida.js: T empieza/deja una changa, G abre el cuaderno (solo en el modo normal)
-             ['KeyT', 'CHANGA', 'vida'], ['KeyG', 'CUADERNO', 'vida']] },
+             ['KeyT', 'CHANGA', 'vida'], ['KeyG', 'CUADERNO', 'vida'],
+             // radio.js: cambia el tema (solo suena arriba de un auto)
+             ['KeyR', 'RADIO', 'vida']] },
     scene: { big: [['Space', 'ACCIÓN'], ['Enter', 'OK']],
              small: [['KeyQ', '↺'], ['KeyE', '↻'], ['KeyH', 'AYUDA'], ['Escape', 'SALIR']] },
     futbol: { big: [['Space', 'PATEAR'], ['KeyX', 'PASE']],

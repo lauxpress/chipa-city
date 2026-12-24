@@ -1534,6 +1534,7 @@ const sfx = (() => {
   return {
     init, burst, blip,
     toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.6; return muted; },
+    get muted() { return muted; },
     siren(v) {
       if (!ac) return; const t = ac.currentTime;
       sirGain.gain.setTargetAtTime(muted ? 0 : v * 0.05, t, 0.1);
