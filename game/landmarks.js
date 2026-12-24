@@ -22,24 +22,30 @@ window.LANDMARKS = {
   // Salmón, neoclásica, con columnas, frontis curvos y balaustrada con remates sobre la Plaza 25 de Mayo
   'Casa de Gobierno de la Provincia de Corrientes': {
     height: 15, storey: 5, wall: '#e6a08e', trim: '#f8e8de', style: 'clasico',
-    roof: { shape: 'flat', color: '#d49a88' }, parapet: '#f8e8de', statues: true,
+    roof: { shape: 'flat', color: '#a8705e' }, parapet: '#f8e8de', statues: true, patioColor: '#9a8f7a',
+    patios: [[0, 0, 0.3, 0.3]], portico: { mira: [-1, 0], ancho: 22, cols: 8, sale: 4, techo: '#c88a78' },
+    cuerpos: [{ a: 0, b: -0.68, la: 0.62, lb: 0.2, z: 17.5, techo: 'aguas', color: '#9a5a44' }, { a: 0, b: 0.68, la: 0.62, lb: 0.2, z: 17.5, techo: 'aguas', color: '#9a5a44' }],
   },
   // Blanca, con pórtico de columnas y dos torres rematadas en cúpulas celestes
   'Catedral Ntra. Sra. del Rosario': {
     height: 14, storey: 7, wall: '#f2efe8', trim: '#ffffff', style: 'iglesia',
     roof: { shape: 'gable', color: '#b8b4ac' },
-    towers: { layout: 'twin', w: 6, h: 36, cap: 'dome', capColor: '#a6c2d8' },
+    towers: { layout: 'twin', w: 9, h: 38, cap: 'dome', capColor: '#a6c2d8', mira: [0, -1] }, portico: { mira: [0, -1], ancho: 14, cols: 6, sale: 4, techo: '#d8d4ca' },
+    cupula: { a: 0.45, r: 6.5, h: 9, color: '#a6c2d8' },
   },
   // Amarillo con molduras blancas, balcones y estatuas en las esquinas
   'Teatro Vera': {
     height: 19, storey: 4.75, wall: '#dcc656', trim: '#f6f2dc', style: 'teatro',
-    roof: { shape: 'flat', color: '#c8b45a' }, parapet: '#f6f2dc', statues: true,
+    roof: { shape: 'flat', color: '#a89a70' }, parapet: '#f6f2dc', statues: true,
+    // la sala con su cúpula corrediza de chapa y, atrás, la caja del escenario
+    cuerpos: [{ a: 0.02, b: 0, la: 0.34, lb: 0.62, z: 21.5, techo: 'boveda', sube: 4, color: '#9aa4aa' }, { a: -0.68, b: 0, la: 0.24, lb: 0.78, z: 27, techo: 'aguas', color: '#8d979c' }, { a: 0.7, b: 0, la: 0.2, lb: 0.7, z: 20.5, color: '#b8a878' }],
   },
   // Crema, con dos torres de agujas oscuras
   'Iglesia San Francisco Solano': {
     height: 13, storey: 6.5, wall: '#e8dcc4', trim: '#f8f2e4', style: 'iglesia',
-    roof: { shape: 'gable', color: '#9a5a44' },
-    towers: { layout: 'twin', w: 5, h: 32, cap: 'spire', capColor: '#3c3c46' },
+    roof: { shape: 'flat', color: '#a88c74' }, parapet: '#f0e6d2',
+    cuerpos: [{ a: -0.34, b: -0.1, la: 0.64, lb: 0.4, z: 17, techo: 'aguas', color: '#96523e' }], // la nave; hacia la calle salen las dos recovas curvas del atrio
+    towers: { layout: 'twin', w: 7, h: 36, cap: 'spire', capColor: '#3c3c46', sep: 0.5, corre: -0.1, frente: 0.32 },
   },
   // Santuario de la Cruz de los Milagros (frente a la Plaza de la Cruz, sobre Belgrano): blanca y crema, ecléctica,
   // nave con techo a dos aguas gris claro y un campanario al frente que mira al atrio arbolado
@@ -51,7 +57,7 @@ window.LANDMARKS = {
   // Gris piedra, sobria, de tres plantas
   'Escuela Normal José Manuel Estrada': {
     height: 13, storey: 4.3, wall: '#9c968c', trim: '#bab4a8', style: 'escuela',
-    roof: { shape: 'flat', color: '#7a766e' }, parapet: '#8a847a',
+    equipos: true, roof: { shape: 'flat', color: '#7a766e' }, parapet: '#8a847a',
   },
   // Blanca, con una sola torre alta con reloj y aguja
   'Iglesia Nuestra Señora de la Merced': {
@@ -81,7 +87,7 @@ window.LANDMARKS = {
   // Instituto de Cardiología: moderno, crema, con ventanas corridas
   'Instituto de Cardiología de Corrientes': {
     height: 12, storey: 4, wall: '#ece2c8', trim: '#f6f0e0', style: 'moderno',
-    roof: { shape: 'flat', color: '#b8b4aa' }, parapet: '#e6dcc4',
+    equipos: true, roof: { shape: 'flat', color: '#b8b4aa' }, parapet: '#e6dcc4',
   },
   // Rectorado de la UNNE: paredes blancas, dinteles de ladrillo y techo de tejas
   'Rectorado UNNE': {
@@ -91,7 +97,7 @@ window.LANDMARKS = {
   // FACENA (UNNE): paneles de hormigón
   'Facena unne': {
     height: 18, storey: 3, wall: '#c8c0b0', trim: '#a8a090', style: 'paneles',
-    roof: { shape: 'flat', color: '#8e8a82' }, parapet: '#a8a090',
+    equipos: true, roof: { shape: 'flat', color: '#8e8a82' }, parapet: '#a8a090',
   },
   // Mercado Municipal de Productos Frescos: nave con bóveda de chapa
   'Mercado Municipal de Productos Frescos': {
@@ -101,12 +107,12 @@ window.LANDMARKS = {
   // Gran Hotel Guaraní: torre moderna de 12 pisos en el centro
   'Gran Hotel Guaraní': {
     height: 36, storey: 3, wall: '#e8e4dc', trim: '#f8f6f0', style: 'moderno',
-    roof: { shape: 'flat', color: '#9a968e' }, parapet: '#d8d4cc',
+    equipos: true, roof: { shape: 'flat', color: '#9a968e' }, parapet: '#d8d4cc',
   },
   // Centro Administrativo: la torre de vidrio más alta del centro
   'Centro Administrativo Corrientes': {
     height: 63, storey: 3, wall: '#3a5878', trim: '#a8c4dc', style: 'vidrio',
-    roof: { shape: 'flat', color: '#8a8e94' }, parapet: '#c8ccd2',
+    equipos: true, roof: { shape: 'flat', color: '#8a8e94' }, parapet: '#c8ccd2',
   },
 
   // ---- casas del barrio --------------------------------------------------------------------------------------
@@ -120,11 +126,11 @@ window.LANDMARKS = {
   // Marriott (en Lavalle): torre de vidrio con losas blancas y podio curvo de vidrio
   'Marriott': {
     height: 64, storey: 3, wall: '#5a7896', trim: '#f2f2ee', style: 'balcones',
-    roof: { shape: 'flat', color: '#9aa0a8' }, parapet: '#e8e8e4',
+    equipos: true, roof: { shape: 'flat', color: '#9aa0a8' }, parapet: '#e8e8e4',
   },
   'Marriott (podio)': {
     height: 16, storey: 4, wall: '#7a9ab6', trim: '#f4f4f0', style: 'balcones',
-    roof: { shape: 'flat', color: '#c8ccd0' }, parapet: '#f0f0ec',
+    equipos: true, roof: { shape: 'flat', color: '#9ea4aa' }, parapet: '#f0f0ec',
   },
   // Torre Ribera: dos láminas con una ranura al medio, unidas arriba por una corona
   'Torre Ribera': {
@@ -133,7 +139,7 @@ window.LANDMARKS = {
   },
   'Torre Ribera (base)': {
     height: 10, storey: 5, wall: '#e8e8e4', trim: '#f4f4f0', style: 'moderno',
-    roof: { shape: 'flat', color: '#c8c8c4' },
+    equipos: true, roof: { shape: 'flat', color: '#9a9e9e' },
   },
   'Torre Ribera (corona)': {
     base: 82, height: 90, storey: 4, wall: '#e6e6e2', trim: '#f4f4f0', style: 'moderno',
@@ -146,7 +152,7 @@ window.LANDMARKS = {
   },
   'Torre Costanera Sur (base)': {
     height: 11, storey: 3.7, wall: '#c8ccd2', trim: '#e8e8e4', style: 'paneles',
-    roof: { shape: 'flat', color: '#a8acb0' },
+    equipos: true, roof: { shape: 'flat', color: '#a8acb0' },
   },
   'Torre Costanera Sur (voladizo)': {
     base: 82, height: 92, storey: 3, wall: '#3a5878', trim: '#a8c4dc', style: 'vidrio',
@@ -156,11 +162,11 @@ window.LANDMARKS = {
   // ---- La Unidad (ex cárcel, hoy centro de innovación) ---------------------------------------------------------
   'La Unidad (edificio norte)': {
     height: 10, storey: 3.3, wall: '#e8e0cc', trim: '#f4f0e4', style: 'moderno',
-    roof: { shape: 'flat', color: '#4a4c54' },
+    equipos: true, roof: { shape: 'flat', color: '#4a4c54' },
   },
   'La Unidad (cárcel)': { // muralla de ladrillo con fajas claras y almenas
     height: 7, storey: 7, wall: '#b8664a', trim: '#e6d2a8', style: 'castillo',
-    roof: { shape: 'flat', color: '#d8d4cc' }, crenel: '#e6d2a8',
+    roof: { shape: 'flat', color: '#a8a296' }, crenel: '#e6d2a8',
   },
   'La Unidad (portón)': {
     height: 10, storey: 5, wall: '#b8664a', trim: '#e6d2a8', style: 'castillo',
@@ -172,7 +178,7 @@ window.LANDMARKS = {
   },
   'La Unidad (CIT)': {
     height: 13, storey: 4.3, wall: '#f0f0ec', trim: '#f8f8f4', style: 'perforado',
-    roof: { shape: 'flat', color: '#d8d8d4' }, parapet: '#f4f4f0',
+    equipos: true, roof: { shape: 'flat', color: '#a4a6a4' }, parapet: '#f4f4f0',
   },
   'Torre CIT La Unidad': { // la "vela": blanca, con ranuras y el techo en diagonal
     height: 92, storey: 3, wall: '#f2f2ee', trim: '#ffffff', style: 'perforado',
@@ -182,24 +188,24 @@ window.LANDMARKS = {
   // ---- más correcciones con fotos del usuario --------------------------------------------------------------
   'Marriott (torre sur)': { // la segunda torre del Marriott, más residencial
     height: 70, storey: 3, wall: '#c8ccd2', trim: '#f4f4f0', style: 'balcones',
-    roof: { shape: 'flat', color: '#a8acb2' }, parapet: '#e8e8e8',
+    equipos: true, roof: { shape: 'flat', color: '#a8acb2' }, parapet: '#e8e8e8',
   },
   // IOSCor (entre Blas B. de la Vega y Niveyro, Carrillo y Lavalle): podio con lamas y tres torres
   'IOSCor (podio)': {
     height: 6.5, storey: 3.25, wall: '#a8acb0', trim: '#c4c8cc', style: 'lamas',
-    roof: { shape: 'flat', color: '#8a8e94' }, parapet: '#b8bcc0',
+    equipos: true, roof: { shape: 'flat', color: '#8a8e94' }, parapet: '#b8bcc0',
   },
   'IOSCor (torre oeste)': {
     height: 50, storey: 3.5, wall: '#9aa0a6', trim: '#c4c8cc', style: 'lamas',
-    roof: { shape: 'flat', color: '#6a6e74' }, parapet: '#b8bcc0', frame: '#b8bcc0',
+    equipos: true, roof: { shape: 'flat', color: '#6a6e74' }, parapet: '#b8bcc0', frame: '#b8bcc0',
   },
   'IOSCor (torre central)': {
     height: 38, storey: 3.5, wall: '#2e4a6a', trim: '#8ab0d0', style: 'vidrio',
-    roof: { shape: 'flat', color: '#5a5e64' }, parapet: '#a8acb0',
+    equipos: true, roof: { shape: 'flat', color: '#5a5e64' }, parapet: '#a8acb0',
   },
   'IOSCor (torre este)': {
     height: 50, storey: 3.5, wall: '#9aa0a6', trim: '#c4c8cc', style: 'lamas',
-    roof: { shape: 'flat', color: '#6a6e74' }, parapet: '#b8bcc0', frame: '#b8bcc0',
+    equipos: true, roof: { shape: 'flat', color: '#6a6e74' }, parapet: '#b8bcc0', frame: '#b8bcc0',
   },
   // Estación de servicio en 3 de Abril y Blas de la Vega: techo sobre columnas (con paneles solares) y tienda
   'Estación de servicio (techo)': {

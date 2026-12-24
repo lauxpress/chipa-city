@@ -652,8 +652,15 @@ window.createRender3D = function (G) {
       }
     } else { // techo plano con balaustrada
       const contour = []; for (let k = 0; k < n; k++) contour.push(new T.Vector2(p[2 * k], p[2 * k + 1]));
-      let faces = []; try { faces = T.ShapeUtils.triangulateShape(contour, []); } catch (e) { /* forma rara */ }
-      for (const f of faces) for (const i of f) pv(plain, p[2 * i], p[2 * i + 1], zTop(p[2 * i], p[2 * i + 1]), 0, 0, rc);
+      // patios: huecos en el techo, con sus paredes y el piso; en unidades del rectángulo orientado (-1..1): [centro a, centro b, medio largo, medio ancho]
+      const patios = (spec.patios || []).map(([a, b, w, d]) => [[a - w, b - d], [a + w, b - d], [a + w, b + d], [a - w, b + d]].map(([u, v]) => [o.cx + o.ax * o.la * u + o.bx * o.lb * v, o.cy + o.ay * o.la * u + o.by * o.lb * v]));
+      const huecos = patios.map(q => q.map(([x, y]) => new T.Vector2(x, y))), todos = contour.concat(...huecos), liso = !spec.tribuna, cub = liso ? getG('r_' + (spec.roof.tex || 'membrana')) : plain;
+      let faces = []; try { faces = T.ShapeUtils.triangulateShape(contour, huecos); } catch (e) { /* forma rara */ }
+      for (const f of faces) for (const i of f) { const { x, y } = todos[i]; pv(cub, x, y, zTop(x, y), (x * o.ax + y * o.ay) / 32, (x * o.bx + y * o.by) / 32, rc); }
+      for (const q of patios) {
+        quad4(plain, [...q[0], 0.6], [...q[1], 0.6], [...q[2], 0.6], [...q[3], 0.6], rgb(spec.patioColor || '#8a9a5a'));
+        for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, luz = 0.72 + 0.14 * k % 0.3; quad4(fac, [...a, 0], [...b, 0], [...b, h], [...a, h], [luz, luz, luz], [[0, 0], [l / 48, 0], [l / 48, h / st], [0, h / st]]); obox(plain, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ux, uy, l / 2, 1.2, h, h + 3, mul(trim, 0.92), mul(trim, 0.7)); }
+      }
       if (spec.parapet && !spec.slopeTop) {
         const pc = rgb(spec.parapet);
         for (let k = 0, j = n - 1; k < n; j = k++) { // balaustrada con grosor: desde arriba se lee como un borde claro
@@ -685,6 +692,26 @@ window.createRender3D = function (G) {
         obox(plain, qx, qy, trib.vx, trib.vy, 6.6 * HPM, 3 * HPM, h + 3 * MPX, h + 3.8 * MPX, rim, mul(rim, 0.8));
       }
     }
+    // cuerpos: volúmenes sobre el techo (o pegados a la nave): { a, b, la, lb (en -1..1), de, z (metros), techo: 'plano' | 'aguas' | 'boveda', color, tex, pared }
+    for (const c of spec.cuerpos || []) {
+      const alo = c.la * o.la >= c.lb * o.lb, x = o.cx + o.ax * o.la * c.a + o.bx * o.lb * c.b, y = o.cy + o.ay * o.la * c.a + o.by * o.lb * c.b, [ux, uy] = alo ? [o.ax, o.ay] : [o.bx, o.by], A2 = alo ? c.la * o.la : c.lb * o.lb, B2 = alo ? c.lb * o.lb : c.la * o.la;
+      const zb = (c.de ?? spec.height) * MPX, zt = c.z * MPX, col = rgb(c.color || spec.roof.color), par = rgb(c.pared || spec.wall), e = (s, t, z) => [x + ux * s - uy * t, y + uy * s + ux * t, z];
+      obox(plain, x, y, ux, uy, A2, B2, zb, zt, c.techo ? par : col, mul(par, 0.88)); obox(plain, x, y, ux, uy, A2 + 0.8, B2 + 0.8, zt - 1.6, zt, trim, mul(trim, 0.85));
+      if (!c.techo || c.techo === 'plano') { obox(plain, x, y, ux, uy, A2 - 1.4, B2 - 1.4, zt, zt + 0.4, col, col); continue; }
+      const rh = c.sube ? c.sube * MPX : B2 * 0.5, g2 = getG('r_' + (c.tex || (col[0] > col[2] * 1.45 ? 'teja' : 'chapa'))), N = c.techo === 'boveda' ? 8 : 2, pt = k => N === 2 ? [-B2 - 1.6 + (B2 + 1.6) * k, k === 1 ? rh : 0] : [-Math.cos(Math.PI * k / N) * (B2 + 1), Math.sin(Math.PI * k / N) * rh];
+      for (let k = 0; k < N; k++) { const [t0, h0] = pt(k), [t1, h1] = pt(k + 1), l = Math.hypot(t1 - t0, h1 - h0) / 16, norte = (ux * (t0 + t1)) < 0 ? 1 : 0.84; quad4(g2, e(-A2 - 1, t0, zt + h0), e(A2 + 1, t0, zt + h0), e(A2 + 1, t1, zt + h1), e(-A2 - 1, t1, zt + h1), mul(col, norte), [[-A2 / 16, k * l], [A2 / 16, k * l], [A2 / 16, (k + 1) * l], [-A2 / 16, (k + 1) * l]]); for (const s of [-A2, A2]) tri3(plain, e(s, 0, zt), e(s, t0, zt + h0), e(s, t1, zt + h1), mul(trim, 0.9)); }
+    }
+    // pórtico: columnas y frontis triangular sobre el lado que mira a spec.portico.mira ([dx, dy], y crece hacia el sur)
+    if (spec.portico) {
+      const q = spec.portico, L4 = [[o.ax, o.ay, o.la, o.lb], [-o.ax, -o.ay, o.la, o.lb], [o.bx, o.by, o.lb, o.la], [-o.bx, -o.by, o.lb, o.la]].sort((a, b) => b[0] * q.mira[0] + b[1] * q.mira[1] - a[0] * q.mira[0] - a[1] * q.mira[1])[0], [dx, dy, prof, medio] = L4, vx = -dy, vy = dx;
+      const W2 = Math.min(medio * 0.96, q.ancho * MPX / 2), S2 = (q.sale || 3) * MPX, zc = (q.alto || spec.height * 0.8) * MPX, fx = o.cx + dx * prof, fy = o.cy + dy * prof, nc = q.cols || 6;
+      obox(plain, fx + dx * S2 * 0.62, fy + dy * S2 * 0.62, vx, vy, W2 + 3, S2 * 0.62 + 2, 0, 1.6, mul(trim, 0.86), mul(trim, 0.66));                                     // escalinata
+      for (let i = 0; i < nc; i++) { const t = -W2 + 2 + (2 * W2 - 4) * i / (nc - 1), x = fx + dx * S2 + vx * t, y = fy + dy * S2 + vy * t; prism8(plain, x, y, 1.9, 1.6, zc, trim, trim); obox(plain, x, y, vx, vy, 2.5, 2.5, zc - 1.4, zc, trim, mul(trim, 0.85)); obox(plain, x, y, vx, vy, 2.5, 2.5, 1.6, 3, trim, mul(trim, 0.85)); }
+      obox(plain, fx + dx * S2 / 2, fy + dy * S2 / 2, vx, vy, W2 + 1, S2 / 2 + 2.8, zc, zc + 4, trim, mul(trim, 0.84));                                                       // entablamento
+      const P2 = (t, s, z) => [fx + dx * s + vx * t, fy + dy * s + vy * t, z], z1 = zc + 4, z2 = z1 + W2 * 0.36, s0 = -2, s1 = S2 + 3.4, tc = mul(rgb(q.techo || spec.roof.color), 1);
+      quad4(plain, P2(-W2 - 2, s0, z1), P2(-W2 - 2, s1, z1), P2(0, s1, z2), P2(0, s0, z2), tc); quad4(plain, P2(W2 + 2, s0, z1), P2(W2 + 2, s1, z1), P2(0, s1, z2), P2(0, s0, z2), mul(tc, 0.84)); tri3(plain, P2(-W2 - 1, s1, z1), P2(W2 + 1, s1, z1), P2(0, s1, z2), mul(trim, 0.95));
+    }
+    if (spec.equipos && spec.roof.shape === 'flat' && !spec.slopeTop) details(bd, h, ['#d8d8d4', '#c0c0bc', '#d0d0cc', '#a8a8a4'], plain, lines, true); // azotea con equipos, tanques y claraboyas
     if (spec.crenel) { // almenas sobre el borde
       const cc = rgb(spec.crenel);
       for (let k = 0, j = n - 1; k < n; j = k++) {
@@ -700,6 +727,10 @@ window.createRender3D = function (G) {
         const x = o.cx + o.ax * (o.la - 1.5) * sa + o.bx * (o.lb - 1.5) * sb, y = o.cy + o.ay * (o.la - 1.5) * sa + o.by * (o.lb - 1.5) * sb;
         obox(plain, x, y, o.ax, o.ay, 1.8, 1.8, z0, h + 3, fc, mul(fc, 0.82));
       }
+    }
+    if (spec.cupula) { // cúpula con tambor sobre el crucero
+      const q = spec.cupula, x = o.cx + o.ax * o.la * q.a, y = o.cy + o.ay * o.la * q.a, R1 = q.r * MPX, z = h + 6, c = rgb(q.color); prism8(plain, x, y, R1, h, z + 12, trim, trim); prism8(plain, x, y, R1 + 1.4, z + 10, z + 12, trim, trim);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI / 2, b = (k + 1) / 6 * Math.PI / 2; prism8(plain, x, y, R1 * Math.cos(a) * 0.97, z + 12 + Math.sin(a) * q.h * MPX, z + 12 + Math.sin(b) * q.h * MPX, mul(c, 1.04), mul(c, 0.9 + k * 0.03)); } prism8(plain, x, y, 2, z + 12 + q.h * MPX, z + 20 + q.h * MPX, trim, trim);
     }
     if (spec.pyramid) pyramid(plain, o.cx, o.cy, o.ax, o.ay, Math.min(o.la, o.lb) * 0.38, h, h + spec.pyramid.h * MPX, rgb(spec.pyramid.color));
     if (spec.spike) { // mástil en la punta alta de la vela
@@ -722,9 +753,9 @@ window.createRender3D = function (G) {
       // una torre sola se agranda (más alta y ancha) para que se lea desde la cámara cenital
       const tw = spec.towers, solo = tw.layout === 'single', half = tw.w * MPX / 2 * (solo ? 1.6 : 1), th = tw.h * MPX + (solo ? Math.min(tw.h * MPX * 0.4, 32) : 0), cap = rgb(tw.capColor);
       const out = s => G.tileAtPx(o.cx + o.ax * s * (o.la + 26), o.cy + o.ay * s * (o.la + 26));
-      const s = STREETISH(out(1)) || !STREETISH(out(-1)) ? 1 : -1;
-      const fx = o.cx + o.ax * s * (o.la - half), fy = o.cy + o.ay * s * (o.la - half);
-      const spots = tw.layout === 'twin' ? [1, -1].map(k => [fx + o.bx * k * (o.lb - half), fy + o.by * k * (o.lb - half)])
+      const s = tw.mira ? Math.sign(o.ax * tw.mira[0] + o.ay * tw.mira[1]) || 1 : STREETISH(out(1)) || !STREETISH(out(-1)) ? 1 : -1;
+      const cb = (tw.corre || 0) * o.lb, fr = o.la * (tw.frente || 1) - half, fx = o.cx + o.ax * s * fr + o.bx * cb, fy = o.cy + o.ay * s * fr + o.by * cb;
+      const spots = tw.layout === 'twin' ? [1, -1].map(k => [fx + o.bx * k * (o.lb * (tw.sep || 1) - half), fy + o.by * k * (o.lb * (tw.sep || 1) - half)])
         : tw.layout === 'center' ? [[o.cx, o.cy]] : [[fx, fy]];
       for (const [x, y] of spots) {
         obox(plain, x, y, o.ax, o.ay, half, half, 0, th * 0.72, mul(wall, 1), mul(wall, 0.8));
@@ -1000,7 +1031,7 @@ window.createRender3D = function (G) {
     const ux = Math.cos(a), uy = Math.sin(a), W = Math.round(512 * Math.min(1, w / 48)), H = Math.round(W * h / w), t = smooth(cv(W, H, g => {
       g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = fg; g.lineWidth = H * 0.05; g.strokeRect(H * 0.07, H * 0.07, W - H * 0.14, H - H * 0.14);
       g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 ' + Math.round(H * 0.62) + 'px "Arial Narrow", Arial, sans-serif'; g.fillText(texto, W / 2, H * 0.54, W - H * 0.5);
-    })), m = new T.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0, side: T.DoubleSide }), g = Geo();
+    })), m = new T.MeshLambertMaterial({ map: t, emissive: 0x6e6e6e, emissiveMap: t, emissiveIntensity: 0, side: T.DoubleSide }), g = Geo();
     NIGHTMATS.push(m);
     quad4(g, [x - ux * w / 2, y - uy * w / 2, z], [x + ux * w / 2, y + uy * w / 2, z], [x + ux * w / 2 + uy * h * 0.7, y + uy * w / 2 - ux * h * 0.7, z + h * 0.72], [x - ux * w / 2 + uy * h * 0.7, y - uy * w / 2 - ux * h * 0.7, z + h * 0.72], [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
     scene.add(toMesh(g, m));

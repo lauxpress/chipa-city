@@ -115,7 +115,7 @@
   // de noche: faroles del tablero, pilonas bañadas de rojo y balizas arriba
   P3.frame = function (F) {
     if (F.K < 0.1) return;
-    for (const [x, y, z, H] of P3.lamps) if (F.vis(x, y)) { F.halo(x, y, z + H - 0.4, 6, F.led, 0.8 * F.K); F.addLight(x, y, z, 95, 1.35, 1.3, 1.15, 0, 1, 0, 1, 26); }
+    for (const [x, y, z, H] of P3.lamps) if (F.vis(x, y)) { F.halo(x, y, z + H - 0.4, 6, F.led, 0.8 * F.K); F.addLight(x, y, z, 64, 1.35, 1.3, 1.15, 0, 1, 0, 1, 26); }
     for (const p of P3.pylons) if (F.vis(p.x, p.y)) { F.addLight(p.x, p.y, 0, 190, 2.6, 0.22, 0.2, 0, 1, 0, 1, p.H + 30); for (const t of p.tops) F.halo(t[0], t[1], t[2] + 8, 8, F.red, 0.9 * F.K); }
   };
 })();
