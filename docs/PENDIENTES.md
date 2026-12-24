@@ -95,3 +95,22 @@ Falta:
 - Las escenas 3D y el fútbol no se tocaron.
 - Probar rendimiento en celular y jugar las 10 misiones con la cámara nueva.
 - Revisar los textos de los lugares con alguien de Corrientes (los escribí con datos generales).
+
+## Mejora general de jugabilidad (rama `mejoras-jugabilidad`, 12/2026)
+
+Resuelto de las listas de arriba: 1 (árboles en la rampa), 2 (luminarias y sendas), 3 (IOSCor), 4 (torreones de La Unidad),
+5 (edificio en los juegos), 12 (tráfico), 13 (minijuegos libres), 14 (menú), 15 (exportar / importar partida).
+
+Cómo funciona ahora:
+- **Choques:** `solidPx` usa la silueta real de cada edificio en un mapa de bits de 3 px (antes, la grilla de 2,25 m dejaba
+  paredes invisibles). `wallContact` da la normal de la pared; `hitStreet` resuelve columnas (ceden) y árboles (no).
+- **Alumbrado:** `buildPoles()` en game.js recorre la red vial; `POLES` es la lista única para dibujar, iluminar y chocar.
+  La luz es una pasada aparte en render3d.js (`addLight`), mezclada con MAX para que nunca se queme.
+- **Tráfico:** `lookAhead` (distancia al de adelante), `LIGHTS`/`lightState` (semáforos), `boxFree` (cruces sin semáforo),
+  `tryDodge` (esquiva lo parado), `TRAP` (tramos que no se toman).
+- **vida.js:** talleres, picadas, pasajeros visibles. **menu.js:** pausa, opciones, minijuegos, partida.
+
+Falta:
+- Puntos 6 a 11 y 16: Escuela Nacional, San Sebastián, zona Usina, Puerto, pool, básquet y contador de jugadores.
+- Jugar las 10 misiones a mano: se probaron salteando pasos, no manejando.
+- Los tiempos de las picadas están calculados, no jugados. Probar en un celular real.

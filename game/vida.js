@@ -32,6 +32,7 @@
         border-radius: 14px; border-left: 6px solid #f0c030; padding: 12px 16px; font: 500 14px/1.45 system-ui, sans-serif; opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; z-index: 30; }
       #v-card.on { opacity: 1; transform: translate(-50%, 0); } #v-card small { display: block; color: #f0c030; font-weight: 800; letter-spacing: 1px; font-size: 11px; }
       #v-card b { display: block; font-size: 17px; margin-bottom: 3px; }
+      @media (max-height: 520px) { #v-card { bottom: auto; top: 8px; width: min(400px, 48vw); padding: 7px 12px; font-size: 12px; line-height: 1.3; transform: translate(-50%, -14px); } #v-card b { font-size: 14px; } #v-job { top: auto; bottom: 8px; left: 62%; } }
       #v-job { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(18,22,34,.86); color: #fff; border-radius: 12px; padding: 7px 14px;
         font: 700 13px/1.4 system-ui, sans-serif; text-align: center; display: none; z-index: 6; pointer-events: none; } #v-job em { color: #f0c030; font-style: normal; }
       .v-say { position: fixed; transform: translate(-50%, -100%); background: #fff; color: #1a1a22; border-radius: 12px; padding: 4px 9px; font: 700 12px/1.25 system-ui, sans-serif;

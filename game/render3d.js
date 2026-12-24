@@ -1280,7 +1280,7 @@ window.createRender3D = function (G) {
     }
     part(0, 0, 1, 2.6, 2.6, 2, C_POLE, 0.8); part(0, 0, 14.5, 1.3, 1.3, 29, C_POLE); part(5.5, 0, 29.2, 12, 0.9, 0.9, C_POLE);
     part(12.5, 0, 29.3, 5.6, 2.7, 1.1, C_POLE, 1.15); part(12.6, 0, 28.6, 4.4, 2, 0.5, on ? C_LAMP : C_LAMPOFF, on ? 1 + K * 0.7 : 1);
-    if (on) { halo(p.x + p.ux * 12.6, p.y + p.uy * 12.6, 28.2, 9, C_LED, 0.55 * K); addLight(p.x + p.ux * 15, p.y + p.uy * 15, 0, 104, 1.75, 1.28, 0.78, 0, p.ux, p.uy, 1, 28); }
+    if (on) { halo(p.x + p.ux * 12.6, p.y + p.uy * 12.6, 28.2, 9, C_LED, 0.55 * K); addLight(p.x + p.ux * 15, p.y + p.uy * 15, 0, 108, 2.15, 1.6, 1.0, 0, p.ux, p.uy, 1, 28); }
   }
   // devuelve true si arriba del auto hay que pegar el sprite original (colectivos y vehículos de misión)
   function drawCar(c, flash, isPlayer) {

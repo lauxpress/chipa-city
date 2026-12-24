@@ -195,7 +195,11 @@ TEX[T_BRIDGEW] = USE3D ? TEX[T_WATER] : TEX[T_BRIDGE]; // en 3D el tablero va ar
 const PATHS = [];
 for (const pl of MD.paths || []) for (let i = 0; i + 3 < pl.length; i += 2) {
   const ax = (pl[i] + 0.5) * TS, ay = (pl[i + 1] + 0.5) * TS, bx = (pl[i + 2] + 0.5) * TS, by = (pl[i + 3] + 0.5) * TS;
-  PATHS.push({ ax, ay, bx, by, minx: Math.min(ax, bx), maxx: Math.max(ax, bx), miny: Math.min(ay, by), maxy: Math.max(ay, by) });
+  const put = (x0, y0, x1, y1) => PATHS.push({ ax: x0, ay: y0, bx: x1, by: y1, minx: Math.min(x0, x1), maxx: Math.max(x0, x1), miny: Math.min(y0, y1), maxy: Math.max(y0, y1) });
+  // un sendero que corre pegado a la vereda ES la vereda: esos pedazos no se pintan (dejaban triangulitos en el pasto)
+  const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / 10)), ux = (bx - ax) / (L || 1), uy = (by - ay) / (L || 1);
+  const hug = t => { const x = ax + (bx - ax) * t, y = ay + (by - ay) * t; for (const d of [-14, -7, 0, 7, 14]) { const q = tileAtPx(x - uy * d, y + ux * d); if (q === T_SIDE || q === T_ROAD) return true; } return false; };
+  let st = -1; for (let k = 0; k <= n; k++) { const ok = k < n && !hug((k + 0.5) / n); if (ok && st < 0) st = k; else if (!ok && st >= 0) { put(ax + (bx - ax) * st / n, ay + (by - ay) * st / n, ax + (bx - ax) * k / n, ay + (by - ay) * k / n); st = -1; } }
 }
 
 const CH0 = 32, CPX0 = CH0 * TS; // tamaño de chunk (igual a CH / CPX)
@@ -325,6 +329,28 @@ const ROOF_PAL = {
     let best = null, bd = Infinity;
     for (const b of same) { const d = dist2((b.minx + b.maxx) / 2, (b.miny + b.maxy) / 2, x, y); if (d < bd) { bd = d; best = b; } }
     for (const b of same) if (b !== best) b.name = name + ' (otro)';
+  }
+}
+// sobran: la mole de OSM que cubre toda la manzana del IOSCor (tapaba el podio y las tres torres) y lo que cae sobre un arenero
+{
+  const pg = ((MD.props && MD.props.playgrounds) || []).map(([x, y, r]) => [(x + 0.5) * TS, (y + 0.5) * TS, r * TS / MD.tileMeters + 16]);
+  for (let i = BLD.length - 1; i >= 0; i--) {
+    const b = BLD[i], x = (b.minx + b.maxx) / 2, y = (b.miny + b.maxy) / 2;
+    if (b.name === 'Centro Administrativo Corrientes' || pg.some(p => dist2(p[0], p[1], x, y) < p[2] * p[2])) BLD.splice(i, 1);
+  }
+}
+// torreones de La Unidad: pegados a la muralla (en las esquinas si hay una cerca); venían corridos hacia la calle
+const ROUND = []; // columnas gruesas que también chocan: [x, y, radio]
+{
+  const wall = BLD.find(b => b.name === 'La Unidad (cárcel)');
+  if (wall && MD.props && MD.props.turrets) for (const t of MD.props.turrets) {
+    const x = (t[0] + 0.5) * TS, y = (t[1] + 0.5) * TS, p = wall.pts, n = wall.n; let best = [Infinity, x, y];
+    for (let k = 0, j = n - 1; k < n; j = k++) {
+      const ax = p[2 * j], ay = p[2 * j + 1], dx = p[2 * k] - ax, dy = p[2 * k + 1] - ay, u = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = dist2(x, y, ax + dx * u, ay + dy * u);
+      if (d < best[0]) best = [d, ax + dx * u, ay + dy * u];
+    }
+    for (let k = 0; k < n; k++) if (dist2(p[2 * k], p[2 * k + 1], best[1], best[2]) < 60 * 60) { best[1] = p[2 * k]; best[2] = p[2 * k + 1]; }
+    t[0] = best[1] / TS - 0.5; t[1] = best[2] / TS - 0.5; ROUND.push([best[1], best[2], 9]);
   }
 }
 // mapa de bits de lo sólido: relleno por líneas de barrido de cada polígono (los techos en el aire no cuentan)
@@ -757,27 +783,44 @@ function hdBlur(raw, out) { // máscara de tiles desenfocada [1 2 1]²: su curva
   for (let j = 0; j < W2; j++) for (let i = 0; i < W2; i++) { const k = j * W2 + i; tmp[k] = (raw[i > 0 ? k - 1 : k] + 2 * raw[k] + raw[i < W2 - 1 ? k + 1 : k]) / 4; }
   for (let j = 0; j < W2; j++) for (let i = 0; i < W2; i++) { const k = j * W2 + i; out[k] = (tmp[j > 0 ? k - W2 : k] + 2 * tmp[k] + tmp[j < W2 - 1 ? k + W2 : k]) / 4; }
 }
-function crossings(g, a, cxp, cyp) { // senda peatonal en cada boca de la esquina
-  const ta = tileAtPx(nx[a], ny[a]); if (ta !== T_ROAD) return;
-  if (hash(a, 3, 71) > Math.max(0.35, 1 - Math.hypot(nx[a] - SPAWN.x, ny[a] - SPAWN.y) / 6000)) return; // en el centro hay en todas
-  const arms = [];
-  for (const b of nbrs[a]) {
-    let e = out[a].find(i => eb[i] === b); if (e === undefined) e = out[b].find(i => eb[i] === a); if (e === undefined) continue;
-    laneInfo(e);
-    const sg = ea[e] === a ? 1 : -1, ux = edx[e] * sg, uy = edy[e] * sg, two = ef[e] & 2;
-    const c = (two ? eoff[e] - ehalf[e] * 0.42 : eoff[e]) * sg;
-    arms.push({ ux, uy, hw: Math.min(60, ehalf[e]), c, len: elen[e] });
+// Sendas peatonales: se calculan todas juntas al arrancar, una por boca de calle y sin pisarse entre esquinas vecinas
+const ZEBRAS = new Map(); // nodo -> [{ x, y, ux, uy, c, hw }]
+function buildZebras() {
+  const grid = new Map(), K = (x, y) => Math.floor(y / 64) * 8192 + Math.floor(x / 64);
+  for (let a = 0; a < NN; a++) {
+    if (nbrs[a].size < 3 || tileAtPx(nx[a], ny[a]) !== T_ROAD) continue;
+    if (nodeLight[a] < 0 && hash(a, 3, 71) > Math.max(0.35, 1 - Math.hypot(nx[a] - SPAWN.x, ny[a] - SPAWN.y) / 6000)) continue; // en el centro y con semáforo, siempre
+    const arms = [];
+    for (const b of nbrs[a]) {
+      let e = out[a].find(i => eb[i] === b); if (e === undefined) e = out[b].find(i => eb[i] === a); if (e === undefined) continue;
+      laneInfo(e);
+      const sg = ea[e] === a ? 1 : -1, two = ef[e] & 2;
+      arms.push({ ux: edx[e] * sg, uy: edy[e] * sg, hw: Math.min(60, ehalf[e]), c: (two ? eoff[e] - ehalf[e] * 0.42 : eoff[e]) * sg, len: elen[e] });
+    }
+    if (arms.length < 3) continue;
+    for (const A of arms) {
+      let d0 = 6; for (const B of arms) if (B !== A) d0 = Math.max(d0, B.hw * Math.min(1, Math.abs(A.ux * B.uy - A.uy * B.ux) + 0.15) + 5);
+      d0 = Math.min(d0, 64); if (A.len < d0 + 44 || A.hw < 8) continue;
+      const x = nx[a] + A.ux * (d0 + 7) - A.uy * A.c, y = ny[a] + A.uy * (d0 + 7) + A.ux * A.c; let ok = true;
+      for (let gy = -2; gy <= 2 && ok; gy++) for (let gx = -2; gx <= 2 && ok; gx++) for (const z of grid.get(K(x + gx * 64, y + gy * 64)) || []) {
+        // paralelas y pegadas, o una metida dentro de la otra
+        const dx = x - z.x, dy = y - z.y, al = Math.abs(dx * A.ux + dy * A.uy), la = Math.abs(-dx * A.uy + dy * A.ux), par = Math.abs(A.ux * z.ux + A.uy * z.uy);
+        if (par > 0.75 ? al < 30 && la < A.hw + z.hw - 4 : Math.hypot(dx, dy) < Math.min(A.hw, z.hw) + 9) { ok = false; break; }
+      }
+      if (!ok) continue;
+      const z = { x, y, ux: A.ux, uy: A.uy, hw: A.hw }; let l = ZEBRAS.get(a); if (!l) ZEBRAS.set(a, l = []); l.push(z);
+      const k = K(x, y); l = grid.get(k); if (!l) grid.set(k, l = []); l.push(z);
+    }
   }
-  if (arms.length < 3) return;
+}
+function crossings(g, a, cxp, cyp) {
   g.fillStyle = 'rgba(238,238,232,0.88)';
-  for (const A of arms) {
-    let d0 = 6; for (const B of arms) if (B !== A) d0 = Math.max(d0, B.hw * Math.min(1, Math.abs(A.ux * B.uy - A.uy * B.ux) + 0.15) + 5);
-    d0 = Math.min(d0, 64); if (A.len < d0 + 30 || A.hw < 8) continue;
-    const rx = -A.uy, ry = A.ux, L = 7;
-    for (let v = -A.hw + 2.6; v <= A.hw - 2.4; v += 4.6) {
-      const mx = nx[a] + A.ux * (d0 + L) + rx * (A.c + v), my = ny[a] + A.uy * (d0 + L) + ry * (A.c + v);
-      if (tileAtPx(mx, my) !== T_ROAD || tileAtPx(mx + A.ux * L, my + A.uy * L) !== T_ROAD) continue;
-      const P = (s, w) => [mx + A.ux * s + rx * w - cxp, my + A.uy * s + ry * w - cyp];
+  for (const z of ZEBRAS.get(a) || []) {
+    const L = 7, rx = -z.uy, ry = z.ux;
+    for (let v = -z.hw + 2.6; v <= z.hw - 2.4; v += 4.6) {
+      const mx = z.x + rx * v, my = z.y + ry * v;
+      if (tileAtPx(mx, my) !== T_ROAD || tileAtPx(mx + z.ux * L, my + z.uy * L) !== T_ROAD || tileAtPx(mx - z.ux * L, my - z.uy * L) !== T_ROAD) continue;
+      const P = (s2, w) => [mx + z.ux * s2 + rx * w - cxp, my + z.uy * s2 + ry * w - cyp];
       g.beginPath(); g.moveTo(...P(-L, -1.2)); g.lineTo(...P(L, -1.2)); g.lineTo(...P(L, 1.2)); g.lineTo(...P(-L, 1.2)); g.fill();
     }
   }
@@ -1787,6 +1830,7 @@ function hitStreet(c) {
     if (bump(p.x, p.y, 1.6, true) > 75) { p.down = true; p.fall = 0; p.fa = Math.atan2(vy, vx); p.t = 45; DOWN.push(p); if (c === player.car) crime(0.35); }
   });
   treesNear(c.x, c.y, R, t => { bump(t[0], t[1], t[3] === 2 ? 1.8 : 1.9, false); });
+  for (const [x, y, r] of ROUND) if (Math.abs(x - c.x) < R + r && Math.abs(y - c.y) < R + r) bump(x, y, r, false);
   for (const [x, y, r] of BIGTREES) if (Math.abs(x - c.x) < R + r && Math.abs(y - c.y) < R + r) bump(x, y, Math.min(16, r * 0.16), false);
 }
 function updatePoles(dt) {
@@ -1997,7 +2041,6 @@ function updateAI(c, dt) {
   let want = Math.min(vmax, vs); if (hold < 1e9) want = Math.min(want, hold < 1.5 ? 0 : Math.sqrt(2 * 95 * hold) * 0.7);
   c.spd = c.spd > want ? Math.max(want, c.spd - (g < 4 ? 420 : 210) * dt) : Math.min(want, c.spd + (c.isBus ? 42 : 68) * dt);
   c.brake = want < c.spd - 1 || want < 3;
-  if (window.__dbg) c.why = [hold < 1e9 ? 'H' + hold.toFixed(0) : '', LEAD.gap.toFixed(0), LEAD.o];
   // trabado: primero esquiva lo que está quieto; si no puede, bocina; muy trabado y fuera de cámara, desaparece
   if (c.spd < 3 && hold > 1e8 && !(c.stopT > 0)) {
     c.stuck += dt; const o = LEAD.o;
@@ -2918,12 +2961,12 @@ function startGame() {
   state = 'play'; titleEl.style.display = 'none'; mini.style.display = 'block';
   sfx.init();
   showMsg('¡BIENVENIDO A CORRIENTES!', 2.5);
-  setTimeout(() => { if (!player.car) showMsg('ENTER PARA ROBAR UN AUTO', 2.5); }, 2800);
+  setTimeout(() => { if (!player.car && !MODAL && !(window.Chipa.missions && window.Chipa.missions.active)) showMsg('ENTER JUNTO A UN AUTO PARA SUBIR', 2.5); }, 2800);
 }
 
 // ---- inicio
 function setup() {
-  buildMarks(); buildPoles(); loadPlayer();
+  buildMarks(); buildZebras(); buildPoles(); loadPlayer();
   // ubicar al jugador en un lugar caminable cerca de la plaza
   let sx = Math.floor(SPAWN.x / TS), sy = Math.floor(SPAWN.y / TS);
   outer: for (let r = 0; r < 40; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {

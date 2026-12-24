@@ -4,7 +4,7 @@
   function boot() {
     const C = window.Chipa; if (!C || C.menu) return;
     const KEYS = ['chipacity.partida.v1', 'chipacity.misiones.v1', 'chipa_vida_v1'], OPT = 'chipacity.opciones.v1';
-    let O = { sonido: true, calidad: 'alta', cerca: false };
+    let O = { sonido: true, calidad: window.matchMedia && matchMedia('(pointer: coarse)').matches ? 'media' : 'alta', cerca: false };
     try { Object.assign(O, JSON.parse(localStorage.getItem(OPT) || '{}')); } catch (e) { /* de fábrica */ }
     const saveO = () => { try { localStorage.setItem(OPT, JSON.stringify(O)); } catch (e) { /* nada */ } };
     const css = document.createElement('style');
