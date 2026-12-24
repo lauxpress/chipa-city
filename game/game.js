@@ -38,10 +38,21 @@ const VS = 4, FLOOR = 10; // escala vertical: 4 px por metro; los pisos un poco 
 // Choques: los edificios chocan por su silueta real (la misma que se dibuja), rasterizada a celdas de 3 px en un mapa de
 // bits; el agua y el borde del mapa, por tile. La grilla de 2,25 m sola dejaba paredes invisibles y esquinas atravesables.
 const SMC = 3, SMW = Math.ceil(W * TS / SMC), SMH = Math.ceil(H * TS / SMC);
-let solidBits = null; // se llena cuando están cargados los edificios
+// Por páginas de 32x32 tiles, que se piden solo donde hay algo sólido: el mapa hasta Santa Ana es casi todo campo.
+const SPG = 128, SPW = Math.ceil(SMW / SPG); // celdas por lado de página
+let solidPages = null; // se llena cuando están cargados los edificios
+function solidSet(gx, gy) {
+  if (gx < 0 || gy < 0 || gx >= SMW || gy >= SMH) return;
+  const k = (gy >> 7) * SPW + (gx >> 7); let pg = solidPages[k]; if (!pg) pg = solidPages[k] = new Uint8Array(SPG * SPG / 8);
+  const i = (gy & 127) * SPG + (gx & 127); pg[i >> 3] |= 1 << (i & 7);
+}
 function solidPx(x, y) {
   if (x < 0 || y < 0 || x >= W * TS || y >= H * TS) return true;
-  if (solidBits) { const k = Math.floor(y / SMC) * SMW + Math.floor(x / SMC); if (solidBits[k >> 3] & (1 << (k & 7))) return true; return tileAtPx(x, y) === T_WATER; }
+  if (solidPages) {
+    const gx = Math.floor(x / SMC), gy = Math.floor(y / SMC), pg = solidPages[(gy >> 7) * SPW + (gx >> 7)];
+    if (pg) { const i = (gy & 127) * SPG + (gx & 127); if (pg[i >> 3] & (1 << (i & 7))) return true; }
+    return tileAtPx(x, y) === T_WATER;
+  }
   return SOLID[tileAtPx(x, y)] === 1;
 }
 const isBuilding = t => t === T_BLOCK || t === T_OSMB;
@@ -58,6 +69,15 @@ function rng(seed) {
 function hash(x, y, s = 0) {
   let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296;
+}
+// Índice por celdas de 512 px para listas largas de cosas dibujadas en el piso (con minx/maxx/miny/maxy)
+function boxIndex(list) {
+  const C = 512, G = new Map();
+  for (const o of list) for (let y = Math.floor(o.miny / C); y <= Math.floor(o.maxy / C); y++) for (let x = Math.floor(o.minx / C); x <= Math.floor(o.maxx / C); x++) { const k = y * 4096 + x; let l = G.get(k); if (!l) G.set(k, l = []); l.push(o); }
+  return (x0, y0, x1, y1) => {
+    const r = new Set(); for (let y = Math.floor(y0 / C); y <= Math.floor(y1 / C); y++) for (let x = Math.floor(x0 / C); x <= Math.floor(x1 / C); x++) for (const o of G.get(y * 4096 + x) || []) r.add(o);
+    return r;
+  };
 }
 const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 function shade(hex, k) {
@@ -80,6 +100,8 @@ const EC = MD.edges.length / 4;
 const ea = new Int32Array(EC), eb = new Int32Array(EC), ef = new Uint8Array(EC), en = new Int32Array(EC);
 const elen = new Float32Array(EC), edx = new Float32Array(EC), edy = new Float32Array(EC);
 const eoff = new Float32Array(EC).fill(NaN), epark = new Float32Array(EC), ehalf = new Float32Array(EC);
+const AVE = new Map(); // calzadas de avenida con ancho exacto: arista -> [medio ancho izquierdo, derecho] en px
+{ const a = MD.ave || []; for (let i = 0; i < a.length; i += 3) AVE.set(a[i], [a[i + 1] * TS, a[i + 2] * TS]); }
 const out = Array.from({ length: NN }, () => []);
 const nbrs = Array.from({ length: NN }, () => new Set());
 const DRIVE_EDGES = [];
@@ -109,7 +131,7 @@ function laneInfo(e) {
   // la medida buena es la de toda la cuadra (edgeProf): un solo punto puede caer frente a una playa o una bocacalle
   const p = edgeProf(e); if (p) { c = p.c; half = p.h; }
   // avenida de dos calzadas sin parterre en el medio: cada mano se queda con su mitad
-  if (!(ef[e] & 2)) {
+  if (!(ef[e] & 2) && !AVE.has(e)) {
     let lo = c - half, hi = c + half;
     for (let gy = Math.floor((my - 90) / DCELL); gy <= Math.floor((my + 90) / DCELL); gy++) for (let gx = Math.floor((mx - 90) / DCELL); gx <= Math.floor((mx + 90) / DCELL); gx++) for (const f of driveGrid.get(gy * 4096 + gx) || []) {
       const co = edx[e] * edx[f] + edy[e] * edy[f]; if (co > -0.8 || (ef[f] & 2)) continue;
@@ -120,7 +142,7 @@ function laneInfo(e) {
     }
     if (hi - lo > 14) { c = (hi + lo) / 2; half = (hi - lo) / 2; }
   }
-  if (!(ef[e] & 4) && half > 36) { half = 30; c = clamp(c, -8, 8); }
+  if (!(ef[e] & 4) && half > 36 && !AVE.has(e)) { half = 30; c = clamp(c, -8, 8); }
   if (half < 12 || half > 95) { c = 0; half = (ef[e] & 2) ? 26 : 16; } // puente (el eje no cae sobre tiles de calle): medida del tablero
   ehalf[e] = half;
   eoff[e] = (ef[e] & 2) ? c + half * 0.42 : c;
@@ -129,6 +151,7 @@ function laneInfo(e) {
 
 // Segmentos para las líneas pintadas (doble mano)
 const MARKS = [];
+let marksIn = null;
 function buildMarks() {
 for (let i = 0; i < EC; i++) {
   if (!(ef[i] & 1)) continue;
@@ -147,6 +170,7 @@ for (let i = 0; i < EC; i++) {
     else MARKS.push({ ...base, off: c, col: '#e8e8e8' });
   }
 }
+marksIn = boxIndex(MARKS);
 }
 
 // Índice espacial de calles para mostrar el nombre de la calle actual
@@ -172,6 +196,11 @@ function streetName(px, py) {
 }
 function nearestDriveEdge(px, py) {
   let best = Infinity, be = -1;
+  { // casi siempre hay una calle en las celdas de alrededor
+    const gx = Math.floor(px / DCELL), gy = Math.floor(py / DCELL);
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) for (const e of driveGrid.get((gy + j) * 4096 + gx + i) || []) { const d = segDist2(px, py, e); if (d < best) { best = d; be = e; } }
+    if (best < (DCELL * 1.5) ** 2) return be;
+  }
   for (const e of DRIVE_EDGES) { const d = segDist2(px, py, e); if (d < best) { best = d; be = e; } }
   return be;
 }
@@ -209,6 +238,23 @@ for (const pl of MD.paths || []) for (let i = 0; i + 3 < pl.length; i += 2) {
   const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / 10)), ux = (bx - ax) / (L || 1), uy = (by - ay) / (L || 1);
   const hug = t => { const x = ax + (bx - ax) * t, y = ay + (by - ay) * t; for (const d of [-14, -7, 0, 7, 14]) { const q = tileAtPx(x - uy * d, y + ux * d); if (q === T_SIDE || q === T_ROAD) return true; } return false; };
   let st = -1; for (let k = 0; k <= n; k++) { const ok = k < n && !hug((k + 0.5) / n); if (ok && st < 0) st = k; else if (!ok && st >= 0) { put(ax + (bx - ax) * st / n, ay + (by - ay) * st / n, ax + (bx - ax) * k / n, ay + (by - ay) * k / n); st = -1; } }
+}
+
+const pathsIn = boxIndex(PATHS);
+// Canteros de las avenidas: polígonos exactos (build_map.py), que se pintan encima del asfalto. Los tiles T_MEDIAN de abajo
+// solo cuentan para el tránsito y los choques.
+const CANTEROS = (MD.canteros || []).map(q => {
+  const pts = q.map(v => (v + 0.5) * TS), o = { pts, minx: Infinity, maxx: -Infinity, miny: Infinity, maxy: -Infinity };
+  for (let i = 0; i < pts.length; i += 2) { o.minx = Math.min(o.minx, pts[i]); o.maxx = Math.max(o.maxx, pts[i]); o.miny = Math.min(o.miny, pts[i + 1]); o.maxy = Math.max(o.maxy, pts[i + 1]); }
+  return o;
+});
+const canterosIn = boxIndex(CANTEROS), VECTOR_AVE = CANTEROS.length > 0;
+function drawCanteros(g, cxp, cyp, size, tex) {
+  for (const c of canterosIn(cxp - 4, cyp - 4, cxp + size + 4, cyp + size + 4)) {
+    g.beginPath(); for (let i = 0; i < c.pts.length; i += 2) i ? g.lineTo(c.pts[i] - cxp, c.pts[i + 1] - cyp) : g.moveTo(c.pts[0] - cxp, c.pts[1] - cyp); g.closePath();
+    g.lineJoin = 'round'; g.strokeStyle = 'rgba(40,38,40,0.55)'; g.lineWidth = 3.4; g.stroke();  // junta con el asfalto
+    g.fillStyle = tex; g.fill(); g.strokeStyle = '#f0eee6'; g.lineWidth = 2; g.stroke();            // cordón pintado de blanco
+  }
 }
 
 const CH0 = 32, CPX0 = CH0 * TS; // tamaño de chunk (igual a CH / CPX)
@@ -330,7 +376,7 @@ const ROOF_PAL = {
 { const bn = MD.bnames || []; for (let i = 0; i + 1 < bn.length; i += 2) if (BLD[bn[i]]) BLD[bn[i]].name = MD.names[bn[i + 1]]; }
 // si varios edificios comparten nombre y la ficha trae coordenadas (at: [lat, lon]), solo vale el más cercano
 {
-  const [S, Wb, N, E] = MD.bbox, mx = Math.cos((S + N) / 2 * Math.PI / 180) * 111320, my = 110574, tm = MD.tileMeters;
+  const [S, Wb, N, E] = MD.bbox, mx = Math.cos((MD.lat0 || (S + N) / 2) * Math.PI / 180) * 111320, my = 110574, tm = MD.tileMeters;
   for (const [name, spec] of Object.entries(window.LANDMARKS || {})) {
     if (!spec.at) continue;
     const x = ((spec.at[1] - Wb) * mx / tm + 0.5) * TS, y = ((N - spec.at[0]) * my / tm + 0.5) * TS;
@@ -371,7 +417,7 @@ const ROUND = []; // columnas gruesas que también chocan: [x, y, radio]
 }
 // mapa de bits de lo sólido: relleno por líneas de barrido de cada polígono (los techos en el aire no cuentan)
 {
-  solidBits = new Uint8Array((SMW * SMH + 7) >> 3);
+  solidPages = new Array(SPW * Math.ceil(SMH / SPG));
   const xs = [];
   for (const bd of BLD) {
     const lm = bd.name && (window.LANDMARKS || {})[bd.name];
@@ -385,12 +431,12 @@ const ROUND = []; // columnas gruesas que también chocan: [x, y, radio]
       }
       xs.sort((a, b) => a - b);
       for (let i = 0; i + 1 < xs.length; i += 2)
-        for (let gx = Math.max(0, Math.round(xs[i] / SMC)), g1 = Math.min(SMW, Math.round(xs[i + 1] / SMC)); gx < g1; gx++) { const k = gy * SMW + gx; solidBits[k >> 3] |= 1 << (k & 7); }
+        for (let gx = Math.max(0, Math.round(xs[i] / SMC)), g1 = Math.min(SMW, Math.round(xs[i + 1] / SMC)); gx < g1; gx++) solidSet(gx, gy);
     }
   }
 }
 if (LUG) {
-  const bit = (x, y) => { const gx = Math.floor(x / SMC), gy = Math.floor(y / SMC); if (gx < 0 || gy < 0 || gx >= SMW || gy >= SMH) return; const k = gy * SMW + gx; solidBits[k >> 3] |= 1 << (k & 7); };
+  const bit = (x, y) => solidSet(Math.floor(x / SMC), Math.floor(y / SMC));
   for (const w of LUG.walls) for (let i = 0; i + 1 < w.length; i++) { const ax = (w[i][0] + 0.5) * TS, ay = (w[i][1] + 0.5) * TS, bx = (w[i + 1][0] + 0.5) * TS, by = (w[i + 1][1] + 0.5) * TS, n = Math.ceil(Math.hypot(bx - ax, by - ay) / 1.5); for (let k = 0; k <= n; k++) bit(ax + (bx - ax) * k / n, ay + (by - ay) * k / n); }
   for (const [x, y, r] of LUG.round) ROUND.push([(x + 0.5) * TS, (y + 0.5) * TS, r * TS]);
 }
@@ -558,6 +604,7 @@ function roofDetails(g, bd, pal, ox, oy) {
 }
 const PROP_TREES = (MD.props && MD.props.trees) || [];
 // canchas de fútbol: [x0,y0, x1,y1, x2,y2, x3,y3] en tiles; 0-1 es una línea de fondo y 1-2 un lateral
+const NOTREES = MD.notrees || []; // recuadros en tiles sin arboleda (la pista del aeropuerto)
 const PITCHES = (MD.props && MD.props.pitches) || [];
 function inPitch(tx, ty, mS, mT) { // ¿el tile cae en la cancha (con un margen en fracciones del ancho/largo)?
   for (const q of PITCHES) {
@@ -662,7 +709,11 @@ function buildPoles() {
   const near = (x, y, r, k) => polesNear(x, y, r, p => !k || p.kind === k);
   // primero los parterres (mandan sobre las veredas)
   const hasMed = new Set();
-  for (const ch of chains) {
+  if (VECTOR_AVE) { // ya vienen ubicados en el eje del cantero
+    for (const e of AVE.keys()) hasMed.add(e);
+    const m = MD.mlamps || []; for (let i = 0; i < m.length; i += 4) add({ x: (m[i] + 0.5) * TS, y: (m[i + 1] + 0.5) * TS, ux: m[i + 2], uy: m[i + 3], kind: 'parterre' });
+    const q = MD.mpalms || []; for (let i = 0; i < q.length; i += 2) MPALMS.push([(q[i] + 0.5) * TS, (q[i + 1] + 0.5) * TS]);
+  } else for (const ch of chains) {
     let L = 0; for (const e of ch) L += elen[e];
     for (let t = 40; t < L - 34; t += 6) {
       const [e, s] = at(ch, t), x = nx[ea[e]] + edx[e] * s, y = ny[ea[e]] + edy[e] * s;
@@ -692,7 +743,7 @@ function buildPoles() {
   }
   // palmeras: en la línea media del cantero, entre farol y farol
   const palmG = new Map();
-  for (const ch of chains) {
+  if (!VECTOR_AVE) for (const ch of chains) {
     let L = 0; for (const e of ch) L += elen[e];
     for (let t = 30; t < L - 24; t += 5) {
       const [e, s] = at(ch, t); if (!hasMed.has(e)) continue;
@@ -732,6 +783,7 @@ function buildPoles() {
 }
 // árboles de cada chunk [x, y, radio, tipo, azar, cazuela]: no crecen sobre el puente, dentro de un edificio ni encima de un farol
 const treeCache = new Map();
+let plantG = null; // árboles puestos a mano y palmeras de cantero, por chunk
 function treesFor(cx, cy) {
   const key = cy * 4096 + cx; let trees = treeCache.get(key); if (trees) return trees;
   trees = []; const cxp = cx * CPX, cyp = cy * CPX, x0 = cx * CH, y0 = cy * CH;
@@ -742,14 +794,20 @@ function treesFor(cx, cy) {
     for (const b of BRIDGES) { const q = bridgeAxis(b, x, y); if (q.d < b.wpx / 2 + 10 + r * 1.6 && bridgeZ(b, q.s) > 1) return false; }
     return true;
   };
-  for (const [tx, ty, r, kind] of PROP_TREES) {
+  if (!plantG) {
+    plantG = new Map(); const put = (x, y, o) => { const k = Math.floor(y / CPX) * 4096 + Math.floor(x / CPX); let l = plantG.get(k); if (!l) plantG.set(k, l = [[], []]); l[o.length > 2 ? 0 : 1].push(o); };
+    for (const q of PROP_TREES) put((q[0] + 0.5) * TS, (q[1] + 0.5) * TS, q); for (const q of MPALMS) put(q[0], q[1], q);
+  }
+  const plants = plantG.get(key) || [[], []];
+  for (const [tx, ty, r, kind] of plants[0]) {
     const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
     if (mine(x, y) && free(x, y, r)) trees.push([x, y, kind === 1 ? 5 : r * 3, kind === 1 ? 2 : 0, hash(Math.round(tx), Math.round(ty), 42), 0]);
   }
-  for (const [x, y] of MPALMS) if (mine(x, y) && free(x, y, 5)) trees.push([x, y, 5, 2, hash(Math.round(x), Math.round(y), 42), 0]);
+  for (const [x, y] of plants[1]) if (mine(x, y) && free(x, y, 5)) trees.push([x, y, 5, 2, hash(Math.round(x), Math.round(y), 42), 0]);
   for (let ly = 0; ly < CH; ly++) for (let lx = 0; lx < CH; lx++) {
     const tx = x0 + lx, ty = y0 + ly, t = tileAt(tx, ty), h = hash(tx, ty, 11); let x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
     if (t === T_GRASS && PITCHES.length && inPitch(tx, ty, 0.12, 0.08)) continue;
+    if (t === T_PATH && NOTREES.some(q => tx > q[0] && tx < q[2] && ty > q[1] && ty < q[3])) continue;
     if (!((t === T_SIDE && h < 0.05) || (t === T_GRASS && h < 0.09) || (t === T_PATH && h < 0.015) || (t === T_YARD && h < 0.08))) continue;
     if (t === T_SIDE) {
       if (ROADLIKE[tileAt(tx, ty - 1)]) y -= 3; else if (ROADLIKE[tileAt(tx, ty + 1)]) y += 3;
@@ -770,6 +828,7 @@ const chunks = new Map();
 let frameNo = 0;
 // ---- Chunks en alta (modo 3D): el piso a GS×, con los bordes de calzada y vereda suaves (no en escalera),
 // cordón cuneta, sendas peatonales, tapas, baches y manchas. Los árboles no se pintan: los levanta el 3D.
+let medPat = null;
 const HD_M = 2, HD_W = CH + 2 * HD_M;
 // árboles gigantes (props.bigtrees: [x, y, radio m, alto m] en tiles); si el mapa todavía no los trae, la higuera del Parque Mitre
 // muelles (props.docks: polilíneas en tiles): tramos en px con el ancho medido sobre el adoquín de cada lado
@@ -793,7 +852,7 @@ const PLAYGROUNDS = ((MD.props && MD.props.playgrounds) || []).map(([x, y, r]) =
 const BIGTREES = (() => {
   const tm = MD.tileMeters, l = ((MD.props && MD.props.bigtrees) || []).map(([x, y, rm]) => [(x + 0.5) * TS, (y + 0.5) * TS, rm * TS / tm]);
   if (!l.length) {
-    const [S, Wb, N] = MD.bbox, mx = Math.cos((S + N) / 2 * Math.PI / 180) * 111320;
+    const [S, Wb, N] = MD.bbox, mx = Math.cos((MD.lat0 || (S + N) / 2) * Math.PI / 180) * 111320;
     l.push([((-58.82938 - Wb) * mx / tm + 0.5) * TS, ((N + 27.45939) * 110574 / tm + 0.5) * TS, 20 * TS / tm]);
   }
   return l;
@@ -878,6 +937,7 @@ const eprof = new Map();
 let segGrid = null;
 function edgeProf(e) {
   let p = eprof.get(e); if (p !== undefined) return p;
+  if (AVE.has(e)) { const [l, r] = AVE.get(e); p = { c: (r - l) / 2, h: (l + r) / 2, sc: (r - l) / 2 + TS / 2, sh: (l + r) / 2 + TS / 2 }; eprof.set(e, p); return p; }
   const a = ea[e], ux = edx[e], uy = edy[e], rx = -uy, ry = ux, L = elen[e], S = [[], [], [], []]; // dP, dN, sP, sN
   const n = Math.max(2, Math.min(48, Math.floor(L / 5))); // hasta 48 muestras por tramo
   for (let i = 0; i < n; i++) {
@@ -946,7 +1006,7 @@ function buildChunkHD(cx, cy) {
   const SEGS = segsNear(cx, cy), cand = [];
   const typ = new Uint8Array(W2 * W2), fS = new Uint8Array(W2 * W2), hasSide = new Uint8Array(W2 * W2);
   const rawR = new Float32Array(W2 * W2), rawS = new Float32Array(W2 * W2), FR = new Float32Array(W2 * W2), FS = new Float32Array(W2 * W2);
-  for (let j = 0; j < W2; j++) for (let i = 0; i < W2; i++) typ[j * W2 + i] = tileAt(x0 - M + i, y0 - M + j);
+  for (let j = 0; j < W2; j++) for (let i = 0; i < W2; i++) { const t = tileAt(x0 - M + i, y0 - M + j); typ[j * W2 + i] = VECTOR_AVE && t === T_MEDIAN ? T_ROAD : t; }
   if (DOCKSEG.length && GS > 1) for (let k = 0; k < W2 * W2; k++) // el adoquín de los muelles es madera
     if (typ[k] === T_PEAT && dockDist((x0 - M + k % W2 + 0.5) * TS, (y0 - M + ((k / W2) | 0) + 0.5) * TS) < 60) typ[k] = T_DOCK;
   // material "de afuera" de calles, agua y veredas: el vecino más común que no sea ninguna de esas (gana el parterre)
@@ -1122,7 +1182,7 @@ function buildChunkHD(cx, cy) {
   g.save(); g.clip(clip); g.lineCap = 'round'; g.lineJoin = 'round';
   for (const [col, w] of [['#9a8458', 7], ['#d0b886', 5], ['#dcc698', 2]]) {
     g.strokeStyle = col; g.lineWidth = w; g.beginPath();
-    for (const s of PATHS) {
+    for (const s of pathsIn(cxp - 8, cyp - 8, cxp + CPX + 8, cyp + CPX + 8)) {
       if (s.maxx < cxp - 8 || s.minx > cxp + CPX + 8 || s.maxy < cyp - 8 || s.miny > cyp + CPX + 8) continue;
       g.moveTo(s.ax - cxp, s.ay - cyp); g.lineTo(s.bx - cxp, s.by - cyp);
     }
@@ -1131,7 +1191,7 @@ function buildChunkHD(cx, cy) {
   g.restore();
   // líneas pintadas: trazos parejos (también en las calles diagonales)
   g.lineWidth = 1.15; g.lineCap = 'butt';
-  for (const s of MARKS) {
+  for (const s of marksIn(cxp - 4, cyp - 4, cxp + CPX + 4, cyp + CPX + 4)) {
     if (s.maxx < cxp - 4 || s.minx > cxp + CPX + 4 || s.maxy < cyp - 4 || s.miny > cyp + CPX + 4) continue;
     g.strokeStyle = s.col; g.beginPath();
     const P = d => [s.ax + s.dx * d - s.dy * s.off, s.ay + s.dy * d + s.dx * s.off];
@@ -1151,6 +1211,7 @@ function buildChunkHD(cx, cy) {
     if (nx[a] < cxp - 90 || nx[a] > cxp + CPX + 90 || ny[a] < cyp - 90 || ny[a] > cyp + CPX + 90) continue;
     crossings(g, a, cxp, cyp);
   }
+  if (VECTOR_AVE) { if (!medPat) { const [c2, g2] = canvas(TT * V, TT); TEX[T_MEDIAN].forEach((t, i) => g2.drawImage(t, i * TT, 0)); medPat = c2; } const pt = g.createPattern(medPat, 'repeat'); pt.setTransform(new DOMMatrix([1 / GS, 0, 0, 1 / GS, 0, 0])); drawCanteros(g, cxp, cyp, CPX, pt); }
   for (const q of PITCHES) drawPitch(g, q, cxp, cyp);
   // muelles: tablas de madera atravesadas, cada una con su tono, y las vigas de borde
   for (const s of DOCKSEG) {
@@ -1266,7 +1327,7 @@ function buildChunk(cx, cy) {
   const okPath = t => t === T_PATH || t === T_GRASS || t === T_SAND;
   for (const [col, r] of [['#9a8458', 3], ['#d0b886', 2]]) {
     g.fillStyle = col;
-    for (const s of PATHS) {
+    for (const s of pathsIn(cxp - 6, cyp - 6, cxp + CPX + 6, cyp + CPX + 6)) {
       if (s.maxx < cxp - 6 || s.minx > cxp + CPX + 6 || s.maxy < cyp - 6 || s.miny > cyp + CPX + 6) continue;
       const n = Math.ceil(Math.hypot(s.bx - s.ax, s.by - s.ay));
       for (let i = 0; i <= n; i++) {
@@ -1278,7 +1339,7 @@ function buildChunk(cx, cy) {
   }
   drawBuildings(g, cx, cy);
   // líneas amarillas de las calles doble mano
-  for (const s of MARKS) {
+  for (const s of marksIn(cxp - 4, cyp - 4, cxp + CPX + 4, cyp + CPX + 4)) {
     if (s.maxx < cxp - 4 || s.minx > cxp + CPX + 4 || s.maxy < cyp - 4 || s.miny > cyp + CPX + 4) continue;
     g.fillStyle = s.col;
     for (let d = s.t0; d < s.len - s.t1; d += 1) {
@@ -1359,13 +1420,29 @@ function scorch(x, y) {
   });
 }
 
-// Imagen de toda la ciudad (1 px = 1 tile) para el minimapa y el mapa grande
+// Mapa grande: imagen reducida de toda la zona (1 px = MAPK tiles; entera pasaría el tamaño máximo de canvas de un celular).
+// Minimapa: un recorte a 1 px por tile alrededor del jugador, que se rehace al alejarse.
 const MAPCOL = ['#4b4554', '#6e6e7a', '#9a9aa4', '#3f8a3a', '#2a5aa8', '#d8c48a', '#a8584a', '#8a8a96', '#b0583a', '#5a5a66', '#c8b07e', '#56704a', '#8a8a96', '#46963f', '#8c7454'].map(hex2rgb);
-const [mapImg, mapG] = canvas(W, H);
-{
-  const id = mapG.createImageData(W, H);
-  for (let i = 0; i < W * H; i++) { const c = MAPCOL[tiles[i]]; id.data[4 * i] = c[0]; id.data[4 * i + 1] = c[1]; id.data[4 * i + 2] = c[2]; id.data[4 * i + 3] = 255; }
-  mapG.putImageData(id, 0, 0);
+MAPCOL[T_PATH] = hex2rgb('#6a8a52');
+const MAPK = Math.max(1, Math.ceil(W / 4000));
+let mapImg = null;
+function bigMapImg() {
+  if (mapImg) return mapImg;
+  const w = Math.floor(W / MAPK), h = Math.floor(H / MAPK), [c, g] = canvas(w, h), id = g.createImageData(w, h);
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
+    let t = tiles[y * MAPK * W + x * MAPK];
+    for (let j = 0; j < MAPK; j++) for (let i = 0; i < MAPK; i++) if (tiles[(y * MAPK + j) * W + x * MAPK + i] === T_ROAD) t = T_ROAD; // que no se corten las calles
+    const q = MAPCOL[t]; id.data[o] = q[0]; id.data[o + 1] = q[1]; id.data[o + 2] = q[2]; id.data[o + 3] = 255;
+  }
+  g.putImageData(id, 0, 0); return mapImg = c;
+}
+const MINIW = 256, [miniImg, miniG] = canvas(MINIW, MINIW); let miniX = -1e9, miniY = -1e9;
+function miniAt(tx, ty) { // esquina del recorte (en tiles) que contiene lo que muestra el minimapa
+  if (Math.abs(tx - miniX - MINIW / 2) > 60 || Math.abs(ty - miniY - MINIW / 2) > 60) {
+    miniX = Math.round(tx - MINIW / 2); miniY = Math.round(ty - MINIW / 2); const id = miniG.createImageData(MINIW, MINIW);
+    for (let y = 0, o = 0; y < MINIW; y++) for (let x = 0; x < MINIW; x++, o += 4) { const X = miniX + x, Y = miniY + y, q = MAPCOL[X < 0 || Y < 0 || X >= W || Y >= H ? T_WATER : tiles[Y * W + X]]; id.data[o] = q[0]; id.data[o + 1] = q[1]; id.data[o + 2] = q[2]; id.data[o + 3] = 255; }
+    miniG.putImageData(id, 0, 0);
+  }
 }
 
 // ============================================================ SPRITES
@@ -2158,18 +2235,40 @@ function spawnAI() {
 }
 
 // ---- Autos estacionados a lo largo de las calles (se crean una vez)
+// Se decide todo al arrancar, pero cada auto existe recién cuando el jugador anda cerca; si nadie lo tocó, al alejarse se guarda.
+const PARKED = new Map(), PKC = 768;
 function parkCars() {
   const r = rng(1234), busy = new Set(); for (const q of ROUTES) for (const e of q.edges) busy.add(e); // no se estaciona sobre el recorrido de un colectivo
+  const put = (x, y, a) => { const k = Math.floor(y / PKC) * 4096 + Math.floor(x / PKC); let l = PARKED.get(k); if (!l) PARKED.set(k, l = []); l.push({ x, y, a, type: randomType(false), color: pick(CAR_COLORS), car: null, gone: false }); };
   for (const e of DRIVE_EDGES) {
+    const av = AVE.get(e);
+    if (av && av[1] > av[0] * 1.3) { // colectora: se estaciona en fila del lado de las casas
+      const a = ea[e], off = av[1] - 6; for (let s = 34; s < elen[e] - 34; s += 27 + r() * 10) if (r() < 0.45) put(nx[a] + edx[e] * s - edy[e] * off, ny[a] + edy[e] * s + edx[e] * off, Math.atan2(edy[e], edx[e]));
+      continue;
+    }
     if (busy.has(e) || busy.has(out[eb[e]].find(i => eb[i] === ea[e]))) { r(); continue; }
     if (elen[e] < 90 || r() > 0.3 || ((ef[e] & 2) && ea[e] > eb[e])) continue;
     if (deg(ea[e]) > 2 && elen[e] < 120) continue;
     laneInfo(e);
     if (ehalf[e] < ((ef[e] & 4) ? 36 : (ef[e] & 2) ? 34 : 26)) continue; // que quede lugar para pasar
     const s = 30 + r() * (elen[e] - 60), a = ea[e], off = epark[e];
-    const x = nx[a] + edx[e] * s - edy[e] * off, y = ny[a] + edy[e] * s + edx[e] * off;
-    const car = makeCar(x, y, Math.atan2(edy[e], edx[e]));
-    if (carHits(x, y, car.a, car) || cars.some(o => o !== car && dist2(o.x, o.y, x, y) < 30 * 30)) cars.pop();
+    put(nx[a] + edx[e] * s - edy[e] * off, ny[a] + edy[e] * s + edx[e] * off, Math.atan2(edy[e], edx[e]));
+  }
+  for (const q of MD.playones || []) put((q[0] + 0.5) * TS, (q[1] + 0.5) * TS, q[2]); // bajo las medias sombras
+  streamParked();
+}
+function streamParked() {
+  const R0 = 1500, R1 = 2300;
+  for (let gy = Math.floor((cam.y - R1 - PKC) / PKC); gy <= Math.floor((cam.y + R1 + PKC) / PKC); gy++) for (let gx = Math.floor((cam.x - R1 - PKC) / PKC); gx <= Math.floor((cam.x + R1 + PKC) / PKC); gx++) for (const q of PARKED.get(gy * 4096 + gx) || []) {
+    if (q.gone || q.car) continue; const d = dist2(q.x, q.y, cam.x, cam.y); if (d > R0 * R0) continue;
+    const c = makeCar(q.x, q.y, q.a, { type: q.type, color: q.color });
+    if (carHits(q.x, q.y, q.a, c) || cars.some(o => o !== c && Math.abs(o.x - q.x) < 24 && Math.abs(o.y - q.y) < 24 && dist2(o.x, o.y, q.x, q.y) < 24 * 24)) { cars.pop(); if (!d) q.gone = true; continue; }
+    q.car = c; c.parked = q;
+  }
+  for (let i = cars.length - 1; i >= 0; i--) {
+    const c = cars[i], q = c.parked; if (!q) continue;
+    if (c === player.car || dist2(c.x, c.y, q.x, q.y) > 9 || c.hp < 100 || c.mode !== 'phys') { q.gone = true; c.parked = null; continue; } // lo usaron o lo chocaron: queda suelto
+    if (dist2(c.x, c.y, cam.x, cam.y) > R1 * R1) { q.car = null; cars.splice(i, 1); }
   }
 }
 
@@ -2648,7 +2747,7 @@ addEventListener('keydown', e => {
   if (!keys[e.code]) pressed[e.code] = true;
   keys[e.code] = true;
   if (state === 'title' && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) { startGame(); pressed[e.code] = false; }
-  else if (e.code === 'KeyM' && state === 'play') { showBig = !showBig; bigEl.style.display = showBig ? 'block' : 'none'; if (showBig) drawBigMap(); }
+  else if (e.code === 'KeyM' && state === 'play') { showBig = !showBig ? 1 : showBig === 1 && MD.despl ? 2 : false; bigEl.style.display = showBig ? 'block' : 'none'; if (showBig) drawBigMap(); }
   else if (e.code === 'KeyN') { const m = sfx.toggle(); showMsg(m ? 'SONIDO OFF' : 'SONIDO ON', 1); }
   else if (e.code === 'KeyH' && state === 'play') { titleEl.style.display = titleEl.style.display === 'none' ? 'flex' : 'none'; titleEl.querySelector('.start').textContent = 'H PARA VOLVER AL JUEGO'; }
 });
@@ -2737,7 +2836,7 @@ function drawMini() {
   const S = 120, tx = player.x / TS, ty = player.y / TS, g = mctx;
   if (mini.width !== S * MSC) { mini.width = mini.height = S * MSC; }
   g.setTransform(MSC, 0, 0, MSC, 0, 0); g.imageSmoothingEnabled = false;
-  g.fillStyle = '#2a5aa8'; g.fillRect(0, 0, S, S); g.drawImage(mapImg, S / 2 - tx, S / 2 - ty);
+  g.fillStyle = '#2a5aa8'; g.fillRect(0, 0, S, S); miniAt(tx, ty); g.drawImage(miniImg, S / 2 - tx + miniX, S / 2 - ty + miniY);
   const at = (x, y) => [x / TS - tx + S / 2, y / TS - ty + S / 2], inn = p => p[0] > -3 && p[1] > -3 && p[0] < S + 3 && p[1] < S + 3;
   g.fillStyle = '#f0e8c8'; for (const c of NEARC) if (c.mode === 'ai') { const p = at(c.x, c.y); if (inn(p)) g.fillRect(p[0] - 0.75, p[1] - 0.75, 1.5, 1.5); }
   const blink = (performance.now() / 250 | 0) % 2;
@@ -2757,11 +2856,14 @@ function drawBigMap() {
   const dpr = devicePixelRatio || 1;
   bigEl.width = innerWidth * dpr; bigEl.height = innerHeight * dpr;
   const g = bigEl.getContext('2d'); g.imageSmoothingEnabled = false;
-  const s = Math.min(bigEl.width / W, bigEl.height / H) * 0.95, ox = (bigEl.width - W * s) / 2, oy = (bigEl.height - H * s) / 2;
-  g.drawImage(mapImg, ox, oy, W * s, H * s);
+  // el centro solo, o toda la zona hasta Santa Ana (M pasa de uno a otro)
+  const all = showBig === 2 || !MD.despl, v = all ? [0, 0, W, H] : [clamp(player.x / TS - 1500, 0, W - 3000), clamp(player.y / TS - 950, 0, H - 1900), 3000, 1900];
+  const s = Math.min(bigEl.width / v[2], bigEl.height / v[3]) * 0.95, ox = (bigEl.width - v[2] * s) / 2 - v[0] * s, oy = (bigEl.height - v[3] * s) / 2 - v[1] * s;
+  g.fillStyle = '#16202e'; g.fillRect(0, 0, bigEl.width, bigEl.height); g.save(); g.beginPath(); g.rect(ox + v[0] * s, oy + v[1] * s, v[2] * s, v[3] * s); g.clip();
+  g.imageSmoothingEnabled = true; g.drawImage(bigMapImg(), ox, oy, W * s, H * s);
   g.font = `600 ${Math.round(11 * dpr)}px Fredoka, system-ui, sans-serif`; g.textAlign = 'center';
   for (const [name, x, y] of MD.places) {
-    if (!/^(Plaza|Parque|Hospital|Catedral|Iglesia|Universidad)/.test(name)) continue;
+    if (!(all ? /^(Aeropuerto|Corsódromo|Cementerio|Shopping|Santa Ana|Plaza 25|Laguna|Puente)/ : /^(Plaza|Parque|Hospital|Catedral|Iglesia|Universidad|Aeropuerto|Corsódromo|Cementerio|Shopping|Santa Ana|Laguna)/).test(name)) continue;
     g.fillStyle = '#000'; g.fillText(name, ox + x * s + 1, oy + y * s + 1);
     g.fillStyle = '#f4f0d8'; g.fillText(name, ox + x * s, oy + y * s);
   }
@@ -2770,10 +2872,11 @@ function drawBigMap() {
   const px = ox + player.x / TS * s, py = oy + player.y / TS * s;
   g.fillStyle = '#ff4060'; g.beginPath(); g.arc(px, py, 6 * dpr, 0, Math.PI * 2); g.fill();
   g.strokeStyle = '#fff'; g.lineWidth = 2 * dpr; g.stroke();
+  g.restore(); g.textAlign = 'center';
   g.font = `${Math.round(16 * dpr)}px Fredoka, system-ui, sans-serif`; g.fillStyle = '#f0c030';
   g.fillText('CORRIENTES', bigEl.width / 2, 34 * dpr);
   g.font = `600 ${Math.round(11 * dpr)}px Fredoka, system-ui, sans-serif`; g.fillStyle = '#f4f0d8';
-  g.fillText('M PARA VOLVER · Mapa © OpenStreetMap contributors · Edificios © Microsoft (ODbL) · Alturas: Google Open Buildings (CC BY 4.0)', bigEl.width / 2, bigEl.height - 14 * dpr);
+  g.fillText((all ? 'M PARA VOLVER ·' : 'M PARA VER HASTA SANTA ANA ·') + ' Mapa © OpenStreetMap contributors · Edificios © Microsoft (ODbL) · Google Open Buildings (CC BY 4.0)', bigEl.width / 2, bigEl.height - 14 * dpr);
 }
 
 // ============================================================ RENDER
@@ -2965,6 +3068,7 @@ function update(dt) {
       const q = peds[i];
       if (dist2(q.x, q.y, cam.x, cam.y) > 950 * 950 || (q.cop && !q.chase && !visible(q.x, q.y, 60))) peds.splice(i, 1);
     }
+    streamParked();
     let ai = 0; for (const c of cars) if (c.mode === 'ai' && !c.isBus) ai++;
     for (let k = 0; k < 4 && ai < AI_TARGET; k++, ai++) spawnAI();
     let alive = 0; for (const p of peds) if (!p.dead) alive++;
@@ -3069,7 +3173,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
   step: n => { for (let i = 0; i < n; i++) { update(STEP); for (const k in pressed) pressed[k] = false; } } };
 // API pública para los módulos (ver el comentario de "API PARA MÓDULOS")
 {
-  const [S0, W0, N0, E0] = MD.bbox, MX0 = Math.cos((S0 + N0) / 2 * Math.PI / 180) * 111320, MY0 = 110574, TM = MD.tileMeters;
+  const [S0, W0, N0, E0] = MD.bbox, MX0 = Math.cos((MD.lat0 || (S0 + N0) / 2) * Math.PI / 180) * 111320, MY0 = 110574, TM = MD.tileMeters;
   window.Chipa = {
     hooks: HOOKS, markers: MARKERS, stick: STICK,
     get modal() { return MODAL; },

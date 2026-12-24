@@ -1409,6 +1409,7 @@ window.createRender3D = function (G) {
     gy1 += 60; // lo alto que asoma por abajo de la pantalla
     const gw = gx1 - gx0, gh = gy1 - gy0, vcx = gx0 + gw / 2, vcy = gy0 + gh / 2;
     view.cx = vcx; view.cy = vcy; view.gw = gw; view.gh = gh;
+    water.follow(vcx, vcy);
     for (const c of G.chunks.values()) { if (c.mesh) c.mesh.visible = false; if (c.veg) c.veg.visible = false; }
     const c0x = Math.floor((gx0 - 32) / CPX), c1x = Math.floor((gx0 + gw + 32) / CPX), c0y = Math.floor((gy0 - 32) / CPX), c1y = Math.floor((gy0 + gh + 32) / CPX);
     for (let y = c0y; y <= c1y; y++) for (let x = c0x; x <= c1x; x++) {
@@ -1661,7 +1662,7 @@ window.createRender3D = function (G) {
   }
   const BIG = [];
   {
-    const MD2 = G.MD, [S0, W0, N0] = MD2.bbox, MX0 = Math.cos((S0 + N0) / 2 * Math.PI / 180) * 111320, TM = MD2.tileMeters;
+    const MD2 = G.MD, [S0, W0, N0] = MD2.bbox, MX0 = Math.cos((MD2.lat0 || (S0 + N0) / 2) * Math.PI / 180) * 111320, TM = MD2.tileMeters;
     for (const [xt, yt, rm, hm] of (G.PROPS.bigtrees || [])) BIG.push([(xt + 0.5) * TS, (yt + 0.5) * TS, rm, hm]);
     if (!BIG.length) BIG.push([((-58.82938 - W0) * MX0 / TM + 0.5) * TS, ((N0 + 27.45939) * 110574 / TM + 0.5) * TS, 20, 22]); // provisorio
     const g = VG();
@@ -1679,16 +1680,12 @@ window.createRender3D = function (G) {
   }
 
   // ------------------------------------------------------------ agua del Paraná
-  // Plano único sobre todo el mapa: una máscara con la distancia a la costa (en tiles) dice dónde hay agua,
-  // qué tan honda se ve y dónde rompe la espuma; olas animadas, cielo reflejado (fresnel), destellos del sol
-  // y la sombra del puente leída del mapa de sombras.
+  // Plano único: una máscara con la distancia a la costa (en tiles) dice dónde hay agua, qué tan honda se ve y dónde rompe
+  // la espuma; olas animadas, cielo reflejado (fresnel), destellos del sol y la sombra del puente leída del mapa de sombras.
+  // La máscara cubre una ventana alrededor de la cámara y se recalcula al alejarse: el mapa entero no entra en una textura.
   const water = (() => {
-    const W = G.MD.w, H = G.MD.h, n = W * H, BIGD = 255;
-    const din = new Uint8Array(n), dout = new Uint8Array(n);
-    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
-      const t = G.tileAt(x, y), wet = t === 4 || t === TT.BRIDGEW;
-      din[i] = wet ? BIGD : 0; dout[i] = wet ? 0 : BIGD;
-    }
+    const W = Math.min(1024, G.MD.w), H = Math.min(768, G.MD.h), n = W * H, BIGD = 255;
+    const din = new Uint8Array(n), dout = new Uint8Array(n), data = new Uint8Array(n), org = new T.Vector2(-1e9, -1e9);
     const chamfer = d => { // distancia en tercios de tile (3 recto, 4 diagonal), dos pasadas
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const i = y * W + x; let v = d[i]; if (!v) continue;
@@ -1703,18 +1700,30 @@ window.createRender3D = function (G) {
         d[i] = v;
       }
     };
-    chamfer(din); chamfer(dout);
-    const data = new Uint8Array(n);
-    for (let i = 0; i < n; i++) data[i] = Math.max(0, Math.min(255, Math.round(128 + (din[i] - dout[i]) / 3 * 16)));
     const mask = new T.DataTexture(data, W, H, GL2 ? T.RedFormat : T.LuminanceFormat, T.UnsignedByteType);
-    mask.unpackAlignment = 1; mask.magFilter = T.LinearFilter; mask.minFilter = T.LinearFilter; mask.generateMipmaps = false; mask.needsUpdate = true;
+    mask.unpackAlignment = 1; mask.magFilter = T.LinearFilter; mask.minFilter = T.LinearFilter; mask.generateMipmaps = false;
+    let mesh = null;
+    function follow(cx, cy) { // cx, cy: centro de la vista en px del mundo
+      const tx = cx / TS, ty = cy / TS;
+      if (Math.abs(tx - org.x - W / 2) < W * 0.2 && Math.abs(ty - org.y - H / 2) < H * 0.2) return;
+      const x0 = Math.round(tx - W / 2), y0 = Math.round(ty - H / 2); let any = false; org.set(x0, y0);
+      for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+        const X = Math.max(0, Math.min(G.MD.w - 1, x0 + x)), Y = Math.max(0, Math.min(G.MD.h - 1, y0 + y)), t = G.tileAt(X, Y), wet = t === 4 || t === TT.BRIDGEW;
+        din[i] = wet ? BIGD : 0; dout[i] = wet ? 0 : BIGD; if (wet) any = true;
+      }
+      mesh.visible = any; if (!any) return;
+      chamfer(din); chamfer(dout);
+      for (let i = 0; i < n; i++) data[i] = Math.max(0, Math.min(255, Math.round(128 + (din[i] - dout[i]) / 3 * 16)));
+      mask.needsUpdate = true;
+      mesh.position.set((x0 + W / 2) * TS, -(y0 + H / 2) * TS, 0.45); mesh.updateMatrix(); mesh.matrixWorldNeedsUpdate = true;
+    }
     const mat = new T.ShaderMaterial({
-      uniforms: { ...shadowUniforms(), tMask: { value: mask }, uMapN: { value: new T.Vector2(W, H) }, uTS: { value: TS },
+      uniforms: { ...shadowUniforms(), tMask: { value: mask }, uMapN: { value: new T.Vector2(W, H) }, uOrg: { value: org }, uTS: { value: TS },
         uSunCol: { value: LIGHT.sun }, uDeep: { value: new T.Color(0.13, 0.25, 0.3) }, uShallow: { value: new T.Color(0.36, 0.38, 0.26) },
         uSky: { value: new T.Color(0.52, 0.66, 0.9) }, uHor: { value: new T.Color(1.0, 0.84, 0.66) } },
       vertexShader: 'varying vec3 vWp; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `varying vec3 vWp; ${GLSL_COMMON}
-        uniform sampler2D tMask; uniform vec2 uMapN; uniform float uTS; uniform vec3 uSunCol, uDeep, uShallow, uSky, uHor;
+        uniform sampler2D tMask; uniform vec2 uMapN, uOrg; uniform float uTS; uniform vec3 uSunCol, uDeep, uShallow, uSky, uHor;
         float hgt(vec2 p) {
           float t = uTime;
           return sin(dot(p, vec2(0.021, 0.034)) + t * 1.1) * 0.45 + sin(dot(p, vec2(-0.043, 0.017)) + t * 1.7) * 0.3
@@ -1732,7 +1741,7 @@ window.createRender3D = function (G) {
         }
         void main() {
           vec2 tile = vec2(vWp.x, -vWp.y) / uTS;
-          float sd = (texture2D(tMask, tile / uMapN).r * 255.0 - 128.0) / 16.0 - 0.5; // tiles hasta la costa
+          float sd = (texture2D(tMask, (tile - uOrg) / uMapN).r * 255.0 - 128.0) / 16.0 - 0.5; // tiles hasta la costa
           if (sd < 0.0) discard;
           vec2 p = vWp.xy;
           float h0 = hgt(p), hx = hgt(p + vec2(1.2, 0.0)), hy = hgt(p + vec2(0.0, 1.2));
@@ -1762,9 +1771,9 @@ window.createRender3D = function (G) {
         }`,
     });
     const m = new T.Mesh(new T.PlaneGeometry(W * TS, H * TS), mat);
-    m.position.set(W * TS / 2, -H * TS / 2, 0.45); m.receiveShadow = false; m.frustumCulled = false;
-    m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
-    return { mesh: m, mat };
+    m.receiveShadow = false; m.frustumCulled = false; m.matrixAutoUpdate = false; scene.add(m); mesh = m;
+    follow(G.cam.x, G.cam.y);
+    return { mesh: m, mat, follow };
   })();
   SHADOW_USERS.push(water.mat);
 
@@ -1837,7 +1846,7 @@ window.createRender3D = function (G) {
   })();
   // pájaros: palomas y gaviotas (blancas cerca del río) que dan vueltas sobre plazas, parque y Costanera; tiran sombra
   const birds = (() => {
-    const MD2 = G.MD, [S0, W0, N0] = MD2.bbox, MX0 = Math.cos((S0 + N0) / 2 * Math.PI / 180) * 111320, TM = MD2.tileMeters;
+    const MD2 = G.MD, [S0, W0, N0] = MD2.bbox, MX0 = Math.cos((MD2.lat0 || (S0 + N0) / 2) * Math.PI / 180) * 111320, TM = MD2.tileMeters;
     const ll = (lat, lon) => [((lon - W0) * MX0 / TM + 0.5) * TS, ((N0 - lat) * 110574 / TM + 0.5) * TS];
     const flocks = [[-27.4637, -58.8378, 9, 0], [-27.45939, -58.82938, 11, 0], [-27.4628, -58.8445, 9, 1], [-27.4690, -58.8530, 8, 1], [-27.4560, -58.8350, 7, 1], [-27.4710, -58.8400, 7, 0]]
       .map(([la, lo, n, gull], i) => ({ c: ll(la, lo), n, gull, ph: i * 1.9, R: 160 + i * 23, z: 90 + i * 14 }));
