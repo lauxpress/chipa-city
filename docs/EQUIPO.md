@@ -10,6 +10,8 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 - `game/game.js` — lógica (IIFE): tiles de 2,25 m = 12 px (`TS = 12`, 5,33 px por metro en horizontal), autos, peatones, policía, armas, HUD, minimapa, chunks de piso dibujados en canvas 2D.
 - `game/render3d.js` — render 3D con Three.js (cámara perspectiva inclinada 31° desde el sur, FOV 32): piso = canvases de chunk como textura, edificios extruidos, landmarks, puente, faroles, props. Escala vertical: `FLOOR = 10` px por 3 m (`MPX = 10/3` px por metro en altura).
 - `game/vida.js` — vida de ciudad: reloj (un día = 24 min) con siesta y noche, 28 lugares con historia, 40 chipás de oro, vendedoras de chipá, changas libres (T) y cuaderno (G). Se carga después de game.js y usa solo `window.Chipa`.
+- `game/zonas.js` — lo que se arma con datos del mapa: medias sombras, pista y plataforma del aeropuerto, tribunas y portales del corsódromo. `ZONAS.ocupa(x, y)` dice dónde no crecen árboles.
+- `game/avion.js` — aviones (`C.cars` con `c.fly`): física, paracaídas, vuelo de bautismo. `game/corsos.js` — público, comparsas, batucada y baile (`player.baile`).
 - `game/landmarks.js` — fichas de edificios emblemáticos (por nombre de OSM o puestos a mano en build_map.py).
 - `game/index.html` — canvases `#screen` (2D) y `#screen3d` (WebGL), HUD en DOM, título.
 - Para probar: `python -m http.server 8765 --directory game` → http://localhost:8765 (ya suele estar corriendo).
@@ -68,6 +70,16 @@ Nadie hace commits: el orquestador integra y commitea. Si necesitás algo de un 
 ## Catálogo de escenas y minijuegos (ids compartidos)
 
 Las misiones los llaman por id; el módulo devuelve una Promise con el resultado.
+
+**Misiones que se encuentran** (`game/secretas.js`, 5): no figuran en la lista de misiones. Aparecen al pasar cerca de quien
+te espera, quedan con ★ en el mapa, en el cuaderno (G) y en Minijuegos, y se guardan en `vida.S.secretas`. Escenas: `carcel`,
+`pesca`, `cementerio`, `changos`; la quinta es el caminante, que anda por la red de calles (personaje inventado: no ponerle
+nombre ni rasgos de nadie real). El cementerio y el shopping se ubican con `MAPDATA.poi.cementerio` y `MAPDATA.poi.centenario`
+(o por el nombre del edificio o lugar); mientras el mapa no los tenga, esas dos se juegan desde Minijuegos.
+
+Opciones al registrar una escena: `smooth: true` (resolución completa y tipografía del HUD nuevo), `correr: true` (stick a
+fondo = SHIFT) y `touch: { big, small }` (botones propios en el celular). `st.panel(w, h, draw(g, t), key(code))` abre una
+lámina 2D (nota, candado) y resuelve cuando `key` devuelve `true`.
 
 `Chipa.scenes.play(id, opts)` → `Promise<{ok: boolean, score?, data?}>` (scenes.js)
 
@@ -132,9 +144,13 @@ Un lugar (`at`) es `[lat, lon]` o el nombre de una entrada de `MISSION_PLACES`. 
 | `collect` | `items: [{at, label}]`, `mode`, `icon` |
 | `cables` | `poles: [{at}]`, `hold` (s manteniendo ESPACIO al lado del poste) |
 | `chase` | `target: {kind, from: at, to: at}`, `goal`: `'follow'` (no perderlo de vista) o `'catch'` (chocarlo hasta frenarlo) |
-| `escape` | `stars` (nivel de búsqueda inicial) |
+| `escape` | `stars` (nivel de búsqueda inicial), `auto` (tipo de auto abierto que aparece cerca), `ventaja` (segundos sin que te persigan de cerca, 5 si no se pone) |
 | `scene` | `id` (ver catálogo), `opts` (libre: dificultad, textos, etc.) |
-| `futbol` | `opts: {rival, minutos, jugadores}` |
+| `futbol` | `opts: {rival, minutos, jugadores, dificultad 1-10, ritmo}` (`ritmo` 1 = velocidad vieja; si no se pone usa la de Opciones, 0.65) |
 | `timer` | `secs`, `text` |
 | `choice` | `prompt`, `options: [{text, set: {flag: valor}, goto: índice de paso opcional}]` |
 | `cond` | `flag`, `then: índice de paso`, `else: índice de paso` |
+
+**Reintentos:** cada paso jugable guarda un punto de control (lugar, vehículo, flags) y ENTER reintenta desde ahí. Cada fallo del mismo paso lo afloja: +20% de reloj, −1★ y 2 s más de ventaja en las fugas, −1 de dificultad en escenas y fútbol (el fútbol puede bajar hasta −3).
+
+**API nueva:** `Chipa.gps` (`[[x, y], …]` o `null`: camino amarillo en el minimapa), `Chipa.evade` (0 a 1, cuánto falta para perder a la policía), `Chipa.ventaja(s)`.

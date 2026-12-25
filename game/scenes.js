@@ -17,6 +17,7 @@
 //   · st.seeThrough(material, radio) → agujerea con tramado lo que tape a st.seeTarget (thirdPerson lo fija solo).
 //   · st.nearest(items, x, z) → el {x, z, r} más cercano dentro de su radio (para carteles de interacción).
 //   · U.dampAngle(a, b, k, dt).
+//   · register(id, { smooth: true }): escena en alta (sin pixelado, con antialias y la tipografía del juego). U.texS = textura suavizada.
 //   · Depuración: cada escena puede exponer instance.debug (window.__scenesCur.instance.debug) para ganar/perder
 //     o resolver puzzles desde la consola; test_scenes.html trae __adv/__run/__goM para probar sin la pestaña al frente.
 'use strict';
@@ -32,6 +33,11 @@
     { id: 'casa_gobierno', name: 'Casa de Gobierno', view: 'tercera persona' },
     { id: 'trabajo', name: 'La oficina', view: 'tercera persona' },
     { id: 'santuario', name: 'El Gauchito', view: 'tercera persona' },
+    // secretas (se encuentran recorriendo la ciudad, ver secretas.js)
+    { id: 'carcel', name: 'La fuga de La Unidad', view: 'tercera persona' },
+    { id: 'pesca', name: 'El dorado', view: 'desde la costa' },
+    { id: 'cementerio', name: 'La Luz Mala', view: 'tercera persona' },
+    { id: 'changos', name: 'Gran Premio del Chango', view: 'tercera persona' },
   ];
   let current = null;
 
@@ -67,6 +73,8 @@
     t.anisotropy = 1;
     return t;
   };
+  // textura suavizada, para las escenas en alta (smooth: true)
+  U.texS = (c, rx, ry) => { const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 4; if (rx) t.repeat.set(rx, ry || rx); return t; };
   // variación de un color hex (#rrggbb) en k (multiplicativo)
   U.shade = (hex, k) => {
     const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
@@ -402,6 +410,16 @@
     .cs3d-confirm > div { background: #120c08; border: 3px solid #f0c030; box-shadow: 6px 6px 0 #000; padding: 22px 26px; font-size: 12px; line-height: 2.2; text-align: center; }
     .cs3d-confirm b { color: #f0c030; font-weight: normal; }
     .cs3d-fps { left: 16px; bottom: 6px; font-size: 8px; opacity: .5; }
+    .cs3d-smooth { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; }
+    .cs3d-smooth canvas.cs3d-gl { image-rendering: auto; }
+    .cs3d-smooth .cs3d-obj { font-size: 17px; line-height: 1.4; max-width: 38vw; } .cs3d-smooth .cs3d-stat { font-size: 16px; line-height: 1.5; }
+    .cs3d-smooth .cs3d-prompt { font-size: 17px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+    .cs3d-smooth .cs3d-toast { font-size: clamp(17px, 2.6vw, 30px); line-height: 1.35; } .cs3d-smooth .cs3d-title h2 { font-weight: 700; } .cs3d-smooth .cs3d-title div { font-size: clamp(14px, 1.7vw, 19px); line-height: 1.5; }
+    .cs3d-smooth .cs3d-keys { font-size: 14px; line-height: 1.6; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+    .cs3d-smooth .cs3d-dialog { font-size: clamp(15px, 1.6vw, 18px); line-height: 1.5; border-radius: 16px; box-shadow: 0 6px 14px rgba(0,0,0,.5); } .cs3d-smooth .cs3d-confirm > div { font-size: 18px; border-radius: 16px; }
+    .cs3d-smooth .t { text-shadow: 0 2px 0 #000, 0 -1px 0 #000, 1px 0 0 #000, -1px 0 0 #000; }
+    .cs3d-panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); border-radius: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.75); max-width: 94vw; max-height: 84vh; }
+    @media (max-height: 520px) { .cs3d-smooth .cs3d-obj, .cs3d-smooth .cs3d-stat { font-size: 13px; } .cs3d-smooth .cs3d-dialog { font-size: 14px; padding: 8px 14px 10px; } }
     @keyframes cs3dblink { 50% { opacity: 0; } }
     @media (max-width: 640px) { .cs3d-keys { font-size: 7px; } .cs3d-obj { font-size: 9px; } }
     `;
@@ -463,7 +481,7 @@
   function createStage(def, opts, resolve) {
     injectCSS();
     const st = { opts, def, t: 0, dt: 0, done: false, paused: false, busy: 0, keys: {}, hits: {}, flickers: [], disposables: [], updaters: [] };
-    const root = document.createElement('div'); root.className = 'cs3d-root'; document.body.appendChild(root);
+    const root = document.createElement('div'); root.className = 'cs3d-root' + (def.smooth ? ' cs3d-smooth' : ''); document.body.appendChild(root);
     const canvas = document.createElement('canvas'); canvas.className = 'cs3d-gl'; root.appendChild(canvas);
     const el = (cls, parent, html) => { const e = document.createElement('div'); e.className = cls; if (html !== undefined) e.innerHTML = html; (parent || root).appendChild(e); return e; };
     st.root = root; st.el = el;
@@ -476,7 +494,7 @@
     const scene = new T.Scene(); st.scene = scene;
     const camera = new T.PerspectiveCamera(def.fov || 60, 16 / 9, 0.05, 200); st.camera = camera; scene.add(camera);
     const isGL2 = renderer.capabilities.isWebGL2;
-    const rt = new T.WebGLRenderTarget(4, 4, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, type: isGL2 ? T.HalfFloatType : T.UnsignedByteType, depthBuffer: true });
+    const rt = new T.WebGLRenderTarget(4, 4, { minFilter: def.smooth ? T.LinearFilter : T.NearestFilter, magFilter: def.smooth ? T.LinearFilter : T.NearestFilter, type: isGL2 ? T.HalfFloatType : T.UnsignedByteType, depthBuffer: true, samples: def.smooth && isGL2 ? 4 : 0 });
     const post = {
       tDiffuse: { value: rt.texture }, res: { value: new T.Vector2(4, 4) }, time: { value: 0 }, fade: { value: 1 }, levels: { value: 24 }, vig: { value: 0.75 },
       aber: { value: 2.0 }, grain: { value: 0.035 }, exposure: { value: 1.0 }, bloom: { value: 0.9 }, bloomThr: { value: 0.75 }, sat: { value: 1.05 },
@@ -491,7 +509,7 @@
     st.partMats = [];
     function resize() {
       const vw = window.innerWidth, vh = window.innerHeight;
-      const s = st.pixelScale || Math.max(2, Math.round(vh / (def.lowH || 300)));
+      const s = def.smooth ? Math.max(1, vh / 1080) / Math.min(1.5, window.devicePixelRatio || 1) : st.pixelScale || Math.max(2, Math.round(vh / (def.lowH || 300)));
       W = Math.max(64, Math.floor(vw / s)); H = Math.max(48, Math.floor(vh / s));
       renderer.setSize(W, H, false);
       canvas.style.width = W * s + 'px'; canvas.style.height = H * s + 'px';
@@ -570,6 +588,20 @@
       if (dlgQueue.length) openDlg(dlgQueue.shift());
     }
     st.dialogOpen = () => !!dlg;
+    // panel a mano (un papel, un mural, un candado): canvas de w×h sobre la escena. draw(g, t) pinta; key(code) opcional devuelve
+    // true para cerrarlo; sin key, ESPACIO/ENTER lo cierran. Devuelve una Promise.
+    const panels = [];
+    st.panel = (w, h, draw, key) => new Promise(res => {
+      st.busy++; const k = 2, c = document.createElement('canvas'); c.width = w * k; c.height = h * k; c.className = 'cs3d-panel'; c.style.width = `min(${w}px, 94vw, ${(w / h * 84).toFixed(1)}vh)`; root.appendChild(c);
+      const g = c.getContext('2d'); let done = false, wait = 0.15;
+      const paint = () => { g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.save(); draw(g, st.t); g.restore(); };
+      const up = dt => {
+        if (done) return; wait -= dt; let close = false;
+        if (wait <= 0 && !dlg) for (const code of Object.keys(st.hits)) if (st.hits[code]) { if (key ? key(code) : /Space|Enter/.test(code)) close = true; }
+        if (close) { done = true; st.busy--; c.remove(); panels.splice(panels.indexOf(up), 1); st.hits = {}; res(); } else paint();
+      };
+      paint(); panels.push(up);
+    });
 
     // ---------- entrada
     const GAMEKEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'Escape', 'Tab']);
@@ -799,6 +831,7 @@
           else if (st.instance && st.instance.idle) st.instance.idle(dt, st.t);
         }
       } catch (e) { console.error('escena', def.id, e); st.finish({ ok: false, data: { error: String(e) } }); }
+      for (const u of panels.slice()) u(dt);
       st.hits = {};
       // efectos comunes
       if (toastT > 0) { toastT -= rdt; if (toastT <= 0) hud.toast.style.opacity = 0; }
@@ -834,6 +867,7 @@
       console.error('escena', def.id, e);
       cleanup(); resolve({ ok: false, data: { error: String(e) } }); return st;
     }
+    if (def.smooth) { post.levels.value = 256; post.grain.value = 0.012; post.aber.value = 0; }
     resize();
     st.fadeTo(0, 1.0);
     schedule();

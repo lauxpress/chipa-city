@@ -145,9 +145,9 @@
       return null;
     }
     // 40 chipás de oro repartidos por toda la ciudad (siempre en los mismos lugares)
-    const CHIPAS = [];
+    const CHIPAS = [], CEN = MD.centro || [0, 0, MD.w, MD.h]; // en el centro: Santa Ana queda lejos para ir por un chipá
     for (let i = 0; CHIPAS.length < 40 && i < 400; i++) {
-      const q = nearWalk((0.06 + 0.88 * hash(i, 1)) * MD.w * TS, (0.06 + 0.88 * hash(i, 2)) * MD.h * TS, 14);
+      const q = nearWalk((CEN[0] + (0.06 + 0.88 * hash(i, 1)) * CEN[2]) * TS, (CEN[1] + (0.06 + 0.88 * hash(i, 2)) * CEN[3]) * TS, 14);
       if (q && !CHIPAS.some(c => d2(c.x, c.y, q[0], q[1]) < 300 * 300)) CHIPAS.push({ i: CHIPAS.length, x: q[0], y: q[1], prop: null });
     }
     const PREMIOS = { 10: ['uzi', 120, 'Una vecina te deja una UZI "que encontró el marido".'], 20: ['escopeta', 40, 'Te ganaste la escopeta del abuelo.'], 30: [null, 0, 'Ya sos baqueano. Quedan diez.'], 40: [null, 0, 'Los cuarenta. Corrientes no tiene secretos para vos. ¡SAPUCAAAY!'] };
@@ -410,7 +410,7 @@
       Promise.resolve(p.play()).then(r => { if (C.modal) C.closeModal(); if (r && r.ok) { cobrar(60); C.showMsg('¡GANASTE! · +$60', 2.5); } else C.showMsg('OTRA VEZ SERÁ', 2); }).catch(e => { console.error(e); if (C.modal) C.closeModal(); }); return true;
     });
     // gente esperando el colectivo en la dársena del Puerto
-    const COLA = []; if (L3) for (let k = 0; k < 7; k++) COLA.push({ x: (1493.5 + k * 2.6) * TS, y: (471.6 + k * 0.26) * TS, vx: 0, vy: 0, z: 0, a: Math.PI / 2 + (k % 3 - 1) * 0.5, dead: true, stand: true, vida: true, anim: 0, state: 'walk', t: 1e9, flee: 0, fx: 0, fy: 0, spr: C.pedSprites(C.randomOutfit()) });
+    const COLA = []; if (L3) for (let k = 0; k < 7; k++) COLA.push({ x: L3.terminal.x + (k * 2.6 - 8) * TS, y: L3.terminal.y + (k * 0.26 + 1.6) * TS, vx: 0, vy: 0, z: 0, a: Math.PI / 2 + (k % 3 - 1) * 0.5, dead: true, stand: true, vida: true, anim: 0, state: 'walk', t: 1e9, flee: 0, fx: 0, fy: 0, spr: C.pedSprites(C.randomOutfit()) });
     // aviso al pasar por un taller o una picada
     let avisoT = 0;
     function avisos(dt) {
@@ -428,7 +428,7 @@
       const nl = Object.keys(S.lugares).length, nc = Object.keys(S.chipas).length;
       bookEl.innerHTML = '<div><h2>Cuaderno de Corrientes</h2><p>🥯 Chipás de oro: <b>' + nc + '/' + CHIPAS.length + '</b> · Changas hechas: <b>' + S.changas + '</b> · Ganado en changas: <b>$' + S.ganado + '</b></p>' +
         '<p style="opacity:.75">T: changa (auto = remís, moto = reparto) · ENTER junto a una vendedora: chipá · En el mapa: <b>T</b> taller, <b>P</b> picada · G o ESC: cerrar</p>' +
-        '<h3>PICADAS</h3>' + PICADAS.map(p => '<div class="l' + (S.picadas[p.id] ? '' : ' no') + '"><b>' + p.name + '</b>' + (S.picadas[p.id] ? 'Récord ' + S.picadas[p.id].toFixed(1) + ' s · ' : '') + 'oro ' + p.oro + ' s, plata ' + p.plata + ' s, bronce ' + p.bronce + ' s</div>').join('') +
+        (C.secretas ? C.secretas.libro() : '') + '<h3>PICADAS</h3>' + PICADAS.map(p => '<div class="l' + (S.picadas[p.id] ? '' : ' no') + '"><b>' + p.name + '</b>' + (S.picadas[p.id] ? 'Récord ' + S.picadas[p.id].toFixed(1) + ' s · ' : '') + 'oro ' + p.oro + ' s, plata ' + p.plata + ' s, bronce ' + p.bronce + ' s</div>').join('') +
         '<h3>LUGARES · ' + nl + '/' + LUGARES.length + '</h3>' +
         LUGARES.map(l => S.lugares[l.id] ? '<div class="l"><b>' + l.name + '</b>' + l.text + '</div>' : '<div class="l no"><b>???</b>Todavía no pasaste por acá.</div>').join('') + '</div>';
     }
@@ -460,7 +460,7 @@
       requestAnimationFrame(raf);
     })(last);
     { const r = R3(); if (r && r.setDay) r.setDay(S.hora); }
-    C.vida = { TALLERES, PICADAS, get race() { return race; }, S, LUGARES, CHIPAS, VENDEDORAS, setHora: h => { S.hora = h; lastMin = -1; }, say, get job() { return job; }, startJob };
+    C.vida = { save, card, sprite, nearWalk, bldXY, placeXY, poiXY, cobrar, libre: () => !busy() && !job && !race && !C.wantedLevel(), get marker() { return marker; }, TALLERES, PICADAS, get race() { return race; }, S, LUGARES, CHIPAS, VENDEDORAS, setHora: h => { S.hora = h; lastMin = -1; }, say, get job() { return job; }, startJob };
   }
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot);
 })();

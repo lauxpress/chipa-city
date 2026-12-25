@@ -35,7 +35,7 @@ referencia para modelar a mano (no copiarlas).
    - (II) Dónde está de verdad la Cervecería Patagonia: junto al muelle, con terraza sobre el río, guirnaldas de luces y
      deck de madera. Hoy está mal ubicada: en el juego es un galpón con sombrillas en el pasto.
    - (III) El restaurante legendario **"El Mirador"**.
-   - (IV) El **Colegio Pío XII** (edificio de teja con claustro, patio con árboles, cancha).
+   - (IV) El **Colegio Pío XI** (edificio de teja con claustro, patio con árboles, cancha).
    - (V) La **Usina eléctrica**: respetar esos edificios, más la estación transformadora abajo a la izquierda.
    - (VI) El gimnasio **VIVA FIT**. Más adelante va una misión ahí: hubo un caso de narco y corrupción ligado. Ojo, es un
      caso real: usar nombres inventados o ficcionalizar, sin acusar a personas reales.
@@ -74,7 +74,7 @@ referencia para modelar a mano (no copiarlas).
 
 - DPEC o EPEC: confirmar el nombre de la camioneta de la misión 5 (en Corrientes la empresa es la DPEC).
 - La ubicación del altar del Gauchito Gil es inventada (Maipú y Necochea). Moverlo si hay uno real conocido.
-- Afinar la dificultad de las escenas (guardias del túnel y de la Casa de Gobierno) y los tiempos de las misiones.
+- ~~Afinar la dificultad de las escenas y los tiempos de las misiones.~~ Hecho: se jugaron las 10 misiones con un piloto automático por teclado. Falta que las pruebe gente.
 - La cámara de la higuera atraviesa algunas paredes.
 - Jugar todas las escenas a mano con el teclado.
 
@@ -111,15 +111,29 @@ Cómo funciona ahora:
 - **vida.js:** talleres, picadas, pasajeros visibles. **menu.js:** pausa, opciones, minijuegos, partida.
 
 Puntos 6 a 11 y 16 (24/12/2026):
-- **lugares.js** arma a mano la Escuela Nacional, Punta San Sebastián, la zona Usina, el Puerto y Regatas: retoca tiles,
-  saca y agrega edificios y dibuja lo que no entra en una ficha de landmarks.js.
+- **lugares.js** arma a mano la Escuela Nacional, Punta San Sebastián, la zona Usina, el Puerto, Regatas y el Crash: retoca
+  tiles, saca y agrega edificios y dibuja lo que no entra en una ficha de landmarks.js. Coordenadas en tiles del mapa
+  original; `MAPDATA.despl = [dx, dy]` corre todo junto si el mapa crece. `L.zonas` son polígonos que la Costanera no toca.
 - **pool.js** y **basquet.js**: minijuegos; se entra desde el menú o en el lugar (íconos 8 y B del mapa).
 - **contador.js**: contador anónimo (abacus.jasoncameron.dev), uno por navegador, solo en el sitio publicado.
 
-A confirmar o corregir (se hicieron sin las capturas de referencia, que quedaron en un chat viejo):
-- Escuela Nacional: las alas se dedujeron de la huella satelital. Revisar proporciones de la "escuadra" y el "compás".
-- El Mirador: ubicado por descarte en Costanera, en el restaurante sin nombre de OSM al lado de La Usina.
-- El colegio de la zona Usina figura como Pío XI en OSM (la lista decía Pío XII).
-- Crash Pool Bar: Córdoba 1461 calculado entre las alturas 1401 y 1499; confirmar el edificio.
+Costanera, puente y emblemáticos (24/12/2026), calcados de las capturas satelitales de referencia:
+- **costanera.js**: el trazado sale solo de la avenida y la orilla. Paseo alto embaldosado, balaustrada, muro en talud,
+  escollera, escaleras cada unos 65 m, faroles, bancos y sombrillas. `L.defensas` suma muros con trazado propio.
+- **puente.js**: dos marcos en A por torre, tensores en dos haces, viaducto de columnas dobles, defensas flotantes y luces.
+- **landmarks.js**: `patios`, `cuerpos` (volúmenes sobre el techo), `portico`, `cupula`, `equipos` y `roof.tex`.
+- **basquet.js**: escena nueva del playón junto a la marina. No lleva el puente, que desde ahí no se ve.
+
+A confirmar:
+- Crash Pool Bar: Córdoba 1461 calculado entre las alturas 1401 (y = 1057) y 1499 (y = 1103), vereda impar; falta una foto del frente.
+- Frentes de la Escuela Nacional, El Mirador y el Colegio Pío XI: las plantas salen del satélite, las fachadas son interpretación.
 
 Falta: jugar las 10 misiones a mano, probar en un celular real, y la misión del gimnasio (caso real: ficcionalizar).
+
+## Misiones que se encuentran y pool (24/12/2026)
+
+Hecho: `secretas.js` y cuatro escenas (La fuga de La Unidad, El dorado, La Luz Mala, Gran Premio del Chango), más el caminante.
+Pool: efecto (↑ ↓ o la bola del costado), bola en mano después de una falta y tres rivales en escalera.
+En el celular los controles quedaban tapados por todas las escenas 3D; ahora se ven y cada escena puede elegir sus botones.
+
+Falta: que el mapa llegue al cementerio y al Centenario para encontrar esas dos en la calle, y probar en un celular real.

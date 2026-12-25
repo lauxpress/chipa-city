@@ -4,7 +4,7 @@
 
 _(carpeta del proyecto: taragui-turbo)_
 
-Juego en **3D de bloques** sobre el **mapa real de Corrientes** (microcentro, Costanera y Puente General Belgrano), visto desde arriba con la cámara inclinada y sin pixelado. Tiene autos, tráfico, peatones, armas, misiones y una ciudad que vive sola: el reloj, la siesta y la noche. Corre en el navegador, sin instalar nada.
+Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente General Belgrano y la Costanera hasta el aeropuerto, el corsódromo y Santa Ana de los Guácaras), visto desde arriba con la cámara inclinada y sin pixelado. Tiene autos, tráfico, peatones, armas, misiones y una ciudad que vive sola: el reloj, la siesta y la noche. Corre en el navegador, sin instalar nada.
 
 ## Jugar
 
@@ -23,10 +23,13 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (microcentro, Co
 | T | changa: en auto, remís · en moto, reparto de chipá |
 | ENTER (a pie, junto a una vendedora) | comprar chipá ($50, cura) |
 | G | cuaderno de la ciudad |
-| M | mapa de la ciudad |
+| En un avión | ↑ acelera, ↓ frena, ← → dobla, ESPACIO sube, SHIFT baja; ENTER en el aire salta en paracaídas |
+| En el corsódromo | de noche, ENTER junto a una comparsa para bailar (flechas al ritmo); de día, ENTER en el portal adelanta el reloj |
+| M | mapa del centro; otra vez M, el mapa entero hasta Santa Ana |
 | N | sonido on/off |
 | Shift | correr |
 | B | bocina |
+| R | radio del auto: cambiar de tema o apagarla |
 | ESC / P | menú: minijuegos, opciones, guardar y cargar la partida |
 | H | ayuda |
 
@@ -47,6 +50,8 @@ Los personajes con aro naranja (también marcados en el minimapa) dan misiones: 
 | ESPACIO (mantener) | cortar cables en los postes de la DPEC |
 | ESC | abandonar la misión · salir de una escena |
 | ENTER / R | si fallás: reintentar / empezar de cero |
+
+Además hay cinco misiones que no están en ninguna lista: se encuentran recorriendo la ciudad. El cuaderno (G) da pistas.
 
 Algunas misiones pasan a escenas 3D en primera o tercera persona (`game/scenes/`): los túneles bajo la Cruz de los
 Milagros, las cuevas bajo el gomero del Parque Mitre, el santuario del Gauchito Gil, el truco en el Patagonia, la Casa
@@ -70,7 +75,7 @@ Las estrellas se prenden a 1, 4, 9, 16 y 25 de calor.
 
 - **Patrulleros:** salen fuera de pantalla y te persiguen calculando la ruta (A*) por la red de calles real, sin respetar la mano. De cerca te encaran y te chocan. Hay 1, 2, 3, 5 o 7 según las estrellas, y cada vez son más rápidos.
 - **Policías a pie:** cuando el patrullero llega y estás quieto, se bajan dos. Desde 2 estrellas disparan. Si te alcanzan a pie o con el auto parado: **¡TE AGARRÓ LA CANA!** Perdés las armas y el 30% de la plata.
-- **Perderlos:** 8 segundos sin ningún policía cerca baja una estrella.
+- **Perderlos:** 6 segundos sin ningún policía cerca baja una estrella; en un taller (T en el mapa) te los sacás de encima.
 
 ## Cosas para hacer en la ciudad
 
@@ -83,6 +88,19 @@ Aunque no hagas misiones, la ciudad sigue funcionando:
 - **Changas:** con T arriba de un auto hacés de remís (llevá al pasajero antes de que se impaciente). Arriba de una moto hacés el reparto de chipá: cinco pedidos.
 - **Cuaderno (G):** muestra los lugares descubiertos, los chipás de oro, las changas hechas y lo ganado.
 
+## Música
+
+Arriba de cualquier auto suena la radio (`game/radio.js`), con cuatro temas originales de aire correntino: dos chamamés,
+un rasguido doble y un vals. **R** cambia de tema o la apaga, y en ESC → Opciones se elige el volumen.
+
+No son grabaciones: melodía y arreglo están escritos nota por nota en `tools/make_musica.py`, que sintetiza acordeón,
+bandoneón, guitarra y contrabajo. Para cambiar un tema o agregar otro, se edita ahí y se corre
+`python tools/make_musica.py` (necesita numpy y ffmpeg); si es nuevo, sumarlo también a `TEMAS` en `game/radio.js`.
+
+**"Corrientes soñadora"** (letra y música de Rodolfo Seoane Riera, fallecido en 2015) tiene derechos vigentes: en la
+Argentina duran la vida del autor más 70 años, o sea hasta fines de 2085. Una versión propia también necesita el permiso
+de los herederos o de quien tenga los derechos, así que no está en el juego.
+
 ## Regenerar el mapa
 
 ```
@@ -91,7 +109,8 @@ python tools/fetch_buildings.py               # baja las siluetas de edificios d
 python tools/fetch_heights.py                 # alturas reales (Google Open Buildings 2.5D, año 2023) — pip install rasterio
 python tools/fetch_osm_extra.py               # semáforos y direcciones (numeración de los carteles)
 python tools/fetch_wikidata.py                # lugares emblemáticos con foto (para modelarlos de a poco)
-python tools/build_map.py                     # genera game/map.js y data/preview.png — pip install shapely
+python tools/fetch_overture.py                # calles, lagunas y casas de toda la zona hasta Santa Ana (Overture Maps) — pip install pyarrow
+python tools/build_map.py                     # genera game/map.js y data/preview.png — pip install shapely scipy
 ```
 
 Los edificios combinan los ~585 mapeados a mano en OSM con los ~21.800 que Microsoft detectó con IA sobre imágenes
@@ -99,7 +118,17 @@ satelitales (Global ML Building Footprints). Lo que queda dentro de cada manzana
 alguna pileta). Los techos se dibujan con la forma real de cada edificio: chapa, teja, losa o membrana, con tanques de
 agua, aires acondicionados y sombras según una altura estimada (más pisos cerca del centro).
 
-El área está definida en `BBOX` en los tres scripts (si la cambiás mucho, revisá también `QUADKEY` en `fetch_buildings.py`). Escala: 1 tile = 2,25 m (12 px).
+El juego cubre 22,7 × 6,6 km. El área, la escala (1 tile = 2,25 m = 12 px) y la proyección están en `tools/zona.py`.
+`fetch_osm.py`, `fetch_buildings.py` y `fetch_osm_extra.py` siguen bajando solo el centro (el mapa original); lo demás sale de
+`fetch_overture.py`, que junta OpenStreetMap, Microsoft y Google Open Buildings. Los lugares dibujados a mano sobre el centro
+usan las coordenadas del mapa original más `DESPL` (`MAPDATA.despl` en el juego).
+
+El aeropuerto y el corsódromo salen de los mismos datos: `game/zonas.js` arma pista, plataforma, tribunas y portales;
+`game/avion.js` hace volar los aviones (son autos con `c.fly`) y `game/corsos.js` mueve el desfile y el juego de ritmo.
+
+Las avenidas de varias calzadas (3 de Abril, Ferré, Centenario, Costanera) no se arman con tiles: cada calzada es una franja de
+ancho parejo alrededor de su eje y el cantero es lo que queda en el medio (`MAPDATA.canteros`, `ave`). Las medias sombras de los
+playones salen de los techos detectados arriba de un estacionamiento (`props.shades`) y las dibuja `game/zonas.js`.
 
 ## Motor 3D
 
@@ -162,8 +191,10 @@ vidrio, el edificio del CIT y la torre "vela" con el techo en diagonal).
 - `tools/fetch_osm.py`: descarga calles, edificios, plazas, río y puente.
 - `tools/fetch_buildings.py`: descarga las siluetas de edificios de Microsoft para el área.
 - `tools/build_map.py`: rasteriza todo a una grilla de tiles, más la red vial (con mano única/doble) para el tráfico.
-- `game/render3d.js`: motor 3D (edificios, fachadas, puente, sprites).
+- `game/render3d.js`: motor 3D (edificios, fachadas, sprites).
+- `game/costanera.js`, `game/puente.js`, `game/lugares.js`: la defensa costera, el Puente Belgrano y los lugares armados a mano.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
 Mapa © OpenStreetMap contributors (ODbL). Edificios © Microsoft, Global ML Building Footprints (ODbL).
+Calles y edificios de la zona ampliada: Overture Maps Foundation (ODbL), que incluye Google Open Buildings (CC BY 4.0).
 Alturas: Google Open Buildings 2.5D Temporal (CC BY 4.0). Lugares: Wikidata (CC0).

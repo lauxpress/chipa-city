@@ -23,6 +23,7 @@ if (LUG) for (const [poly, t, over] of LUG.tiles) { // retoques del piso: políg
     for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.max(0, Math.round(xs[i])); x <= Math.min(W - 1, Math.round(xs[i + 1])); x++) { const k = y * W + x, q = tiles[k]; if (over ? over.includes(q) : q !== T_ROAD && q !== T_MEDIAN && q !== T_SIDE) tiles[k] = t; }
   }
 }
+if (window.COSTANERA) window.COSTANERA.piso(tiles, W, H, MD); // muro, paseo y escollera (costanera.js)
 const tileAt = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H) ? T_BLOCK : tiles[ty * W + tx];
 const tileAtPx = (x, y) => tileAt(Math.floor(x / TS), Math.floor(y / TS));
 const SOLID     = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
@@ -38,10 +39,21 @@ const VS = 4, FLOOR = 10; // escala vertical: 4 px por metro; los pisos un poco 
 // Choques: los edificios chocan por su silueta real (la misma que se dibuja), rasterizada a celdas de 3 px en un mapa de
 // bits; el agua y el borde del mapa, por tile. La grilla de 2,25 m sola dejaba paredes invisibles y esquinas atravesables.
 const SMC = 3, SMW = Math.ceil(W * TS / SMC), SMH = Math.ceil(H * TS / SMC);
-let solidBits = null; // se llena cuando están cargados los edificios
+// Por páginas de 32x32 tiles, que se piden solo donde hay algo sólido: el mapa hasta Santa Ana es casi todo campo.
+const SPG = 128, SPW = Math.ceil(SMW / SPG); // celdas por lado de página
+let solidPages = null; // se llena cuando están cargados los edificios
+function solidSet(gx, gy) {
+  if (gx < 0 || gy < 0 || gx >= SMW || gy >= SMH) return;
+  const k = (gy >> 7) * SPW + (gx >> 7); let pg = solidPages[k]; if (!pg) pg = solidPages[k] = new Uint8Array(SPG * SPG / 8);
+  const i = (gy & 127) * SPG + (gx & 127); pg[i >> 3] |= 1 << (i & 7);
+}
 function solidPx(x, y) {
   if (x < 0 || y < 0 || x >= W * TS || y >= H * TS) return true;
-  if (solidBits) { const k = Math.floor(y / SMC) * SMW + Math.floor(x / SMC); if (solidBits[k >> 3] & (1 << (k & 7))) return true; return tileAtPx(x, y) === T_WATER; }
+  if (solidPages) {
+    const gx = Math.floor(x / SMC), gy = Math.floor(y / SMC), pg = solidPages[(gy >> 7) * SPW + (gx >> 7)];
+    if (pg) { const i = (gy & 127) * SPG + (gx & 127); if (pg[i >> 3] & (1 << (i & 7))) return true; }
+    return tileAtPx(x, y) === T_WATER;
+  }
   return SOLID[tileAtPx(x, y)] === 1;
 }
 const isBuilding = t => t === T_BLOCK || t === T_OSMB;
@@ -58,6 +70,15 @@ function rng(seed) {
 function hash(x, y, s = 0) {
   let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296;
+}
+// Índice por celdas de 512 px para listas largas de cosas dibujadas en el piso (con minx/maxx/miny/maxy)
+function boxIndex(list) {
+  const C = 512, G = new Map();
+  for (const o of list) for (let y = Math.floor(o.miny / C); y <= Math.floor(o.maxy / C); y++) for (let x = Math.floor(o.minx / C); x <= Math.floor(o.maxx / C); x++) { const k = y * 4096 + x; let l = G.get(k); if (!l) G.set(k, l = []); l.push(o); }
+  return (x0, y0, x1, y1) => {
+    const r = new Set(); for (let y = Math.floor(y0 / C); y <= Math.floor(y1 / C); y++) for (let x = Math.floor(x0 / C); x <= Math.floor(x1 / C); x++) for (const o of G.get(y * 4096 + x) || []) r.add(o);
+    return r;
+  };
 }
 const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 function shade(hex, k) {
@@ -80,6 +101,8 @@ const EC = MD.edges.length / 4;
 const ea = new Int32Array(EC), eb = new Int32Array(EC), ef = new Uint8Array(EC), en = new Int32Array(EC);
 const elen = new Float32Array(EC), edx = new Float32Array(EC), edy = new Float32Array(EC);
 const eoff = new Float32Array(EC).fill(NaN), epark = new Float32Array(EC), ehalf = new Float32Array(EC);
+const AVE = new Map(); // calzadas de avenida con ancho exacto: arista -> [medio ancho izquierdo, derecho] en px
+{ const a = MD.ave || []; for (let i = 0; i < a.length; i += 3) AVE.set(a[i], [a[i + 1] * TS, a[i + 2] * TS]); }
 const out = Array.from({ length: NN }, () => []);
 const nbrs = Array.from({ length: NN }, () => new Set());
 const DRIVE_EDGES = [];
@@ -109,7 +132,7 @@ function laneInfo(e) {
   // la medida buena es la de toda la cuadra (edgeProf): un solo punto puede caer frente a una playa o una bocacalle
   const p = edgeProf(e); if (p) { c = p.c; half = p.h; }
   // avenida de dos calzadas sin parterre en el medio: cada mano se queda con su mitad
-  if (!(ef[e] & 2)) {
+  if (!(ef[e] & 2) && !AVE.has(e)) {
     let lo = c - half, hi = c + half;
     for (let gy = Math.floor((my - 90) / DCELL); gy <= Math.floor((my + 90) / DCELL); gy++) for (let gx = Math.floor((mx - 90) / DCELL); gx <= Math.floor((mx + 90) / DCELL); gx++) for (const f of driveGrid.get(gy * 4096 + gx) || []) {
       const co = edx[e] * edx[f] + edy[e] * edy[f]; if (co > -0.8 || (ef[f] & 2)) continue;
@@ -120,7 +143,7 @@ function laneInfo(e) {
     }
     if (hi - lo > 14) { c = (hi + lo) / 2; half = (hi - lo) / 2; }
   }
-  if (!(ef[e] & 4) && half > 36) { half = 30; c = clamp(c, -8, 8); }
+  if (!(ef[e] & 4) && half > 36 && !AVE.has(e)) { half = 30; c = clamp(c, -8, 8); }
   if (half < 12 || half > 95) { c = 0; half = (ef[e] & 2) ? 26 : 16; } // puente (el eje no cae sobre tiles de calle): medida del tablero
   ehalf[e] = half;
   eoff[e] = (ef[e] & 2) ? c + half * 0.42 : c;
@@ -129,6 +152,7 @@ function laneInfo(e) {
 
 // Segmentos para las líneas pintadas (doble mano)
 const MARKS = [];
+let marksIn = null;
 function buildMarks() {
 for (let i = 0; i < EC; i++) {
   if (!(ef[i] & 1)) continue;
@@ -147,6 +171,7 @@ for (let i = 0; i < EC; i++) {
     else MARKS.push({ ...base, off: c, col: '#e8e8e8' });
   }
 }
+marksIn = boxIndex(MARKS);
 }
 
 // Índice espacial de calles para mostrar el nombre de la calle actual
@@ -172,6 +197,11 @@ function streetName(px, py) {
 }
 function nearestDriveEdge(px, py) {
   let best = Infinity, be = -1;
+  { // casi siempre hay una calle en las celdas de alrededor
+    const gx = Math.floor(px / DCELL), gy = Math.floor(py / DCELL);
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) for (const e of driveGrid.get((gy + j) * 4096 + gx + i) || []) { const d = segDist2(px, py, e); if (d < best) { best = d; be = e; } }
+    if (best < (DCELL * 1.5) ** 2) return be;
+  }
   for (const e of DRIVE_EDGES) { const d = segDist2(px, py, e); if (d < best) { best = d; be = e; } }
   return be;
 }
@@ -204,11 +234,29 @@ TEX[T_BRIDGEW] = USE3D ? TEX[T_WATER] : TEX[T_BRIDGE]; // en 3D el tablero va ar
 const PATHS = [];
 for (const pl of MD.paths || []) for (let i = 0; i + 3 < pl.length; i += 2) {
   const ax = (pl[i] + 0.5) * TS, ay = (pl[i + 1] + 0.5) * TS, bx = (pl[i + 2] + 0.5) * TS, by = (pl[i + 3] + 0.5) * TS;
-  const put = (x0, y0, x1, y1) => PATHS.push({ ax: x0, ay: y0, bx: x1, by: y1, minx: Math.min(x0, x1), maxx: Math.max(x0, x1), miny: Math.min(y0, y1), maxy: Math.max(y0, y1) });
+  const enZona = (x, y) => LUG && LUG.zonas.some(z => { let d = false; for (let k = 0, j = z.length - 1; k < z.length; j = k++) if ((z[j][1] > y) !== (z[k][1] > y) && x < z[j][0] + (y - z[j][1]) / (z[k][1] - z[j][1]) * (z[k][0] - z[j][0])) d = !d; return d; }); // en los lugares calcados a mano no van los senderos del mapa
+  const put = (x0, y0, x1, y1) => !enZona((x0 + x1) / 2 / TS - 0.5, (y0 + y1) / 2 / TS - 0.5) && PATHS.push({ ax: x0, ay: y0, bx: x1, by: y1, minx: Math.min(x0, x1), maxx: Math.max(x0, x1), miny: Math.min(y0, y1), maxy: Math.max(y0, y1) });
   // un sendero que corre pegado a la vereda ES la vereda: esos pedazos no se pintan (dejaban triangulitos en el pasto)
   const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / 10)), ux = (bx - ax) / (L || 1), uy = (by - ay) / (L || 1);
   const hug = t => { const x = ax + (bx - ax) * t, y = ay + (by - ay) * t; for (const d of [-14, -7, 0, 7, 14]) { const q = tileAtPx(x - uy * d, y + ux * d); if (q === T_SIDE || q === T_ROAD) return true; } return false; };
   let st = -1; for (let k = 0; k <= n; k++) { const ok = k < n && !hug((k + 0.5) / n); if (ok && st < 0) st = k; else if (!ok && st >= 0) { put(ax + (bx - ax) * st / n, ay + (by - ay) * st / n, ax + (bx - ax) * k / n, ay + (by - ay) * k / n); st = -1; } }
+}
+
+const pathsIn = boxIndex(PATHS);
+// Canteros de las avenidas: polígonos exactos (build_map.py), que se pintan encima del asfalto. Los tiles T_MEDIAN de abajo
+// solo cuentan para el tránsito y los choques.
+const CANTEROS = (MD.canteros || []).map(q => {
+  const pts = q.map(v => (v + 0.5) * TS), o = { pts, minx: Infinity, maxx: -Infinity, miny: Infinity, maxy: -Infinity };
+  for (let i = 0; i < pts.length; i += 2) { o.minx = Math.min(o.minx, pts[i]); o.maxx = Math.max(o.maxx, pts[i]); o.miny = Math.min(o.miny, pts[i + 1]); o.maxy = Math.max(o.maxy, pts[i + 1]); }
+  return o;
+});
+const canterosIn = boxIndex(CANTEROS), VECTOR_AVE = CANTEROS.length > 0;
+function drawCanteros(g, cxp, cyp, size, tex) {
+  for (const c of canterosIn(cxp - 4, cyp - 4, cxp + size + 4, cyp + size + 4)) {
+    g.beginPath(); for (let i = 0; i < c.pts.length; i += 2) i ? g.lineTo(c.pts[i] - cxp, c.pts[i + 1] - cyp) : g.moveTo(c.pts[0] - cxp, c.pts[1] - cyp); g.closePath();
+    g.lineJoin = 'round'; g.strokeStyle = 'rgba(40,38,40,0.55)'; g.lineWidth = 3.4; g.stroke();  // junta con el asfalto
+    g.fillStyle = tex; g.fill(); g.strokeStyle = '#f0eee6'; g.lineWidth = 2; g.stroke();            // cordón pintado de blanco
+  }
 }
 
 const CH0 = 32, CPX0 = CH0 * TS; // tamaño de chunk (igual a CH / CPX)
@@ -330,7 +378,7 @@ const ROOF_PAL = {
 { const bn = MD.bnames || []; for (let i = 0; i + 1 < bn.length; i += 2) if (BLD[bn[i]]) BLD[bn[i]].name = MD.names[bn[i + 1]]; }
 // si varios edificios comparten nombre y la ficha trae coordenadas (at: [lat, lon]), solo vale el más cercano
 {
-  const [S, Wb, N, E] = MD.bbox, mx = Math.cos((S + N) / 2 * Math.PI / 180) * 111320, my = 110574, tm = MD.tileMeters;
+  const [S, Wb, N, E] = MD.bbox, mx = Math.cos((MD.lat0 || (S + N) / 2) * Math.PI / 180) * 111320, my = 110574, tm = MD.tileMeters;
   for (const [name, spec] of Object.entries(window.LANDMARKS || {})) {
     if (!spec.at) continue;
     const x = ((spec.at[1] - Wb) * mx / tm + 0.5) * TS, y = ((N - spec.at[0]) * my / tm + 0.5) * TS;
@@ -371,7 +419,7 @@ const ROUND = []; // columnas gruesas que también chocan: [x, y, radio]
 }
 // mapa de bits de lo sólido: relleno por líneas de barrido de cada polígono (los techos en el aire no cuentan)
 {
-  solidBits = new Uint8Array((SMW * SMH + 7) >> 3);
+  solidPages = new Array(SPW * Math.ceil(SMH / SPG));
   const xs = [];
   for (const bd of BLD) {
     const lm = bd.name && (window.LANDMARKS || {})[bd.name];
@@ -385,12 +433,12 @@ const ROUND = []; // columnas gruesas que también chocan: [x, y, radio]
       }
       xs.sort((a, b) => a - b);
       for (let i = 0; i + 1 < xs.length; i += 2)
-        for (let gx = Math.max(0, Math.round(xs[i] / SMC)), g1 = Math.min(SMW, Math.round(xs[i + 1] / SMC)); gx < g1; gx++) { const k = gy * SMW + gx; solidBits[k >> 3] |= 1 << (k & 7); }
+        for (let gx = Math.max(0, Math.round(xs[i] / SMC)), g1 = Math.min(SMW, Math.round(xs[i + 1] / SMC)); gx < g1; gx++) solidSet(gx, gy);
     }
   }
 }
 if (LUG) {
-  const bit = (x, y) => { const gx = Math.floor(x / SMC), gy = Math.floor(y / SMC); if (gx < 0 || gy < 0 || gx >= SMW || gy >= SMH) return; const k = gy * SMW + gx; solidBits[k >> 3] |= 1 << (k & 7); };
+  const bit = (x, y) => solidSet(Math.floor(x / SMC), Math.floor(y / SMC));
   for (const w of LUG.walls) for (let i = 0; i + 1 < w.length; i++) { const ax = (w[i][0] + 0.5) * TS, ay = (w[i][1] + 0.5) * TS, bx = (w[i + 1][0] + 0.5) * TS, by = (w[i + 1][1] + 0.5) * TS, n = Math.ceil(Math.hypot(bx - ax, by - ay) / 1.5); for (let k = 0; k <= n; k++) bit(ax + (bx - ax) * k / n, ay + (by - ay) * k / n); }
   for (const [x, y, r] of LUG.round) ROUND.push([(x + 0.5) * TS, (y + 0.5) * TS, r * TS]);
 }
@@ -558,6 +606,7 @@ function roofDetails(g, bd, pal, ox, oy) {
 }
 const PROP_TREES = (MD.props && MD.props.trees) || [];
 // canchas de fútbol: [x0,y0, x1,y1, x2,y2, x3,y3] en tiles; 0-1 es una línea de fondo y 1-2 un lateral
+const NOTREES = MD.notrees || []; // recuadros en tiles sin arboleda (la pista del aeropuerto)
 const PITCHES = (MD.props && MD.props.pitches) || [];
 function inPitch(tx, ty, mS, mT) { // ¿el tile cae en la cancha (con un margen en fracciones del ancho/largo)?
   for (const q of PITCHES) {
@@ -662,7 +711,11 @@ function buildPoles() {
   const near = (x, y, r, k) => polesNear(x, y, r, p => !k || p.kind === k);
   // primero los parterres (mandan sobre las veredas)
   const hasMed = new Set();
-  for (const ch of chains) {
+  if (VECTOR_AVE) { // ya vienen ubicados en el eje del cantero
+    for (const e of AVE.keys()) hasMed.add(e);
+    const m = MD.mlamps || []; for (let i = 0; i < m.length; i += 4) add({ x: (m[i] + 0.5) * TS, y: (m[i + 1] + 0.5) * TS, ux: m[i + 2], uy: m[i + 3], kind: 'parterre' });
+    const q = MD.mpalms || []; for (let i = 0; i < q.length; i += 2) MPALMS.push([(q[i] + 0.5) * TS, (q[i + 1] + 0.5) * TS]);
+  } else for (const ch of chains) {
     let L = 0; for (const e of ch) L += elen[e];
     for (let t = 40; t < L - 34; t += 6) {
       const [e, s] = at(ch, t), x = nx[ea[e]] + edx[e] * s, y = ny[ea[e]] + edy[e] * s;
@@ -692,7 +745,7 @@ function buildPoles() {
   }
   // palmeras: en la línea media del cantero, entre farol y farol
   const palmG = new Map();
-  for (const ch of chains) {
+  if (!VECTOR_AVE) for (const ch of chains) {
     let L = 0; for (const e of ch) L += elen[e];
     for (let t = 30; t < L - 24; t += 5) {
       const [e, s] = at(ch, t); if (!hasMed.has(e)) continue;
@@ -730,8 +783,11 @@ function buildPoles() {
     }
   });
 }
-// árboles de cada chunk [x, y, radio, tipo, azar, cazuela]: no crecen sobre el puente, dentro de un edificio ni encima de un farol
+// árboles de cada chunk [x, y, radio, tipo, azar, cazuela] (ver arbolDuro para cuáles frenan al auto): no crecen sobre el puente, dentro de un edificio ni encima de un farol
+// Solo frenan al auto los árboles de tronco grueso y las palmeras; a los chicos se los pasa por encima (render3d.js les dibuja el tronco fino)
+const arbolDuro = t => t[3] === 2 || t[2] >= 8;
 const treeCache = new Map();
+let plantG = null; // árboles puestos a mano y palmeras de cantero, por chunk
 function treesFor(cx, cy) {
   const key = cy * 4096 + cx; let trees = treeCache.get(key); if (trees) return trees;
   trees = []; const cxp = cx * CPX, cyp = cy * CPX, x0 = cx * CH, y0 = cy * CH;
@@ -739,17 +795,25 @@ function treesFor(cx, cy) {
   const free = (x, y, r) => {
     if (solidPx(x, y) || solidPx(x - 3, y) || solidPx(x + 3, y) || solidPx(x, y - 3) || solidPx(x, y + 3) || polesNear(x, y, 13, () => true)) return false;
     if (LUG && LUG.clear.some(q => dist2((q[0] + 0.5) * TS, (q[1] + 0.5) * TS, x, y) < (q[2] * TS) ** 2)) return false;
+    if (window.ZONAS && window.ZONAS.ocupa(x, y)) return false;
+    if (window.COSTANERA && window.COSTANERA.cerca(x / TS - 0.5, y / TS - 0.5)) return false;
     for (const b of BRIDGES) { const q = bridgeAxis(b, x, y); if (q.d < b.wpx / 2 + 10 + r * 1.6 && bridgeZ(b, q.s) > 1) return false; }
     return true;
   };
-  for (const [tx, ty, r, kind] of PROP_TREES) {
+  if (!plantG) {
+    plantG = new Map(); const put = (x, y, o) => { const k = Math.floor(y / CPX) * 4096 + Math.floor(x / CPX); let l = plantG.get(k); if (!l) plantG.set(k, l = [[], []]); l[o.length > 2 ? 0 : 1].push(o); };
+    for (const q of PROP_TREES) put((q[0] + 0.5) * TS, (q[1] + 0.5) * TS, q); for (const q of MPALMS) put(q[0], q[1], q);
+  }
+  const plants = plantG.get(key) || [[], []];
+  for (const [tx, ty, r, kind] of plants[0]) {
     const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
     if (mine(x, y) && free(x, y, r)) trees.push([x, y, kind === 1 ? 5 : r * 3, kind === 1 ? 2 : 0, hash(Math.round(tx), Math.round(ty), 42), 0]);
   }
-  for (const [x, y] of MPALMS) if (mine(x, y) && free(x, y, 5)) trees.push([x, y, 5, 2, hash(Math.round(x), Math.round(y), 42), 0]);
+  for (const [x, y] of plants[1]) if (mine(x, y) && free(x, y, 5)) trees.push([x, y, 5, 2, hash(Math.round(x), Math.round(y), 42), 0]);
   for (let ly = 0; ly < CH; ly++) for (let lx = 0; lx < CH; lx++) {
     const tx = x0 + lx, ty = y0 + ly, t = tileAt(tx, ty), h = hash(tx, ty, 11); let x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
     if (t === T_GRASS && PITCHES.length && inPitch(tx, ty, 0.12, 0.08)) continue;
+    if (t === T_PATH && NOTREES.some(q => tx > q[0] && tx < q[2] && ty > q[1] && ty < q[3])) continue;
     if (!((t === T_SIDE && h < 0.05) || (t === T_GRASS && h < 0.09) || (t === T_PATH && h < 0.015) || (t === T_YARD && h < 0.08))) continue;
     if (t === T_SIDE) {
       if (ROADLIKE[tileAt(tx, ty - 1)]) y -= 3; else if (ROADLIKE[tileAt(tx, ty + 1)]) y += 3;
@@ -770,6 +834,7 @@ const chunks = new Map();
 let frameNo = 0;
 // ---- Chunks en alta (modo 3D): el piso a GS×, con los bordes de calzada y vereda suaves (no en escalera),
 // cordón cuneta, sendas peatonales, tapas, baches y manchas. Los árboles no se pintan: los levanta el 3D.
+let medPat = null;
 const HD_M = 2, HD_W = CH + 2 * HD_M;
 // árboles gigantes (props.bigtrees: [x, y, radio m, alto m] en tiles); si el mapa todavía no los trae, la higuera del Parque Mitre
 // muelles (props.docks: polilíneas en tiles): tramos en px con el ancho medido sobre el adoquín de cada lado
@@ -793,7 +858,7 @@ const PLAYGROUNDS = ((MD.props && MD.props.playgrounds) || []).map(([x, y, r]) =
 const BIGTREES = (() => {
   const tm = MD.tileMeters, l = ((MD.props && MD.props.bigtrees) || []).map(([x, y, rm]) => [(x + 0.5) * TS, (y + 0.5) * TS, rm * TS / tm]);
   if (!l.length) {
-    const [S, Wb, N] = MD.bbox, mx = Math.cos((S + N) / 2 * Math.PI / 180) * 111320;
+    const [S, Wb, N] = MD.bbox, mx = Math.cos((MD.lat0 || (S + N) / 2) * Math.PI / 180) * 111320;
     l.push([((-58.82938 - Wb) * mx / tm + 0.5) * TS, ((N + 27.45939) * 110574 / tm + 0.5) * TS, 20 * TS / tm]);
   }
   return l;
@@ -878,6 +943,7 @@ const eprof = new Map();
 let segGrid = null;
 function edgeProf(e) {
   let p = eprof.get(e); if (p !== undefined) return p;
+  if (AVE.has(e)) { const [l, r] = AVE.get(e); p = { c: (r - l) / 2, h: (l + r) / 2, sc: (r - l) / 2 + TS / 2, sh: (l + r) / 2 + TS / 2 }; eprof.set(e, p); return p; }
   const a = ea[e], ux = edx[e], uy = edy[e], rx = -uy, ry = ux, L = elen[e], S = [[], [], [], []]; // dP, dN, sP, sN
   const n = Math.max(2, Math.min(48, Math.floor(L / 5))); // hasta 48 muestras por tramo
   for (let i = 0; i < n; i++) {
@@ -946,7 +1012,7 @@ function buildChunkHD(cx, cy) {
   const SEGS = segsNear(cx, cy), cand = [];
   const typ = new Uint8Array(W2 * W2), fS = new Uint8Array(W2 * W2), hasSide = new Uint8Array(W2 * W2);
   const rawR = new Float32Array(W2 * W2), rawS = new Float32Array(W2 * W2), FR = new Float32Array(W2 * W2), FS = new Float32Array(W2 * W2);
-  for (let j = 0; j < W2; j++) for (let i = 0; i < W2; i++) typ[j * W2 + i] = tileAt(x0 - M + i, y0 - M + j);
+  for (let j = 0; j < W2; j++) for (let i = 0; i < W2; i++) { const t = tileAt(x0 - M + i, y0 - M + j); typ[j * W2 + i] = VECTOR_AVE && t === T_MEDIAN ? T_ROAD : t; }
   if (DOCKSEG.length && GS > 1) for (let k = 0; k < W2 * W2; k++) // el adoquín de los muelles es madera
     if (typ[k] === T_PEAT && dockDist((x0 - M + k % W2 + 0.5) * TS, (y0 - M + ((k / W2) | 0) + 0.5) * TS) < 60) typ[k] = T_DOCK;
   // material "de afuera" de calles, agua y veredas: el vecino más común que no sea ninguna de esas (gana el parterre)
@@ -1122,7 +1188,7 @@ function buildChunkHD(cx, cy) {
   g.save(); g.clip(clip); g.lineCap = 'round'; g.lineJoin = 'round';
   for (const [col, w] of [['#9a8458', 7], ['#d0b886', 5], ['#dcc698', 2]]) {
     g.strokeStyle = col; g.lineWidth = w; g.beginPath();
-    for (const s of PATHS) {
+    for (const s of pathsIn(cxp - 8, cyp - 8, cxp + CPX + 8, cyp + CPX + 8)) {
       if (s.maxx < cxp - 8 || s.minx > cxp + CPX + 8 || s.maxy < cyp - 8 || s.miny > cyp + CPX + 8) continue;
       g.moveTo(s.ax - cxp, s.ay - cyp); g.lineTo(s.bx - cxp, s.by - cyp);
     }
@@ -1131,7 +1197,7 @@ function buildChunkHD(cx, cy) {
   g.restore();
   // líneas pintadas: trazos parejos (también en las calles diagonales)
   g.lineWidth = 1.15; g.lineCap = 'butt';
-  for (const s of MARKS) {
+  for (const s of marksIn(cxp - 4, cyp - 4, cxp + CPX + 4, cyp + CPX + 4)) {
     if (s.maxx < cxp - 4 || s.minx > cxp + CPX + 4 || s.maxy < cyp - 4 || s.miny > cyp + CPX + 4) continue;
     g.strokeStyle = s.col; g.beginPath();
     const P = d => [s.ax + s.dx * d - s.dy * s.off, s.ay + s.dy * d + s.dx * s.off];
@@ -1151,6 +1217,7 @@ function buildChunkHD(cx, cy) {
     if (nx[a] < cxp - 90 || nx[a] > cxp + CPX + 90 || ny[a] < cyp - 90 || ny[a] > cyp + CPX + 90) continue;
     crossings(g, a, cxp, cyp);
   }
+  if (VECTOR_AVE) { if (!medPat) { const [c2, g2] = canvas(TT * V, TT); TEX[T_MEDIAN].forEach((t, i) => g2.drawImage(t, i * TT, 0)); medPat = c2; } const pt = g.createPattern(medPat, 'repeat'); pt.setTransform(new DOMMatrix([1 / GS, 0, 0, 1 / GS, 0, 0])); drawCanteros(g, cxp, cyp, CPX, pt); }
   for (const q of PITCHES) drawPitch(g, q, cxp, cyp);
   // muelles: tablas de madera atravesadas, cada una con su tono, y las vigas de borde
   for (const s of DOCKSEG) {
@@ -1203,6 +1270,7 @@ function buildChunkHD(cx, cy) {
     g.fillStyle = '#5e4a34'; g.fillRect(lx2 - 2.4, ly2 - 2.4, 4.8, 1);
   }
   if (LUG) { g.setTransform(GS, 0, 0, GS, 0, 0); LUG.ground(g, cxp, cyp, CPX); }
+  if (window.ZONAS) { g.setTransform(GS, 0, 0, GS, 0, 0); window.ZONAS.ground(g, cxp, cyp, CPX); }
   lastTrees = treesFor(cx, cy);
   g.setTransform(GS, 0, 0, GS, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   return cv;
@@ -1266,7 +1334,7 @@ function buildChunk(cx, cy) {
   const okPath = t => t === T_PATH || t === T_GRASS || t === T_SAND;
   for (const [col, r] of [['#9a8458', 3], ['#d0b886', 2]]) {
     g.fillStyle = col;
-    for (const s of PATHS) {
+    for (const s of pathsIn(cxp - 6, cyp - 6, cxp + CPX + 6, cyp + CPX + 6)) {
       if (s.maxx < cxp - 6 || s.minx > cxp + CPX + 6 || s.maxy < cyp - 6 || s.miny > cyp + CPX + 6) continue;
       const n = Math.ceil(Math.hypot(s.bx - s.ax, s.by - s.ay));
       for (let i = 0; i <= n; i++) {
@@ -1278,7 +1346,7 @@ function buildChunk(cx, cy) {
   }
   drawBuildings(g, cx, cy);
   // líneas amarillas de las calles doble mano
-  for (const s of MARKS) {
+  for (const s of marksIn(cxp - 4, cyp - 4, cxp + CPX + 4, cyp + CPX + 4)) {
     if (s.maxx < cxp - 4 || s.minx > cxp + CPX + 4 || s.maxy < cyp - 4 || s.miny > cyp + CPX + 4) continue;
     g.fillStyle = s.col;
     for (let d = s.t0; d < s.len - s.t1; d += 1) {
@@ -1359,13 +1427,29 @@ function scorch(x, y) {
   });
 }
 
-// Imagen de toda la ciudad (1 px = 1 tile) para el minimapa y el mapa grande
+// Mapa grande: imagen reducida de toda la zona (1 px = MAPK tiles; entera pasaría el tamaño máximo de canvas de un celular).
+// Minimapa: un recorte a 1 px por tile alrededor del jugador, que se rehace al alejarse.
 const MAPCOL = ['#4b4554', '#6e6e7a', '#9a9aa4', '#3f8a3a', '#2a5aa8', '#d8c48a', '#a8584a', '#8a8a96', '#b0583a', '#5a5a66', '#c8b07e', '#56704a', '#8a8a96', '#46963f', '#8c7454'].map(hex2rgb);
-const [mapImg, mapG] = canvas(W, H);
-{
-  const id = mapG.createImageData(W, H);
-  for (let i = 0; i < W * H; i++) { const c = MAPCOL[tiles[i]]; id.data[4 * i] = c[0]; id.data[4 * i + 1] = c[1]; id.data[4 * i + 2] = c[2]; id.data[4 * i + 3] = 255; }
-  mapG.putImageData(id, 0, 0);
+MAPCOL[T_PATH] = hex2rgb('#6a8a52');
+const MAPK = Math.max(1, Math.ceil(W / 4000));
+let mapImg = null;
+function bigMapImg() {
+  if (mapImg) return mapImg;
+  const w = Math.floor(W / MAPK), h = Math.floor(H / MAPK), [c, g] = canvas(w, h), id = g.createImageData(w, h);
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
+    let t = tiles[y * MAPK * W + x * MAPK];
+    for (let j = 0; j < MAPK; j++) for (let i = 0; i < MAPK; i++) if (tiles[(y * MAPK + j) * W + x * MAPK + i] === T_ROAD) t = T_ROAD; // que no se corten las calles
+    const q = MAPCOL[t]; id.data[o] = q[0]; id.data[o + 1] = q[1]; id.data[o + 2] = q[2]; id.data[o + 3] = 255;
+  }
+  g.putImageData(id, 0, 0); if (window.ZONAS) window.ZONAS.mapa(g, 0, 0, 1 / MAPK); return mapImg = c;
+}
+const MINIW = 256, [miniImg, miniG] = canvas(MINIW, MINIW); let miniX = -1e9, miniY = -1e9;
+function miniAt(tx, ty) { // esquina del recorte (en tiles) que contiene lo que muestra el minimapa
+  if (Math.abs(tx - miniX - MINIW / 2) > 60 || Math.abs(ty - miniY - MINIW / 2) > 60) {
+    miniX = Math.round(tx - MINIW / 2); miniY = Math.round(ty - MINIW / 2); const id = miniG.createImageData(MINIW, MINIW);
+    for (let y = 0, o = 0; y < MINIW; y++) for (let x = 0; x < MINIW; x++, o += 4) { const X = miniX + x, Y = miniY + y, q = MAPCOL[X < 0 || Y < 0 || X >= W || Y >= H ? T_WATER : tiles[Y * W + X]]; id.data[o] = q[0]; id.data[o + 1] = q[1]; id.data[o + 2] = q[2]; id.data[o + 3] = 255; }
+    miniG.putImageData(id, 0, 0); if (window.ZONAS) window.ZONAS.mapa(miniG, miniX, miniY, 1);
+  }
 }
 
 // ============================================================ SPRITES
@@ -1534,6 +1618,7 @@ const sfx = (() => {
   return {
     init, burst, blip,
     toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.6; return muted; },
+    get muted() { return muted; },
     siren(v) {
       if (!ac) return; const t = ac.currentTime;
       sirGain.gain.setTargetAtTime(muted ? 0 : v * 0.05, t, 0.1);
@@ -1656,6 +1741,7 @@ const VTYPE = {
   police: { w: 11, l: 22, maxv: 210, acc: 160, grip: 8 }, sport: { w: 11, l: 23, maxv: 255, acc: 205, grip: 9 },
   zcar: { w: 11, l: 23, maxv: 285, acc: 240, grip: 10 }, moto: { w: 5, l: 12, maxv: 230, acc: 230, grip: 6 },
   bus: { w: 14, l: 58, maxv: 125, acc: 80, grip: 9 },
+  avion: { w: 12, l: 46, maxv: 540, acc: 0, grip: 9 }, jet: { w: 18, l: 176, maxv: 640, acc: 0, grip: 9 }, // vuelan con avion.js
 };
 function randomType(traffic) {
   const r = rand();
@@ -1704,7 +1790,7 @@ function damageCar(c, d) {
   if (c.wreck || d <= 0) return;
   c.hp -= d;
   if (c.hp <= 0 && c.burn <= 0) {
-    c.hp = 0; c.burn = 3;
+    c.hp = 0; c.burn = c === player.car ? 4.5 : 3; if (c === player.car) showMsg('¡SE PRENDE FUEGO! ENTER PARA SALTAR', 3);
     if (c.mode === 'ai') toPhys(c);
     if (c.npc) { ejectDriver(c); }
   }
@@ -1737,7 +1823,8 @@ function explode(c) {
   for (let i = 0; i < 25; i++) parts.push({ x: c.x + rand(-10, 10), y: c.y + rand(-10, 10), vx: rand(-15, 15), vy: rand(-15, 15), life: rand(1, 2.5), max: 2.5, kind: 'smoke', size: 3 });
   sfxAt(c.x, c.y, v => sfx.burst(1.2, 0.8 * v, 380));
   shake = 0.5;
-  const mine = dist2(c.x, c.y, player.x, player.y) < 600 * 600;
+  const mine = simT - (c.culpa ?? -99) < 12; // solo es delito si lo tiroteaste o lo chocaste vos
+
   if (mine) { player.score += 50; crime(c.cop ? 4 : 1.5); }
   for (const p of peds) if (!p.dead && dist2(p.x, p.y, c.x, c.y) < 50 * 50) killPed(p, mine);
   for (const o of cars) {
@@ -1750,10 +1837,11 @@ function explode(c) {
     }
   }
   if (player.car === c) killPlayer();
-  else if (!player.car && !player.dead && dist2(player.x, player.y, c.x, c.y) < 44 * 44) killPlayer();
+  else if (!player.car && !player.dead && dist2(player.x, player.y, c.x, c.y) < 44 * 44) herir(85 * (1 - Math.sqrt(dist2(player.x, player.y, c.x, c.y)) / 60));
   alertPeds(c.x, c.y, 260);
 }
 function carPhysics(c, dt, inp) {
+  if (c.fly) return window.AVION.paso(c, dt, inp);
   const fx = Math.cos(c.a), fy = Math.sin(c.a);
   let vf = c.vx * fx + c.vy * fy, vr = -c.vx * fy + c.vy * fx;
   const driven = !!inp && !c.wreck && c.hp > 0;
@@ -1832,6 +1920,7 @@ function hitCircle(c, x, y, r) { // devuelve la normal hacia el auto y cuánto s
   if (d < 1e-3) { ex = -Math.sign(lx || 1); ey = 0; d = c.l / 2 - Math.abs(lx); return { nx: fx * ex, ny: fy * ex, pen: d + r }; }
   ex /= d; ey /= d; return { nx: fx * ex - fy * ey, ny: fy * ex + fx * ey, pen: r - d };
 }
+const aguante = c => c.l > 40 ? 22 : c.l > 28 ? 45 : 75; // golpe que voltea una columna: un colectivo o un camión la bajan casi sin querer
 function hitStreet(c) {
   if (c.z > 6) return;
   const R = c.l / 2 + 6;
@@ -1839,7 +1928,7 @@ function hitStreet(c) {
     const h = hitCircle(c, x, y, r); if (!h) return 0;
     const vn = c.vx * h.nx + c.vy * h.ny; if (vn >= 0 && soft) return 0;
     const imp = Math.max(0, -vn);
-    if (soft && imp > 75) { c.vx *= 0.8; c.vy *= 0.8; c.spin += rand(-0.6, 0.6); damageCar(c, 5 + imp * 0.03); }
+    if (soft && imp > aguante(c)) { c.vx *= 0.8; c.vy *= 0.8; c.spin += rand(-0.6, 0.6); damageCar(c, 5 + imp * 0.03); }
     else {
       const ox = c.x, oy = c.y; c.x += h.nx * h.pen; c.y += h.ny * h.pen; if (carHits(c.x, c.y, c.a, c)) { c.x = ox; c.y = oy; }
       if (vn < 0) { c.vx -= 1.25 * vn * h.nx; c.vy -= 1.25 * vn * h.ny; const rx = x - c.x, ry = y - c.y; c.spin = clamp(c.spin + (rx * h.ny - ry * h.nx) / (c.l * c.l) * imp * 0.7, -4, 4); }
@@ -1851,9 +1940,15 @@ function hitStreet(c) {
   polesNear(c.x, c.y, R, p => {
     if (p.down) return;
     const vx = c.vx, vy = c.vy;
-    if (bump(p.x, p.y, 1.6, true) > 75) { p.down = true; p.fall = 0; p.fa = Math.atan2(vy, vx); p.t = 45; DOWN.push(p); if (c === player.car) crime(0.35); }
+    if (bump(p.x, p.y, 1.6, true) > aguante(c)) { p.down = true; p.fall = 0; p.fa = Math.atan2(vy, vx); p.t = 45; DOWN.push(p); if (c === player.car) crime(0.35); }
   });
-  treesNear(c.x, c.y, R, t => { bump(t[0], t[1], t[3] === 2 ? 1.8 : 1.9, false); });
+  treesNear(c.x, c.y, R, t => {
+    if (arbolDuro(t)) { bump(t[0], t[1], t[3] === 2 ? 1.8 : 1.9, false); return; }
+    if (c !== player.car || c.rama === t || !hitCircle(c, t[0], t[1], 2)) return;
+    c.rama = t; c.vx *= 0.94; c.vy *= 0.94; // un ramazo: apenas afloja, sin daño
+    for (let i = 0; i < 9; i++) { const a = rand(Math.PI * 2), v = rand(8, 40); parts.push({ x: t[0], y: t[1], vx: Math.cos(a) * v + c.vx * 0.25, vy: Math.sin(a) * v + c.vy * 0.25, life: rand(0.4, 0.9), max: 0.9, kind: 'hoja', size: 2 }); }
+    sfxAt(t[0], t[1], v => sfx.burst(0.14, 0.14 * v, 3200));
+  });
   for (const [x, y, r] of ROUND) if (Math.abs(x - c.x) < R + r && Math.abs(y - c.y) < R + r) bump(x, y, r, false);
   for (const [x, y, r] of BIGTREES) if (Math.abs(x - c.x) < R + r && Math.abs(y - c.y) < R + r) bump(x, y, Math.min(16, r * 0.16), false);
 }
@@ -1869,6 +1964,12 @@ function carCircles(c) {
   const n = Math.max(2, Math.ceil(2 * d / (c.w * 0.8))), o = []; for (let i = 0; i <= n; i++) { const t = d - 2 * d * i / n; o.push([c.x + fx * t, c.y + fy * t]); }
   return o;
 }
+// Al auto del jugador el roce no lo rompe (cuenta lo que pasa de 35) y un mismo choque se cobra una sola vez, no en cada rebote
+function golpeAuto(c, v, k) {
+  if (c !== player.car) { damageCar(c, v * k); return; }
+  if (simT < (c.golpeT || 0)) return;
+  c.golpeT = simT + 0.6; damageCar(c, (v - 35) * k);
+}
 const massOf = c => c.type === 'moto' ? 0.35 : c.l > 40 ? 5 : c.l > 28 ? 2.6 : c.type === 'pickup' ? 1.25 : 1;
 function collideCars(a, b) {
   if (!sameLevel(a, b)) return;
@@ -1879,6 +1980,7 @@ function collideCars(a, b) {
     if (ov > best) { best = ov; bn = d > 0.001 ? [dx / d, dy / d] : [1, 0]; }
   }
   if (!bn) return;
+  if (a === player.car && !b.cop) b.culpa = simT;
   if (b.mode === 'ai') toPhys(b);
   if (a.mode === 'ai') toPhys(a);
   const ma = massOf(a), mb = massOf(b), ka = mb / (ma + mb), kb = ma / (ma + mb);
@@ -1893,7 +1995,7 @@ function collideCars(a, b) {
     const side = Math.sign((b.x - a.x) * Math.sin(b.a) - (b.y - a.y) * Math.cos(b.a)) || 1;
     b.spin = clamp(b.spin + side * j * kb * 0.02, -5, 5); a.spin = clamp(a.spin - side * j * ka * 0.01, -5, 5);
     if (-vrel > 35) {
-      damageCar(a, -vrel * 0.12); damageCar(b, -vrel * 0.14);
+      golpeAuto(a, -vrel, 0.12); golpeAuto(b, -vrel, 0.14);
       sfxAt(a.x, a.y, v => sfx.burst(0.3, 0.5 * v, 800));
       sparks((a.x + b.x) / 2, (a.y + b.y) / 2, 8);
       if (a === player.car || b === player.car) shake = Math.min(0.4, -vrel / 300);
@@ -2158,18 +2260,40 @@ function spawnAI() {
 }
 
 // ---- Autos estacionados a lo largo de las calles (se crean una vez)
+// Se decide todo al arrancar, pero cada auto existe recién cuando el jugador anda cerca; si nadie lo tocó, al alejarse se guarda.
+const PARKED = new Map(), PKC = 768;
 function parkCars() {
   const r = rng(1234), busy = new Set(); for (const q of ROUTES) for (const e of q.edges) busy.add(e); // no se estaciona sobre el recorrido de un colectivo
+  const put = (x, y, a) => { const k = Math.floor(y / PKC) * 4096 + Math.floor(x / PKC); let l = PARKED.get(k); if (!l) PARKED.set(k, l = []); l.push({ x, y, a, type: randomType(false), color: pick(CAR_COLORS), car: null, gone: false }); };
   for (const e of DRIVE_EDGES) {
+    const av = AVE.get(e);
+    if (av && av[1] > av[0] * 1.3) { // colectora: se estaciona en fila del lado de las casas
+      const a = ea[e], off = av[1] - 6; for (let s = 34; s < elen[e] - 34; s += 27 + r() * 10) if (r() < 0.45) put(nx[a] + edx[e] * s - edy[e] * off, ny[a] + edy[e] * s + edx[e] * off, Math.atan2(edy[e], edx[e]));
+      continue;
+    }
     if (busy.has(e) || busy.has(out[eb[e]].find(i => eb[i] === ea[e]))) { r(); continue; }
     if (elen[e] < 90 || r() > 0.3 || ((ef[e] & 2) && ea[e] > eb[e])) continue;
     if (deg(ea[e]) > 2 && elen[e] < 120) continue;
     laneInfo(e);
     if (ehalf[e] < ((ef[e] & 4) ? 36 : (ef[e] & 2) ? 34 : 26)) continue; // que quede lugar para pasar
     const s = 30 + r() * (elen[e] - 60), a = ea[e], off = epark[e];
-    const x = nx[a] + edx[e] * s - edy[e] * off, y = ny[a] + edy[e] * s + edx[e] * off;
-    const car = makeCar(x, y, Math.atan2(edy[e], edx[e]));
-    if (carHits(x, y, car.a, car) || cars.some(o => o !== car && dist2(o.x, o.y, x, y) < 30 * 30)) cars.pop();
+    put(nx[a] + edx[e] * s - edy[e] * off, ny[a] + edy[e] * s + edx[e] * off, Math.atan2(edy[e], edx[e]));
+  }
+  for (const q of MD.playones || []) put((q[0] + 0.5) * TS, (q[1] + 0.5) * TS, q[2]); // bajo las medias sombras
+  streamParked();
+}
+function streamParked() {
+  const R0 = 1500, R1 = 2300;
+  for (let gy = Math.floor((cam.y - R1 - PKC) / PKC); gy <= Math.floor((cam.y + R1 + PKC) / PKC); gy++) for (let gx = Math.floor((cam.x - R1 - PKC) / PKC); gx <= Math.floor((cam.x + R1 + PKC) / PKC); gx++) for (const q of PARKED.get(gy * 4096 + gx) || []) {
+    if (q.gone || q.car) continue; const d = dist2(q.x, q.y, cam.x, cam.y); if (d > R0 * R0) continue;
+    const c = makeCar(q.x, q.y, q.a, { type: q.type, color: q.color });
+    if (carHits(q.x, q.y, q.a, c) || cars.some(o => o !== c && Math.abs(o.x - q.x) < 24 && Math.abs(o.y - q.y) < 24 && dist2(o.x, o.y, q.x, q.y) < 24 * 24)) { cars.pop(); if (!d) q.gone = true; continue; }
+    q.car = c; c.parked = q;
+  }
+  for (let i = cars.length - 1; i >= 0; i--) {
+    const c = cars[i], q = c.parked; if (!q) continue;
+    if (c === player.car || dist2(c.x, c.y, q.x, q.y) > 9 || c.hp < 100 || c.mode !== 'phys') { q.gone = true; c.parked = null; continue; } // lo usaron o lo chocaron: queda suelto
+    if (dist2(c.x, c.y, cam.x, cam.y) > R1 * R1) { q.car = null; cars.splice(i, 1); }
   }
 }
 
@@ -2217,7 +2341,7 @@ function spawnPed() {
   for (let tries = 0; tries < 30; tries++) {
     const a = rand(Math.PI * 2), d = rand(420, 820), x = cam.x + Math.cos(a) * d, y = cam.y + Math.sin(a) * d;
     const t = tileAtPx(x, y);
-    if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH) continue;
+    if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH || t === T_PATH && window.ZONAS && window.ZONAS.ocupa(x, y)) continue;
     if (visible(x, y, 40)) continue;
     const tx = Math.floor(x / TS), ty = Math.floor(y / TS);
     makePed((tx + 0.5) * TS, (ty + 0.5) * TS); return;
@@ -2255,7 +2379,7 @@ function carHitsPeople(c) {
   const fx = Math.cos(c.a), fy = Math.sin(c.a);
   const inside = (x, y) => { const dx = x - c.x, dy = y - c.y, lx = dx * fx + dy * fy, ly = -dx * fy + dy * fx; return Math.abs(lx) < c.l / 2 + 2 && Math.abs(ly) < c.w / 2 + 2; };
   for (const p of peds) if (!p.dead && lvl(p) && dist2(p.x, p.y, c.x, c.y) < 400 && inside(p.x, p.y)) { killPed(p, c === player.car); alertPeds(p.x, p.y, 120); }
-  if (!player.car && !player.dead && lvl(player) && sp > 60 && dist2(player.x, player.y, c.x, c.y) < 400 && inside(player.x, player.y)) killPlayer();
+  if (!player.car && !player.dead && lvl(player) && sp > 60 && dist2(player.x, player.y, c.x, c.y) < 400 && inside(player.x, player.y) && simT > (player.golpeT || 0)) { player.golpeT = simT + 1.2; herir(clamp(sp * 0.4, 25, 60)); }
 }
 
 // ============================================================ ARMAS Y PARTÍCULAS
@@ -2297,6 +2421,11 @@ function cycleWeapon(dir) {
     if (player.ammo[WEAPONS[k].id] > 0) { player.weapon = k; return; }
   }
 }
+// lastima al jugador a pie; de un solo golpe con la vida llena no se muere
+function herir(d) {
+  player.hp -= d; splat(player.x, player.y, 4); shake = Math.max(shake, 0.15);
+  if (player.hp <= 0) killPlayer();
+}
 function updateBullets(dt) {
   for (const b of bullets) {
     b.life -= dt;
@@ -2307,14 +2436,14 @@ function updateBullets(dt) {
       for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < 25) { killPed(p, b.owner === 'player'); b.life = 0; break; }
       if (b.life <= 0) break;
       if (b.owner !== 'player' && !player.car && !player.dead && dist2(player.x, player.y, b.x, b.y) < 25) {
-        player.hp -= b.dmg; b.life = 0; splat(player.x, player.y, 4); shake = 0.15;
-        if (player.hp <= 0) killPlayer();
+        b.life = 0; herir(b.dmg);
         break;
       }
       for (const c of cars) {
         if (dist2(c.x, c.y, b.x, b.y) > 196) continue;
         const fx = Math.cos(c.a), fy = Math.sin(c.a), dx = b.x - c.x, dy = b.y - c.y;
         if (Math.abs(dx * fx + dy * fy) < c.l / 2 && Math.abs(-dx * fy + dy * fx) < c.w / 2) {
+          if (b.owner === 'player') c.culpa = simT;
           damageCar(c, b.dmg); sparks(b.x, b.y, 4); b.life = 0;
           if (c.cop && b.owner === 'player') crime(0.4);
           sfxAt(b.x, b.y, v => sfx.blip(900, 0.04, 0.06 * v)); break;
@@ -2342,9 +2471,10 @@ const PICK_TYPES = [
 function placePickups() {
   const r = rng(99);
   let n = 0, tries = 0;
-  while (n < 90 && tries++ < 20000) {
-    const tx = Math.floor(r() * W), ty = Math.floor(r() * H), t = tileAt(tx, ty);
-    if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH) continue;
+  const [Cx, Cy, Cw, Ch] = MD.centro || [0, 0, W, H], tot = MD.centro ? 170 : 90;
+  while (n < tot && tries++ < 20000) { // 90 en el centro y el resto por toda la zona
+    const tx = Math.floor(n < 90 ? Cx + r() * Cw : r() * W), ty = Math.floor(n < 90 ? Cy + r() * Ch : r() * H), t = tileAt(tx, ty);
+    if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH ) continue;
     pickups.push({ x: (tx + 0.5) * TS, y: (ty + 0.5) * TS, type: PICK_TYPES[n % 3], respawn: 0 }); n++;
   }
   // una caja de UZI cerquita del inicio para arrancar con todo
@@ -2358,7 +2488,7 @@ function placePickups() {
 // Nivel de búsqueda: el "calor" sube con cada delito; las estrellas salen de estos umbrales.
 const THRESH = [1, 4, 9, 16, 25];
 const COPS_PER_LEVEL = [0, 1, 2, 3, 5, 7];
-let heat = 0, evadeT = 0, arresting = false, copSpawnT = 0;
+let heat = 0, evadeT = 0, arresting = false, copSpawnT = 0, ventajaT = 0;
 const wantedLevel = () => THRESH.filter(t => heat >= t).length;
 function crime(n) {
   if (player.dead) return;
@@ -2505,17 +2635,19 @@ function clearPolice() {
   for (let i = peds.length - 1; i >= 0; i--) if (peds[i].cop) peds.splice(i, 1);
   sfx.siren(0);
 }
+const EVADE = 6;
 function updatePolice(dt) {
   const lv = wantedLevel();
-  if (arresting && !player.dead) { player.arrestT += dt; if (player.arrestT > (player.car ? 1.2 : 0.7)) bust(); }
+  if (arresting && !player.dead) { player.arrestT += dt; if (player.arrestT > (player.car ? 2 : 1)) bust(); }
   else player.arrestT = 0;
-  // para perderlos: 8 segundos sin ningún policía cerca baja una estrella
+  // para perderlos: 6 segundos sin ningún policía cerca baja una estrella
   if (lv > 0 && !player.dead) {
     let seen = false;
-    for (const c of cars) if (c.mode === 'cop' && dist2(c.x, c.y, player.x, player.y) < 420 * 420) { seen = true; break; }
+    for (const c of cars) if (c.mode === 'cop' && dist2(c.x, c.y, player.x, player.y) < 360 * 360) { seen = true; break; }
     if (!seen) for (const p of peds) if (p.cop && p.chase && !p.dead && dist2(p.x, p.y, player.x, player.y) < 320 * 320) { seen = true; break; }
-    evadeT = seen ? 0 : evadeT + dt;
-    if (evadeT > 8) { heat = lv > 1 ? THRESH[lv - 2] : 0; evadeT = 0; showMsg(lv > 1 ? 'BAJÓ LA PERSECUCIÓN' : '¡LOS PERDISTE!', 2); }
+    if (ventajaT > 0) seen = true; // la ventaja inicial no cuenta como escaparse
+    ventajaT -= dt; evadeT = seen ? 0 : evadeT + dt;
+    if (evadeT > EVADE) { heat = lv > 1 ? THRESH[lv - 2] : 0; evadeT = 0; showMsg(lv > 1 ? 'BAJÓ LA PERSECUCIÓN' : '¡LOS PERDISTE!', 2); }
   }
   copSpawnT -= dt;
   if (lv > 0 && copSpawnT <= 0 && !player.dead) {
@@ -2551,7 +2683,7 @@ function reviveSpots() {
 }
 function respawn() {
   const b = player.busted, at = reviveSpots()[b ? 'comisaria' : 'hospital'].reduce((m, q) => !m || dist2(q.x, q.y, player.x, player.y) < dist2(m.x, m.y, player.x, player.y) ? q : m, null);
-  player.dead = false; player.hp = 100; player.car = null; player.x = at.x; player.y = at.y; player.z = 0; player.onBridge = false; player.a = Math.PI / 2;
+  player.dead = false; player.hp = 100; player.car = null; player.x = at.x; player.y = at.y; player.z = 0; player.para = null; player.onBridge = false; player.a = Math.PI / 2;
   if (b) { player.ammo = { pistola: Infinity, uzi: 0, escopeta: 0 }; player.weapon = 0; }  // en la comisaría te sacan las armas
   else for (const k of ['uzi', 'escopeta']) player.ammo[k] = Math.floor(player.ammo[k] / 2);
   if (player.ammo[WEAPONS[player.weapon].id] <= 0) player.weapon = 0;
@@ -2565,7 +2697,8 @@ function tryEnterExit() {
   for (const f of HOOKS.interact) if (f(player.car)) return;
   if (player.car) {
     const c = player.car;
-    if (Math.hypot(c.vx, c.vy) > 55) { showMsg('FRENÁ PARA BAJAR', 1); return; }
+    if (c.fly && c.z > 0.5 && window.AVION.saltar(c)) return;
+    if (Math.hypot(c.vx, c.vy) > 55 && !(c.burn > 0)) { showMsg('FRENÁ PARA BAJAR', 1); return; } // si se prende fuego, se puede saltar
     const lx = Math.sin(c.a), ly = -Math.cos(c.a);
     for (const [s, f] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const px = c.x + lx * s * (c.w / 2 + 6) + Math.cos(c.a) * f * (c.l / 2 + 6);
@@ -2593,6 +2726,7 @@ function tryEnterExit() {
 function updatePlayer(dt) {
   if (player.dead) { player.deadT -= dt; if (player.deadT <= 0) respawn(); return; }
   const L = down('ArrowLeft', 'KeyA'), R = down('ArrowRight', 'KeyD'), U = down('ArrowUp', 'KeyW'), D = down('ArrowDown', 'KeyS');
+  if (player.para) { const S = STICK.on ? STICK : null; window.AVION.caer(dt, S ? S.x : (R ? 1 : 0) - (L ? 1 : 0), S ? S.y : (D ? 1 : 0) - (U ? 1 : 0)); return; }
   if (hit('Enter', 'KeyF', 'NumpadEnter')) tryEnterExit();
   // joystick táctil (touch.js): se va hacia donde apunta el stick, en vez de girar como tanque
   const S = STICK.on && Math.hypot(STICK.x, STICK.y) > 0.3 ? STICK : null;
@@ -2600,7 +2734,10 @@ function updatePlayer(dt) {
   if (player.car) {
     const c = player.car;
     if (hit('KeyB')) { sfx.blip(392, 0.28, 0.12); sfx.blip(494, 0.28, 0.1); for (const o of NEARC) if (o.mode === 'ai' && dist2(o.x, o.y, c.x, c.y) < 90 * 90) o.stuck += 1; for (const p of peds) if (!p.dead && !p.cop && dist2(p.x, p.y, c.x + Math.cos(c.a) * 40, c.y + Math.sin(c.a) * 40) < 45 * 45) scare(p, c.x, c.y, 1.6); for (const f of HOOKS.horn) f(c); }
-    if (S) {
+    if (c.fly) {
+      const up = down('Space', 'KeyE'), dn = down('ShiftLeft', 'ShiftRight', 'KeyQ');
+      carPhysics(c, dt, S ? { thr: Math.abs(sDiff) < 2.2, brk: Math.abs(sDiff) >= 2.2 && c.z < 1, steer: clamp(sDiff * 2, -1, 1), up, down: dn } : { thr: U, brk: D, steer: (R ? 1 : 0) - (L ? 1 : 0), up, down: dn });
+    } else if (S) {
       const back = Math.abs(sDiff) > 2.2; // apuntando para atrás: marcha atrás
       carPhysics(c, dt, { thr: !back, brk: back, steer: back ? 0 : clamp(sDiff * 2.2, -1, 1), hb: down('Space') });
     } else
@@ -2624,7 +2761,11 @@ function updatePlayer(dt) {
   const fx = mxv, fy = myv;
   const r = 3, free = (x, y) => (player.onBridge && player.z > 6) || !solidPx(x - r, y - r) && !solidPx(x + r, y - r) && !solidPx(x - r, y + r) && !solidPx(x + r, y + r);
   const mx = player.x + fx * spd * dt, my = player.y + fy * spd * dt;
-  treesNear(player.x, player.y, 12, t => { const dx = player.x - t[0], dy = player.y - t[1], d = Math.hypot(dx, dy); if (d < 4.6 && d > 0.01 && free(t[0] + dx / d * 4.6, t[1] + dy / d * 4.6)) { player.x = t[0] + dx / d * 4.6; player.y = t[1] + dy / d * 4.6; } });
+  treesNear(player.x, player.y, 12, t => { const dx = player.x - t[0], dy = player.y - t[1], d = Math.hypot(dx, dy), q = arbolDuro(t) ? 4.6 : 2.6;
+    if (d >= q || d < 0.01) return;
+    // de frente al tronco no se queda clavado: se corre de costado, para el lado que ya venía
+    const k = fx * dy - fy * dx > 0 ? 1 : -1, nx2 = t[0] + dx / d * q - fy * k * spd * dt * 0.7, ny2 = t[1] + dy / d * q + fx * k * spd * dt * 0.7;
+    if (free(nx2, ny2)) { player.x = nx2; player.y = ny2; } });
   if (free(mx, player.y)) player.x = mx;
   if (free(player.x, my)) player.y = my;
   pushOutOfCars(player, 3);
@@ -2648,7 +2789,7 @@ addEventListener('keydown', e => {
   if (!keys[e.code]) pressed[e.code] = true;
   keys[e.code] = true;
   if (state === 'title' && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) { startGame(); pressed[e.code] = false; }
-  else if (e.code === 'KeyM' && state === 'play') { showBig = !showBig; bigEl.style.display = showBig ? 'block' : 'none'; if (showBig) drawBigMap(); }
+  else if (e.code === 'KeyM' && state === 'play') { showBig = !showBig ? 1 : showBig === 1 && MD.despl ? 2 : false; bigEl.style.display = showBig ? 'block' : 'none'; if (showBig) drawBigMap(); }
   else if (e.code === 'KeyN') { const m = sfx.toggle(); showMsg(m ? 'SONIDO OFF' : 'SONIDO ON', 1); }
   else if (e.code === 'KeyH' && state === 'play') { titleEl.style.display = titleEl.style.display === 'none' ? 'flex' : 'none'; titleEl.querySelector('.start').textContent = 'H PARA VOLVER AL JUEGO'; }
 });
@@ -2728,21 +2869,26 @@ function updateHud(dt) {
   hud.wanted.classList.toggle('chase', lv > 0 && evadeT < 3);
   const w = WEAPONS[player.weapon], am = player.ammo[w.id];
   const hearts = '♥'.repeat(clamp(Math.ceil(player.hp / 25), 0, 4));
-  setHud('weapon', player.car ? `<span style="color:#ff4f6f">${hearts}</span><br>AUTO ${Math.max(0, Math.round(player.car.hp))}%`
+  setHud('weapon', player.car ? `<span style="color:#ff4f6f">${hearts}</span><br><span${player.car.hp < 35 ? ' style="color:#ff4f6f"' : ''}>${player.car.fly ? 'AVIÓN' : 'AUTO'} ${Math.max(0, Math.round(player.car.hp))}%</span>`
     : `<span style="color:#ff4f6f">${hearts}</span><br>${w.name} ${am === Infinity ? '∞' : am}`);
-  setHud('speed', player.car ? Math.round(Math.abs(player.car.vf) * 0.675) + ' KM/H' : '');
+  setHud('speed', player.car && !player.car.fly ? Math.round(Math.abs(player.car.vf) * 0.675) + ' KM/H' : '');
 }
+let GPS = null; // camino al objetivo: lo calcula missions.js
 const MSC = 2; // el minimapa se dibuja al doble de resolución
 function drawMini() {
   const S = 120, tx = player.x / TS, ty = player.y / TS, g = mctx;
   if (mini.width !== S * MSC) { mini.width = mini.height = S * MSC; }
   g.setTransform(MSC, 0, 0, MSC, 0, 0); g.imageSmoothingEnabled = false;
-  g.fillStyle = '#2a5aa8'; g.fillRect(0, 0, S, S); g.drawImage(mapImg, S / 2 - tx, S / 2 - ty);
+  g.fillStyle = '#2a5aa8'; g.fillRect(0, 0, S, S); miniAt(tx, ty); g.drawImage(miniImg, S / 2 - tx + miniX, S / 2 - ty + miniY);
   const at = (x, y) => [x / TS - tx + S / 2, y / TS - ty + S / 2], inn = p => p[0] > -3 && p[1] > -3 && p[0] < S + 3 && p[1] < S + 3;
   g.fillStyle = '#f0e8c8'; for (const c of NEARC) if (c.mode === 'ai') { const p = at(c.x, c.y); if (inn(p)) g.fillRect(p[0] - 0.75, p[1] - 0.75, 1.5, 1.5); }
   const blink = (performance.now() / 250 | 0) % 2;
   g.font = '700 6px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const i of ICONS) { const p = at(i.x, i.y); if (!inn(p)) continue; g.fillStyle = '#10131c'; g.beginPath(); g.arc(p[0], p[1], 4.4, 0, 7); g.fill(); g.fillStyle = i.color; g.beginPath(); g.arc(p[0], p[1], 3.6, 0, 7); g.fill(); g.fillStyle = '#10131c'; g.fillText(i.ch, p[0], p[1] + 0.4); }
+  if (GPS && GPS.length > 1) {
+    g.lineJoin = g.lineCap = 'round'; g.beginPath(); for (const q of GPS) { const p = at(q[0], q[1]); g.lineTo(p[0], p[1]); }
+    g.strokeStyle = '#10131c'; g.lineWidth = 3.4; g.stroke(); g.strokeStyle = '#ffd030'; g.lineWidth = 1.9; g.stroke();
+  }
   for (const c of cars) if (c.cop && c.mode === 'cop') { const p = at(c.x, c.y); if (inn(p)) { g.fillStyle = blink ? '#ff2a2a' : '#3a70ff'; g.beginPath(); g.arc(p[0], p[1], 2.2, 0, 7); g.fill(); } }
   for (const m of MARKERS) { // objetivos de misión (en el borde si quedan lejos)
     let [x, y] = at(m.x, m.y); const k = Math.max(Math.abs(x - S / 2), Math.abs(y - S / 2)) / (S / 2 - 4);
@@ -2757,11 +2903,14 @@ function drawBigMap() {
   const dpr = devicePixelRatio || 1;
   bigEl.width = innerWidth * dpr; bigEl.height = innerHeight * dpr;
   const g = bigEl.getContext('2d'); g.imageSmoothingEnabled = false;
-  const s = Math.min(bigEl.width / W, bigEl.height / H) * 0.95, ox = (bigEl.width - W * s) / 2, oy = (bigEl.height - H * s) / 2;
-  g.drawImage(mapImg, ox, oy, W * s, H * s);
+  // el centro solo, o toda la zona hasta Santa Ana (M pasa de uno a otro)
+  const all = showBig === 2 || !MD.despl, v = all ? [0, 0, W, H] : [clamp(player.x / TS - 1500, 0, W - 3000), clamp(player.y / TS - 950, 0, H - 1900), 3000, 1900];
+  const s = Math.min(bigEl.width / v[2], bigEl.height / v[3]) * 0.95, ox = (bigEl.width - v[2] * s) / 2 - v[0] * s, oy = (bigEl.height - v[3] * s) / 2 - v[1] * s;
+  g.fillStyle = '#16202e'; g.fillRect(0, 0, bigEl.width, bigEl.height); g.save(); g.beginPath(); g.rect(ox + v[0] * s, oy + v[1] * s, v[2] * s, v[3] * s); g.clip();
+  g.imageSmoothingEnabled = true; g.drawImage(bigMapImg(), ox, oy, W * s, H * s);
   g.font = `600 ${Math.round(11 * dpr)}px Fredoka, system-ui, sans-serif`; g.textAlign = 'center';
   for (const [name, x, y] of MD.places) {
-    if (!/^(Plaza|Parque|Hospital|Catedral|Iglesia|Universidad)/.test(name)) continue;
+    if (!(all ? /^(Aeropuerto|Corsódromo|Cementerio|Shopping|Santa Ana|Plaza 25|Laguna|Puente)/ : /^(Plaza|Parque|Hospital|Catedral|Iglesia|Universidad|Aeropuerto|Corsódromo|Cementerio|Shopping|Santa Ana|Laguna)/).test(name)) continue;
     g.fillStyle = '#000'; g.fillText(name, ox + x * s + 1, oy + y * s + 1);
     g.fillStyle = '#f4f0d8'; g.fillText(name, ox + x * s, oy + y * s);
   }
@@ -2770,10 +2919,11 @@ function drawBigMap() {
   const px = ox + player.x / TS * s, py = oy + player.y / TS * s;
   g.fillStyle = '#ff4060'; g.beginPath(); g.arc(px, py, 6 * dpr, 0, Math.PI * 2); g.fill();
   g.strokeStyle = '#fff'; g.lineWidth = 2 * dpr; g.stroke();
+  g.restore(); g.textAlign = 'center';
   g.font = `${Math.round(16 * dpr)}px Fredoka, system-ui, sans-serif`; g.fillStyle = '#f0c030';
   g.fillText('CORRIENTES', bigEl.width / 2, 34 * dpr);
   g.font = `600 ${Math.round(11 * dpr)}px Fredoka, system-ui, sans-serif`; g.fillStyle = '#f4f0d8';
-  g.fillText('M PARA VOLVER · Mapa © OpenStreetMap contributors · Edificios © Microsoft (ODbL) · Alturas: Google Open Buildings (CC BY 4.0)', bigEl.width / 2, bigEl.height - 14 * dpr);
+  g.fillText((all ? 'M PARA VOLVER ·' : 'M PARA VER HASTA SANTA ANA ·') + ' Mapa © OpenStreetMap contributors · Edificios © Microsoft (ODbL) · Google Open Buildings (CC BY 4.0)', bigEl.width / 2, bigEl.height - 14 * dpr);
 }
 
 // ============================================================ RENDER
@@ -2801,8 +2951,9 @@ function prefetchChunk(ox, oy, bw, bh) {
   // arma de a un chunk por cuadro alrededor de la vista, antes de que haga falta; primero los que quedan
   // hacia donde va el jugador (adelanta ~2 s de viaje), así manejando rápido no aparecen de golpe
   const vx = player.car ? player.car.vx : player.vx || 0, vy = player.car ? player.car.vy : player.vy || 0;
-  const ax = clamp(vx * 2, -CPX * 2, CPX * 2), ay = clamp(vy * 2, -CPX * 2, CPX * 2);
-  const m = CPX * 0.75, c0x = Math.floor((ox - m + Math.min(0, ax)) / CPX), c1x = Math.floor((ox + bw + m + Math.max(0, ax)) / CPX);
+  const alto = player.car && player.car.z > 60, lim = CPX * (alto ? 1.1 : 2); // en vuelo ya se ve mucho: menos margen, o el caché no alcanza
+  const ax = clamp(vx * 2, -lim, lim), ay = clamp(vy * 2, -lim, lim);
+  const m = CPX * (alto ? 0.3 : 0.75), c0x = Math.floor((ox - m + Math.min(0, ax)) / CPX), c1x = Math.floor((ox + bw + m + Math.max(0, ax)) / CPX);
   const c0y = Math.floor((oy - m + Math.min(0, ay)) / CPX), c1y = Math.floor((oy + bh + m + Math.max(0, ay)) / CPX);
   const mx = (ox + bw / 2) / CPX - 0.5, my = (oy + bh / 2) / CPX - 0.5;
   let best = null, bd = Infinity;
@@ -2884,12 +3035,13 @@ function drawFX(ox, oy, bw, bh, clear) {
     if (p.kind === 'fire') bctx.fillStyle = FIRE_COL[Math.floor(f * 4)];
     else if (p.kind === 'smoke') bctx.fillStyle = `rgba(60,56,60,${0.55 * f})`;
     else if (p.kind === 'flash') bctx.fillStyle = '#fff6a0';
+    else if (p.kind === 'hoja') bctx.fillStyle = f > 0.5 ? '#6fae4a' : '#4c8436';
     else bctx.fillStyle = f > 0.5 ? '#fff6c0' : '#f0a030';
     const s = p.kind === 'smoke' ? Math.round(p.size + (1 - f) * 5) : p.size;
     bctx.fillRect(Math.round(p.x - ox - s / 2), Math.round(p.y - oy - s / 2), s, s);
   }
   // indicador del jugador cuando está en auto (flechita parpadeante tipo arcade)
-  if (player.car && (frameNo >> 4) % 2) {
+  if (player.car && !player.car.fly && (frameNo >> 4) % 2) {
     bctx.fillStyle = '#f0c030';
     const x = Math.round(player.car.x - ox), y = Math.round(player.car.y - oy) - 20;
     bctx.fillRect(x - 2, y, 5, 1); bctx.fillRect(x - 1, y + 1, 3, 1); bctx.fillRect(x, y + 2, 1, 1);
@@ -2904,15 +3056,15 @@ function update(dt) {
   NEARC = cars.filter(c => dist2(c.x, c.y, cam.x, cam.y) < 1500 * 1500);
   for (const f of HOOKS.update) f(dt);
   updatePlayer(dt);
-  if (!player.car) updateZ(player);
+  if (!player.car && !player.para) updateZ(player);
   for (const p of peds) updateZ(p);
   for (const c of cars) {
     const near = dist2(c.x, c.y, cam.x, cam.y) < 1400 * 1400;
-    if (near) updateZ(c);
+    if (near && !c.fly) updateZ(c);
     if (c.mode === 'ai') updateAI(c, dt);
     else if (c.mode === 'cop') updateCopCar(c, dt);
     else if (c.mode === 'phys' && near) {
-      if (Math.abs(c.vx) + Math.abs(c.vy) + Math.abs(c.spin) > 0.5) carPhysics(c, dt, null);
+      if (Math.abs(c.vx) + Math.abs(c.vy) + Math.abs(c.spin) > 0.5 || c.fly && c.z > 0) carPhysics(c, dt, null);
       resumeAI(c, dt);
     }
     if (c.burn > 0) {
@@ -2927,7 +3079,7 @@ function update(dt) {
   // choques entre autos (al menos uno en movimiento libre)
   for (let i = 0; i < cars.length; i++) {
     const a = cars[i];
-    if (a.mode === 'ai' || Math.abs(a.vx) + Math.abs(a.vy) < 3) continue;
+    if (a.mode === 'ai' || Math.abs(a.vx) + Math.abs(a.vy) < 3 || a.fly && a.z > 20) continue;
     for (let j = 0; j < cars.length; j++) {
       const b = cars[j];
       if (b === a || dist2(a.x, a.y, b.x, b.y) > ((a.l + b.l) / 2 + 6) ** 2) continue;
@@ -2948,8 +3100,8 @@ function update(dt) {
   const tx = player.x + (player.car ? player.car.vx * 0.5 : 0), ty = player.y + (player.car ? player.car.vy * 0.5 : 0);
   cam.x += (tx - cam.x) * Math.min(1, dt * 4); cam.y += (ty - cam.y) * Math.min(1, dt * 4);
   // se aleja recién desde ~50 px/s, con curva suave y un tope: las motos casi no alejan (se veían diminutas)
-  const pc = player.car, zFar = !pc ? 1 : pc.type === 'moto' ? 0.88 : pc.l > 40 ? 0.74 : 0.8;
-  const zu = clamp((sp - 50) / 130, 0, 1), zt = (window.Chipa && Chipa.near && Chipa.near() ? 1.3 : 1) - (1 - zFar) * zu * zu * (3 - 2 * zu);
+  const pc = player.car, zFar = !pc ? 1 : pc.fly ? (pc.z > 8 ? 0.62 : pc.type === 'jet' ? 0.62 : 0.78) : pc.type === 'moto' ? 0.88 : pc.l > 40 ? 0.74 : 0.8;
+  const zu = clamp((sp - 50) / 130, 0, 1), zt = (player.baile || window.Chipa && Chipa.near && Chipa.near() ? 1.3 : 1) - (1 - zFar) * zu * zu * (3 - 2 * zu);
   cam.zoom += (zt - cam.zoom) * Math.min(1, dt * (zt < cam.zoom ? 1.2 : 0.7));
   if (shake > 0) shake -= dt;
   manageT -= dt;
@@ -2965,6 +3117,7 @@ function update(dt) {
       const q = peds[i];
       if (dist2(q.x, q.y, cam.x, cam.y) > 950 * 950 || (q.cop && !q.chase && !visible(q.x, q.y, 60))) peds.splice(i, 1);
     }
+    streamParked();
     let ai = 0; for (const c of cars) if (c.mode === 'ai' && !c.isBus) ai++;
     for (let k = 0; k < 4 && ai < AI_TARGET; k++, ai++) spawnAI();
     let alive = 0; for (const p of peds) if (!p.dead) alive++;
@@ -3069,7 +3222,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
   step: n => { for (let i = 0; i < n; i++) { update(STEP); for (const k in pressed) pressed[k] = false; } } };
 // API pública para los módulos (ver el comentario de "API PARA MÓDULOS")
 {
-  const [S0, W0, N0, E0] = MD.bbox, MX0 = Math.cos((S0 + N0) / 2 * Math.PI / 180) * 111320, MY0 = 110574, TM = MD.tileMeters;
+  const [S0, W0, N0, E0] = MD.bbox, MX0 = Math.cos((MD.lat0 || (S0 + N0) / 2) * Math.PI / 180) * 111320, MY0 = 110574, TM = MD.tileMeters;
   window.Chipa = {
     hooks: HOOKS, markers: MARKERS, stick: STICK,
     get modal() { return MODAL; },
@@ -3082,6 +3235,9 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     player, cars, peds, cam, MD, TS, VTYPE, CAR_COLORS, WEAPONS, BLD, POLES, LIGHTS,
     graph: { nx, ny, ea, eb, ef, edx, edy, elen, out, DRIVE_EDGES },
     tileAt, tileAtPx, solidPx, SOLID, T: { BLOCK: T_BLOCK, ROAD: T_ROAD, SIDE: T_SIDE, GRASS: T_GRASS, WATER: T_WATER, PARK: T_PARK, MEDIAN: T_MEDIAN },
+    // policía: evade = de 0 a 1, cuánto falta para que baje una estrella; ventaja(s) = tardan s segundos en aparecer
+    get evade() { return evadeT / EVADE; }, ventaja(s) { copSpawnT = Math.max(copSpawnT, s); ventajaT = s + 3; },
+    get gps() { return GPS; }, set gps(l) { GPS = l; }, // camino al objetivo en el minimapa: [[x, y], …] en px, o null
     makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,
     carSprite, busSprite, sportSprite, motoSprite, pedSprites, randomOutfit,
     nearestDriveEdge, nearestNode, findPath, streetName, lanePoint, laneInfo,

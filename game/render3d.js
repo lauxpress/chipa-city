@@ -198,7 +198,7 @@ window.createRender3D = function (G) {
     // aA: posición y alcance · aB: color e intensidad ya multiplicados, y tipo (0 farol, 1 faro de auto) · aC: dirección, ancho relativo y altura
     vertexShader: `attribute vec4 aA, aB, aC; varying vec4 vA, vB, vC;
       void main() { vA = aA; vB = aB; vC = aC; vec2 c = aA.xy + (aB.w > 0.5 ? aC.xy * aA.w * 0.5 : vec2(0.0));
-        gl_Position = projectionMatrix * viewMatrix * vec4(c + position.xy * aA.w * (aB.w > 0.5 ? 0.75 : 1.12) + vec2(0.0, 10.0), 6.0, 1.0); }`,
+        gl_Position = projectionMatrix * viewMatrix * vec4(c + position.xy * aA.w * (aB.w > 0.5 ? 0.75 : 1.12) + vec2(0.0, 10.0), aA.z + 6.0, 1.0); }`,
     fragmentShader: `#include <packing>
       ${GLSL_WPOS} uniform vec2 uRes; varying vec4 vA, vB, vC;
       void main() {
@@ -327,12 +327,14 @@ window.createRender3D = function (G) {
     losa: hd(16, 16, g => { R(g, '#fff', 0, 0, 16, 16); const r = lcg(3); for (let i = 0; i < 40; i++) { g.fillStyle = r() < 0.6 ? 'rgba(0,0,0,.06)' : 'rgba(0,0,0,.03)'; g.fillRect(r() * 16, r() * 16, 0.6 + r() * 1.6, 0.6 + r() * 1.6); } }),
     membrana: hd(16, 16, g => { R(g, '#fff', 0, 0, 16, 16); R(g, '#dedede', 15.7, 0, 0.3, 16); R(g, '#e6e6e6', 0, 7.85, 16, 0.3); }),
   };
-  const DECK = cv(64, 32, g => {
-    R(g, '#76767c', 0, 0, 64, 32); const r = lcg(11);
-    for (let i = 0; i < 120; i++) R(g, r() < 0.5 ? '#828288' : '#6a6a70', Math.floor(r() * 64), Math.floor(r() * 32), 1, 1);
-    R(g, '#e8e8e8', 4, 0, 1, 32); R(g, '#e8e8e8', 59, 0, 1, 32);
-    R(g, '#e0c040', 31, 0, 2, 14);
-  });
+  const DECK = hd(64, 32, g => { // calzada con doble línea amarilla, banquina y vereda peatonal de cada lado
+    R(g, '#6c6d73', 0, 0, 64, 32); const r = lcg(11);
+    for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.07)'; g.fillRect(r() * 64, r() * 32, 0.5 + r() * 2.4, 0.5 + r() * 2.4); }
+    for (const x of [15.5, 25, 38, 47]) { g.fillStyle = 'rgba(0,0,0,.07)'; g.fillRect(x, 0, 3, 32); } // huellas
+    for (const x of [0, 56.5]) { R(g, '#b9b6ad', x, 0, 7.5, 32); for (let y = 0; y < 32; y += 4) R(g, '#9d9a92', x, y, 7.5, 0.25); }
+    R(g, '#ececec', 9.4, 0, 0.7, 32); R(g, '#ececec', 53.9, 0, 0.7, 32);
+    R(g, '#e6bc34', 31, 0, 0.6, 32); R(g, '#e6bc34', 32.5, 0, 0.6, 32); R(g, 'rgba(0,0,0,.35)', 0, 0, 64, 0.35);
+  }, 6);
   const rep = c => { const t = nearest(new T.CanvasTexture(c)); t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
   const smooth = c => { const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter;
     if (GL2) { t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); } else { t.minFilter = T.LinearFilter; t.generateMipmaps = false; }
@@ -373,7 +375,7 @@ window.createRender3D = function (G) {
   const facMat = k => mats[k] || (mats[k] = nightWin(new T.MeshLambertMaterial({ map: smooth(FAC[k].c), vertexColors: true, side: T.DoubleSide }), FAC[k].m, FAC[k].w, FACMOD[k] || 16));
   const roofMat = k => mats['r_' + k] || (mats['r_' + k] = seeThrough(new T.MeshLambertMaterial({ map: smooth(ROOFTEX[k]), vertexColors: true, side: T.DoubleSide })));
   const plainMat = seeThrough(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
-  const deckMat = new T.MeshLambertMaterial({ map: rep(DECK), side: T.DoubleSide });
+  const deckMat = new T.MeshLambertMaterial({ map: smooth(DECK), side: T.DoubleSide });
   const lineMat = new T.LineBasicMaterial({ vertexColors: true });
   const groundShadowMat = new T.MeshBasicMaterial({ color: 0x0a0018, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide });
 
@@ -566,6 +568,19 @@ window.createRender3D = function (G) {
     }
     obox(g, cx, cy, ux, uy, 1, 1, z0 + h, z0 + h + 6, [0.85, 0.85, 0.8], [0.6, 0.6, 0.58]); // linterna y cruz
   }
+  // techo de tejas para plantas con alas y patios: la altura en cada punto sale de la distancia al borde
+  function techoAlas(bd, h, rise, rc, g) {
+    const p = bd.pts, n = bd.n, D = 7, U = 1 / 16, cerca = (x, y) => { // [distancia, punto más próximo, lado]
+      let b = null; for (let k = 0, j = n - 1; k < n; j = k++) { const ax = p[2 * j], ay = p[2 * j + 1], ux = p[2 * k] - ax, uy = p[2 * k + 1] - ay, L = ux * ux + uy * uy || 1, t = Math.max(0, Math.min(1, ((x - ax) * ux + (y - ay) * uy) / L)), qx = ax + ux * t, qy = ay + uy * t, d = Math.hypot(x - qx, y - qy); if (!b || d < b[0]) b = [d, qx, qy, ux / Math.sqrt(L), uy / Math.sqrt(L)]; } return b; };
+    const nx = Math.ceil((bd.maxx - bd.minx) / D) + 1, ny = Math.ceil((bd.maxy - bd.miny) / D) + 1, V = [];
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = bd.minx + (i - 0.5) * D, y = bd.miny + (j - 0.5) * D, c = cerca(x, y), dentro = G.rectInside(bd, x, y, 0, 0); V.push(dentro ? [x, y, h + Math.min(rise, c[0] * 0.55), 1] : [c[1], c[2], h, 0]); }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const q = [V[j * (nx + 1) + i], V[j * (nx + 1) + i + 1], V[(j + 1) * (nx + 1) + i + 1], V[(j + 1) * (nx + 1) + i]]; if (!(q[0][3] || q[1][3] || q[2][3] || q[3][3])) continue;
+      const e = cerca((q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4), mx = (q[0][0] + q[2][0]) / 2 - e[1], my = (q[0][1] + q[2][1]) / 2 - e[2], l = Math.hypot(mx, my) || 1;
+      const c = mul(rc, 0.9 - 0.12 * (mx * 0.6 + my * 0.8) / l * -1), uv = q.map(v => [(v[0] * e[3] + v[1] * e[4]) * U, Math.abs((v[0] - e[1]) * -e[4] + (v[1] - e[2]) * e[3]) * U]);
+      quad4(g, q[0], q[1], q[2], q[3], c, uv);
+    }
+  }
   const STREETISH = t => !(t === TT.BLOCK || t === TT.OSMB || t === TT.YARD);
   function buildLandmark(bd, name, getG, lines) {
     const spec = LM[name], p = bd.pts, n = bd.n, h = spec.height * MPX, st = spec.storey * MPX;
@@ -578,6 +593,7 @@ window.createRender3D = function (G) {
     let trib = null;
     if (spec.tribuna) {
       let pc = [o.cx, o.cy], bestD = Infinity;
+      if (spec.tribuna.hacia) { pc = spec.tribuna.hacia.map(v => (v + 0.5) * TS); bestD = 0; } // punto fijado en la ficha
       for (const q of G.PROPS.pitches || []) {
         const x = ((q[0] + q[2] + q[4] + q[6]) / 4 + 0.5) * TS, y = ((q[1] + q[3] + q[5] + q[7]) / 4 + 0.5) * TS, d = Math.hypot(x - o.cx, y - o.cy);
         if (d < bestD) { bestD = d; pc = [x, y]; }
@@ -598,11 +614,17 @@ window.createRender3D = function (G) {
       quad4(fac, [ax, ay, z0], [bx, by, z0], [bx, by, zb], [ax, ay, za], [light, light, light], [[0, 0], [len / 48, 0], [len / 48, (zb - z0) / st], [0, (za - z0) / st]]);
       if (z0 > 0) quad4(plain, [ax, ay, z0], [bx, by, z0], [bx, by, z0 + 1], [ax, ay, z0 + 1], mul(wall, 0.5)); // canto inferior
     }
-    if (spec.roof.shape === 'gable') { // techo a dos aguas sobre el rectángulo, con el triángulo del frente
-      const rh = Math.min(o.lb * 0.7, 22), C = (sa, sb, z) => [o.cx + o.ax * o.la * sa + o.bx * o.lb * sb, o.cy + o.ay * o.la * sa + o.by * o.lb * sb, z];
+    // los faldones usan la textura de las casas y sobresalen como alero; sin roof.tex, los rojizos son de teja y el resto de chapa
+    const tex = spec.roof.tex || (rc[0] > rc[2] * 1.45 ? 'teja' : 'chapa'), techo = getG('r_' + tex), ale = 2.6;
+    const alero = (sa, sb) => [o.cx + o.ax * (o.la + ale * 0.4) * sa + o.bx * (o.lb + ale) * sb, o.cy + o.ay * (o.la + ale * 0.4) * sa + o.by * (o.lb + ale) * sb, h - ale * 0.25];
+    let area = 0; for (let k = 0, j = n - 1; k < n; j = k++) area += p[2 * j] * p[2 * k + 1] - p[2 * k] * p[2 * j + 1];
+    if (spec.roof.shape === 'hip' && Math.abs(area) / 2 < o.la * o.lb * 3.4) techoAlas(bd, h, spec.roof.rise || 14, rc, techo);
+    else if (spec.roof.shape === 'gable') { // techo a dos aguas sobre el rectángulo, con el triángulo del frente
+      const rh = Math.min(o.lb * 0.7, spec.roof.rise || 22), C = (sa, sb, z) => [o.cx + o.ax * o.la * sa + o.bx * o.lb * sb, o.cy + o.ay * o.la * sa + o.by * o.lb * sb, z];
       const R0 = [o.cx - o.ax * o.la, o.cy - o.ay * o.la, h + rh], R1 = [o.cx + o.ax * o.la, o.cy + o.ay * o.la, h + rh];
-      quad4(plain, C(-1, -1, h), C(1, -1, h), R1, R0, mul(rc, 0.95));
-      quad4(plain, C(1, 1, h), C(-1, 1, h), R0, R1, mul(rc, 0.72));
+      const sl = Math.hypot(o.lb, rh) / 16, U = o.la / 16, uv = [[-U, 0], [U, 0], [U, sl], [-U, sl]];
+      quad4(techo, alero(-1, -1), alero(1, -1), R1, R0, mul(rc, 1.02), uv);
+      quad4(techo, alero(1, 1), alero(-1, 1), R0, R1, mul(rc, 0.84), uv);
       tri3(plain, C(-1, -1, h), C(-1, 1, h), R0, mul(trim, 0.9));
       tri3(plain, C(1, 1, h), C(1, -1, h), R1, mul(trim, 0.8));
       const oc = mul(rc, 0.5); lines.pos.push(R0[0], -R0[1], R0[2] + 0.3, R1[0], -R1[1], R1[2] + 0.3); lines.col.push(...oc, ...oc);
@@ -610,10 +632,11 @@ window.createRender3D = function (G) {
       const rh = Math.min(o.lb * 0.75, spec.roof.rise || 22), r0 = Math.max(0, o.la - o.lb);
       const C = (sa, sb) => [o.cx + o.ax * o.la * sa + o.bx * o.lb * sb, o.cy + o.ay * o.la * sa + o.by * o.lb * sb, h];
       const R0 = [o.cx - o.ax * r0, o.cy - o.ay * r0, h + rh], R1 = [o.cx + o.ax * r0, o.cy + o.ay * r0, h + rh];
-      quad4(plain, C(-1, -1), C(1, -1), R1, R0, mul(rc, 0.95));
-      quad4(plain, C(1, 1), C(-1, 1), R0, R1, mul(rc, 0.7));
-      tri3(plain, C(-1, 1), C(-1, -1), R0, mul(rc, 0.84));
-      tri3(plain, C(1, -1), C(1, 1), R1, mul(rc, 0.62));
+      const sl = Math.hypot(o.lb, rh) / 16, U = o.la / 16, V = o.lb / 16, u0 = r0 / 16, uv = [[-U, 0], [U, 0], [u0, sl], [-u0, sl]];
+      quad4(techo, alero(-1, -1), alero(1, -1), R1, R0, mul(rc, 1), uv);
+      quad4(techo, alero(1, 1), alero(-1, 1), R0, R1, mul(rc, 0.84), uv);
+      const cul = (a, b, c, col) => { pv(techo, a[0], a[1], a[2], -V, 0, col); pv(techo, b[0], b[1], b[2], V, 0, col); pv(techo, c[0], c[1], c[2], 0, sl, col); };
+      cul(alero(-1, 1), alero(-1, -1), R0, mul(rc, 0.92)); cul(alero(1, -1), alero(1, 1), R1, mul(rc, 0.78));
       const oc = mul(rc, 0.5);
       for (const [a, b] of [[R0, R1], [C(-1, -1), R0], [C(-1, 1), R0], [C(1, -1), R1], [C(1, 1), R1]]) { lines.pos.push(a[0], -a[1], a[2] + 0.3, b[0], -b[1], b[2] + 0.3); lines.col.push(...oc, ...oc); }
     } else if (spec.roof.shape === 'vault') { // bóveda de chapa (estadios, mercados)
@@ -629,15 +652,22 @@ window.createRender3D = function (G) {
       }
     } else { // techo plano con balaustrada
       const contour = []; for (let k = 0; k < n; k++) contour.push(new T.Vector2(p[2 * k], p[2 * k + 1]));
-      let faces = []; try { faces = T.ShapeUtils.triangulateShape(contour, []); } catch (e) { /* forma rara */ }
-      for (const f of faces) for (const i of f) pv(plain, p[2 * i], p[2 * i + 1], zTop(p[2 * i], p[2 * i + 1]), 0, 0, rc);
+      // patios: huecos en el techo, con sus paredes y el piso; en unidades del rectángulo orientado (-1..1): [centro a, centro b, medio largo, medio ancho]
+      const patios = (spec.patios || []).map(([a, b, w, d]) => [[a - w, b - d], [a + w, b - d], [a + w, b + d], [a - w, b + d]].map(([u, v]) => [o.cx + o.ax * o.la * u + o.bx * o.lb * v, o.cy + o.ay * o.la * u + o.by * o.lb * v]));
+      const huecos = patios.map(q => q.map(([x, y]) => new T.Vector2(x, y))), todos = contour.concat(...huecos), liso = !spec.tribuna, cub = liso ? getG('r_' + (spec.roof.tex || 'membrana')) : plain;
+      let faces = []; try { faces = T.ShapeUtils.triangulateShape(contour, huecos); } catch (e) { /* forma rara */ }
+      for (const f of faces) for (const i of f) { const { x, y } = todos[i]; pv(cub, x, y, zTop(x, y), (x * o.ax + y * o.ay) / 32, (x * o.bx + y * o.by) / 32, rc); }
+      for (const q of patios) {
+        quad4(plain, [...q[0], 0.6], [...q[1], 0.6], [...q[2], 0.6], [...q[3], 0.6], rgb(spec.patioColor || '#8a9a5a'));
+        for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, luz = 0.72 + 0.14 * k % 0.3; quad4(fac, [...a, 0], [...b, 0], [...b, h], [...a, h], [luz, luz, luz], [[0, 0], [l / 48, 0], [l / 48, h / st], [0, h / st]]); obox(plain, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ux, uy, l / 2, 1.2, h, h + 3, mul(trim, 0.92), mul(trim, 0.7)); }
+      }
       if (spec.parapet && !spec.slopeTop) {
         const pc = rgb(spec.parapet);
         for (let k = 0, j = n - 1; k < n; j = k++) { // balaustrada con grosor: desde arriba se lee como un borde claro
           const ax = p[2 * j], ay = p[2 * j + 1], bx = p[2 * k], by = p[2 * k + 1], l = Math.hypot(bx - ax, by - ay); if (l < 1) continue;
           const ux = (bx - ax) / l, uy = (by - ay) / l, nxo = uy * bd.sign, nyo = -ux * bd.sign;
           obox(plain, (ax + bx) / 2 - nxo * 2, (ay + by) / 2 - nyo * 2, ux, uy, l / 2 + 2, 2, h, h + 5, pc, mul(pc, 0.78));
-          for (let d = 4; d < l - 2; d += 6) obox(plain, ax + ux * d - nxo * 2, ay + uy * d - nyo * 2, ux, uy, 0.6, 2.2, h + 5, h + 6, mul(pc, 0.7), mul(pc, 0.6));
+          if (!/vidrio|moderno|paneles|balcones|lamas|perforado/.test(spec.style || '')) for (let d = 4; d < l - 2; d += 6) obox(plain, ax + ux * d - nxo * 2, ay + uy * d - nyo * 2, ux, uy, 0.6, 2.2, h + 5, h + 6, mul(pc, 0.7), mul(pc, 0.6));
         }
       }
     }
@@ -662,6 +692,26 @@ window.createRender3D = function (G) {
         obox(plain, qx, qy, trib.vx, trib.vy, 6.6 * HPM, 3 * HPM, h + 3 * MPX, h + 3.8 * MPX, rim, mul(rim, 0.8));
       }
     }
+    // cuerpos: volúmenes sobre el techo (o pegados a la nave): { a, b, la, lb (en -1..1), de, z (metros), techo: 'plano' | 'aguas' | 'boveda', color, tex, pared }
+    for (const c of spec.cuerpos || []) {
+      const alo = c.la * o.la >= c.lb * o.lb, x = o.cx + o.ax * o.la * c.a + o.bx * o.lb * c.b, y = o.cy + o.ay * o.la * c.a + o.by * o.lb * c.b, [ux, uy] = alo ? [o.ax, o.ay] : [o.bx, o.by], A2 = alo ? c.la * o.la : c.lb * o.lb, B2 = alo ? c.lb * o.lb : c.la * o.la;
+      const zb = (c.de ?? spec.height) * MPX, zt = c.z * MPX, col = rgb(c.color || spec.roof.color), par = rgb(c.pared || spec.wall), e = (s, t, z) => [x + ux * s - uy * t, y + uy * s + ux * t, z];
+      obox(plain, x, y, ux, uy, A2, B2, zb, zt, c.techo ? par : col, mul(par, 0.88)); obox(plain, x, y, ux, uy, A2 + 0.8, B2 + 0.8, zt - 1.6, zt, trim, mul(trim, 0.85));
+      if (!c.techo || c.techo === 'plano') { obox(plain, x, y, ux, uy, A2 - 1.4, B2 - 1.4, zt, zt + 0.4, col, col); continue; }
+      const rh = c.sube ? c.sube * MPX : B2 * 0.5, g2 = getG('r_' + (c.tex || (col[0] > col[2] * 1.45 ? 'teja' : 'chapa'))), N = c.techo === 'boveda' ? 8 : 2, pt = k => N === 2 ? [-B2 - 1.6 + (B2 + 1.6) * k, k === 1 ? rh : 0] : [-Math.cos(Math.PI * k / N) * (B2 + 1), Math.sin(Math.PI * k / N) * rh];
+      for (let k = 0; k < N; k++) { const [t0, h0] = pt(k), [t1, h1] = pt(k + 1), l = Math.hypot(t1 - t0, h1 - h0) / 16, norte = (ux * (t0 + t1)) < 0 ? 1 : 0.84; quad4(g2, e(-A2 - 1, t0, zt + h0), e(A2 + 1, t0, zt + h0), e(A2 + 1, t1, zt + h1), e(-A2 - 1, t1, zt + h1), mul(col, norte), [[-A2 / 16, k * l], [A2 / 16, k * l], [A2 / 16, (k + 1) * l], [-A2 / 16, (k + 1) * l]]); for (const s of [-A2, A2]) tri3(plain, e(s, 0, zt), e(s, t0, zt + h0), e(s, t1, zt + h1), mul(trim, 0.9)); }
+    }
+    // pórtico: columnas y frontis triangular sobre el lado que mira a spec.portico.mira ([dx, dy], y crece hacia el sur)
+    if (spec.portico) {
+      const q = spec.portico, L4 = [[o.ax, o.ay, o.la, o.lb], [-o.ax, -o.ay, o.la, o.lb], [o.bx, o.by, o.lb, o.la], [-o.bx, -o.by, o.lb, o.la]].sort((a, b) => b[0] * q.mira[0] + b[1] * q.mira[1] - a[0] * q.mira[0] - a[1] * q.mira[1])[0], [dx, dy, prof, medio] = L4, vx = -dy, vy = dx;
+      const W2 = Math.min(medio * 0.96, q.ancho * MPX / 2), S2 = (q.sale || 3) * MPX, zc = (q.alto || spec.height * 0.8) * MPX, fx = o.cx + dx * prof, fy = o.cy + dy * prof, nc = q.cols || 6;
+      obox(plain, fx + dx * S2 * 0.62, fy + dy * S2 * 0.62, vx, vy, W2 + 3, S2 * 0.62 + 2, 0, 1.6, mul(trim, 0.86), mul(trim, 0.66));                                     // escalinata
+      for (let i = 0; i < nc; i++) { const t = -W2 + 2 + (2 * W2 - 4) * i / (nc - 1), x = fx + dx * S2 + vx * t, y = fy + dy * S2 + vy * t; prism8(plain, x, y, 1.9, 1.6, zc, trim, trim); obox(plain, x, y, vx, vy, 2.5, 2.5, zc - 1.4, zc, trim, mul(trim, 0.85)); obox(plain, x, y, vx, vy, 2.5, 2.5, 1.6, 3, trim, mul(trim, 0.85)); }
+      obox(plain, fx + dx * S2 / 2, fy + dy * S2 / 2, vx, vy, W2 + 1, S2 / 2 + 2.8, zc, zc + 4, trim, mul(trim, 0.84));                                                       // entablamento
+      const P2 = (t, s, z) => [fx + dx * s + vx * t, fy + dy * s + vy * t, z], z1 = zc + 4, z2 = z1 + W2 * 0.36, s0 = -2, s1 = S2 + 3.4, tc = mul(rgb(q.techo || spec.roof.color), 1);
+      quad4(plain, P2(-W2 - 2, s0, z1), P2(-W2 - 2, s1, z1), P2(0, s1, z2), P2(0, s0, z2), tc); quad4(plain, P2(W2 + 2, s0, z1), P2(W2 + 2, s1, z1), P2(0, s1, z2), P2(0, s0, z2), mul(tc, 0.84)); tri3(plain, P2(-W2 - 1, s1, z1), P2(W2 + 1, s1, z1), P2(0, s1, z2), mul(trim, 0.95));
+    }
+    if (spec.equipos && spec.roof.shape === 'flat' && !spec.slopeTop) details(bd, h, ['#d8d8d4', '#c0c0bc', '#d0d0cc', '#a8a8a4'], plain, lines, true); // azotea con equipos, tanques y claraboyas
     if (spec.crenel) { // almenas sobre el borde
       const cc = rgb(spec.crenel);
       for (let k = 0, j = n - 1; k < n; j = k++) {
@@ -677,6 +727,10 @@ window.createRender3D = function (G) {
         const x = o.cx + o.ax * (o.la - 1.5) * sa + o.bx * (o.lb - 1.5) * sb, y = o.cy + o.ay * (o.la - 1.5) * sa + o.by * (o.lb - 1.5) * sb;
         obox(plain, x, y, o.ax, o.ay, 1.8, 1.8, z0, h + 3, fc, mul(fc, 0.82));
       }
+    }
+    if (spec.cupula) { // cúpula con tambor sobre el crucero
+      const q = spec.cupula, x = o.cx + o.ax * o.la * q.a, y = o.cy + o.ay * o.la * q.a, R1 = q.r * MPX, z = h + 6, c = rgb(q.color); prism8(plain, x, y, R1, h, z + 12, trim, trim); prism8(plain, x, y, R1 + 1.4, z + 10, z + 12, trim, trim);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI / 2, b = (k + 1) / 6 * Math.PI / 2; prism8(plain, x, y, R1 * Math.cos(a) * 0.97, z + 12 + Math.sin(a) * q.h * MPX, z + 12 + Math.sin(b) * q.h * MPX, mul(c, 1.04), mul(c, 0.9 + k * 0.03)); } prism8(plain, x, y, 2, z + 12 + q.h * MPX, z + 20 + q.h * MPX, trim, trim);
     }
     if (spec.pyramid) pyramid(plain, o.cx, o.cy, o.ax, o.ay, Math.min(o.la, o.lb) * 0.38, h, h + spec.pyramid.h * MPX, rgb(spec.pyramid.color));
     if (spec.spike) { // mástil en la punta alta de la vela
@@ -699,9 +753,9 @@ window.createRender3D = function (G) {
       // una torre sola se agranda (más alta y ancha) para que se lea desde la cámara cenital
       const tw = spec.towers, solo = tw.layout === 'single', half = tw.w * MPX / 2 * (solo ? 1.6 : 1), th = tw.h * MPX + (solo ? Math.min(tw.h * MPX * 0.4, 32) : 0), cap = rgb(tw.capColor);
       const out = s => G.tileAtPx(o.cx + o.ax * s * (o.la + 26), o.cy + o.ay * s * (o.la + 26));
-      const s = STREETISH(out(1)) || !STREETISH(out(-1)) ? 1 : -1;
-      const fx = o.cx + o.ax * s * (o.la - half), fy = o.cy + o.ay * s * (o.la - half);
-      const spots = tw.layout === 'twin' ? [1, -1].map(k => [fx + o.bx * k * (o.lb - half), fy + o.by * k * (o.lb - half)])
+      const s = tw.mira ? Math.sign(o.ax * tw.mira[0] + o.ay * tw.mira[1]) || 1 : STREETISH(out(1)) || !STREETISH(out(-1)) ? 1 : -1;
+      const cb = (tw.corre || 0) * o.lb, fr = o.la * (tw.frente || 1) - half, fx = o.cx + o.ax * s * fr + o.bx * cb, fy = o.cy + o.ay * s * fr + o.by * cb;
+      const spots = tw.layout === 'twin' ? [1, -1].map(k => [fx + o.bx * k * (o.lb * (tw.sep || 1) - half), fy + o.by * k * (o.lb * (tw.sep || 1) - half)])
         : tw.layout === 'center' ? [[o.cx, o.cy]] : [[fx, fy]];
       for (const [x, y] of spots) {
         obox(plain, x, y, o.ax, o.ay, half, half, 0, th * 0.72, mul(wall, 1), mul(wall, 0.8));
@@ -904,22 +958,12 @@ window.createRender3D = function (G) {
   }
 
   // ------------------------------------------------------------ puentes (el General Belgrano, atirantado)
-  // Referencia: torres en "A" con los tensores en abanico desde el vértice, vano central de ~245 m
-  // corrido hacia la costa correntina (~517 m del agua), pilas cada ~80 m y defensas triangulares rojas.
+  // la forma está en puente.js
   const bridgeGroup = new T.Group(); scene.add(bridgeGroup);
   function prism(g, pts, z0, z1, top, side) { // prisma vertical de base poligonal convexa
     const n = pts.length, shades = [1, 0.84, 0.68, 0.9, 0.78, 0.95];
     for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; quad(g, a[0], a[1], b[0], b[1], z0, z1, 0, 0, 0, 0, mul(side, shades[i % 6])); }
     for (let i = 1; i + 1 < n; i++) { pv(g, pts[0][0], pts[0][1], z1, 0, 0, top); pv(g, pts[i][0], pts[i][1], z1, 0, 0, top); pv(g, pts[i + 1][0], pts[i + 1][1], z1, 0, 0, top); }
-  }
-  function leg(g, bx, by, tx, ty, z1, ux, uy, w, col) { // pata inclinada de sección w x w, del agua al vértice
-    const hx = tx - bx, hy = ty - by, hl = Math.hypot(hx, hy) || 1, h = [hx / hl, hy / hl];
-    const off = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([su, sh]) => [ux * su * w / 2 + h[0] * sh * w / 2, uy * su * w / 2 + h[1] * sh * w / 2]);
-    const shades = [1, 0.8, 0.66, 0.9];
-    for (let i = 0; i < 4; i++) {
-      const a = off[i], b = off[(i + 1) % 4];
-      quad4(g, [bx + a[0], by + a[1], 0], [bx + b[0], by + b[1], 0], [tx + b[0], ty + b[1], z1], [tx + a[0], ty + a[1], z1], mul(col, shades[i]));
-    }
   }
   function leg3(g, B, Tp, cx, cy, w, col) { // pata de sección w x w entre dos puntos 3D (cx,cy = eje transversal)
     const hx = Tp[0] - B[0], hy = Tp[1] - B[1], hl = Math.hypot(hx, hy) || 1, h = [hx / hl, hy / hl];
@@ -930,108 +974,7 @@ window.createRender3D = function (G) {
       quad4(g, [B[0] + a[0], B[1] + a[1], B[2]], [B[0] + c[0], B[1] + c[1], B[2]], [Tp[0] + c[0], Tp[1] + c[1], Tp[2]], [Tp[0] + a[0], Tp[1] + a[1], Tp[2]], mul(col, shades[i]));
     }
   }
-  (function buildBridges() {
-    const gp = Geo(), gd = Geo(), gs = Geo(), cables = { pos: [], col: [] };
-    const concrete = rgb('#b4b0a8'), concreteD = rgb('#8a867e'), rail = rgb('#e0e0d8'), pyl = rgb('#dedad2'), cableC = rgb('#f2f2f2');
-    const red = rgb('#c0604a'), redD = rgb('#8a3e32');
-    for (const b of G.BRIDGES) {
-      const hw = b.wpx / 2, step = 16, S = [];
-      for (let s = 0; s <= b.L; s += step) S.push(s);
-      if (S[S.length - 1] < b.L) S.push(b.L);
-      const P = S.map(s => G.bridgePoint(b, s));
-      const N = P.map((q, i) => {
-        const a = P[Math.max(0, i - 1)], c = P[Math.min(P.length - 1, i + 1)];
-        const dx = c.x - a.x, dy = c.y - a.y, l = Math.hypot(dx, dy) || 1;
-        return { ux: dx / l, uy: dy / l, nx: -dy / l, ny: dx / l };
-      });
-      const Nat = s => N[Math.min(N.length - 1, Math.max(0, Math.round(s / step)))];
-      const Z = S.map(s => G.bridgeZ(b, s));
-      let nextPier = 0;
-      for (let i = 0; i + 1 < S.length; i++) {
-        const z0 = Math.max(0.7, Z[i]), z1 = Math.max(0.7, Z[i + 1]);
-        if (Z[i] < 0.2 && Z[i + 1] < 0.2) continue; // ya en el piso: lo dibuja el mapa
-        const a = P[i], c = P[i + 1], na = N[i], nc = N[i + 1];
-        const aL = [a.x + na.nx * hw, a.y + na.ny * hw], aR = [a.x - na.nx * hw, a.y - na.ny * hw];
-        const cL = [c.x + nc.nx * hw, c.y + nc.ny * hw], cR = [c.x - nc.nx * hw, c.y - nc.ny * hw];
-        const v0 = S[i] / 32, v1 = S[i + 1] / 32;
-        quad4(gd, [aR[0], aR[1], z0], [aL[0], aL[1], z0], [cL[0], cL[1], z1], [cR[0], cR[1], z1], [1, 1, 1], [[0, v0], [1, v0], [1, v1], [0, v1]]);
-        for (const [A, C, sh] of [[aL, cL, 0.9], [aR, cR, 0.7]]) {
-          if (z0 < 3 && z1 < 3) continue; // en la punta de la rampa no hay costados ni barandas
-          quad4(gp, [A[0], A[1], Math.max(0, z0 - 9)], [C[0], C[1], Math.max(0, z1 - 9)], [C[0], C[1], z1], [A[0], A[1], z0], mul(concrete, sh));
-          quad4(gp, [A[0], A[1], z0], [C[0], C[1], z1], [C[0], C[1], z1 + 5], [A[0], A[1], z0 + 5], mul(rail, sh));
-        }
-        const o0 = z0 * 0.42, o1 = z1 * 0.42;
-        quad4(gs, [aR[0] + o0, aR[1] + o0, 0.6], [aL[0] + o0, aL[1] + o0, 0.6], [cL[0] + o1, cL[1] + o1, 0.6], [cR[0] + o1, cR[1] + o1, 0.6], [0, 0, 0]);
-        // pilas cada ~80 m (una columna ancha bajo el tablero)
-        if (S[i] >= nextPier && z0 > 18) {
-          nextPier = S[i] + 427;
-          obox(gp, a.x, a.y, na.nx, na.ny, hw * 0.72, 7, 0, z0 - 9, concrete, concreteD);
-          quad4(gs, [a.x - na.nx * hw * 0.7, a.y - na.ny * hw * 0.7, 0.7], [a.x + na.nx * hw * 0.7, a.y + na.ny * hw * 0.7, 0.7],
-                [a.x + na.nx * hw * 0.7 + z0 * 0.42, a.y + na.ny * hw * 0.7 + z0 * 0.42, 0.7], [a.x - na.nx * hw * 0.7 + z0 * 0.42, a.y - na.ny * hw * 0.7 + z0 * 0.42, 0.7], [0, 0, 0]);
-        }
-      }
-      if (!b.pylons) continue;
-      // ¿dónde empieza el agua del lado de Corrientes (el extremo este)?
-      const eastAtEnd = P[P.length - 1].x > P[0].x;
-      let sShore = null;
-      for (let k = 0; k < S.length; k++) {
-        const i = eastAtEnd ? S.length - 1 - k : k;
-        if (G.tileAt(Math.floor(P[i].x / TS), Math.floor(P[i].y / TS)) === TT.BRIDGEW) { sShore = S[i]; break; }
-      }
-      const sC = sShore === null ? b.L / 2 : sShore + (eastAtEnd ? -2757 : 2757);
-      const HP = b.pylonPx;
-      for (const sp of [sC - 653, sC + 653]) {
-        // Cada torre: dos marcos en "A", uno a cada lado del tablero, con las patas abiertas a lo largo del puente,
-        // sobre una base maciza de hormigón; arriba los une un cabezal y los tensores bajan desde la cabeza de cada A.
-        const q = G.bridgePoint(b, sp), nn = Nat(sp), zd = G.bridgeZ(b, sp), off = hw + 14, spread = 70, base = 22;
-        const brown = rgb('#7a5a48');
-        obox(gp, q.x, q.y, nn.ux, nn.uy, spread + 24, off + 18, 0, base, mul(brown, 1.05), mul(brown, 0.78));
-        quad4(gs, [q.x - nn.nx * (off + 18), q.y - nn.ny * (off + 18), 0.8], [q.x + nn.nx * (off + 18), q.y + nn.ny * (off + 18), 0.8],
-              [q.x + nn.nx * (off + 18) + 9, q.y + nn.ny * (off + 18) + 9, 0.8], [q.x - nn.nx * (off + 18) + 9, q.y - nn.ny * (off + 18) + 9, 0.8], [0, 0, 0]);
-        const tops = [];
-        for (const sgn of [1, -1]) {
-          const cx = q.x + nn.nx * off * sgn, cy = q.y + nn.ny * off * sgn, apex = [cx, cy, HP];
-          for (const dir of [1, -1]) leg3(gp, [cx + nn.ux * spread * dir, cy + nn.uy * spread * dir, base], apex, nn.nx, nn.ny, 9, pyl);
-          const f = (zd - 16 - base) / (HP - base), half = spread * (1 - f);
-          obox(gp, cx, cy, nn.ux, nn.uy, half, 4, zd - 22, zd - 12, pyl, mul(pyl, 0.85)); // tirante a la altura del tablero
-          obox(gp, cx, cy, nn.ux, nn.uy, 9, 6, HP - 26, HP + 6, pyl, mul(pyl, 0.8));     // cabeza de la A (anclaje de tensores)
-          tops.push([cx, cy]);
-          const sx = HP * 0.42; // sombra de la A sobre el agua
-          tri3(gs, [cx + nn.ux * spread, cy + nn.uy * spread, 0.8], [cx - nn.ux * spread, cy - nn.uy * spread, 0.8], [cx + sx, cy + sx, 0.8], [0, 0, 0]);
-        }
-        obox(gp, q.x, q.y, nn.nx, nn.ny, off, 5, HP - 14, HP + 2, pyl, mul(pyl, 0.88)); // cabezal que une las dos A
-        obox(gp, q.x, q.y, nn.nx, nn.ny, off, 6, zd - 24, zd - 12, pyl, mul(pyl, 0.88)); // travesaño bajo el tablero
-        // tensores: de la cabeza de cada A al borde del tablero de su mismo lado, hacia los dos lados del puente
-        for (let k = 1; k <= 12; k++) for (const dir of [1, -1]) {
-          const s2 = sp + dir * (40 + k * 50);
-          if (s2 < 0 || s2 > b.L) continue;
-          const d = G.bridgePoint(b, s2), nd = Nat(s2), ez = G.bridgeZ(b, s2) + 5;
-          for (const sgn of [1, -1]) {
-            const [tx, ty] = tops[sgn > 0 ? 0 : 1];
-            cables.pos.push(tx, -ty, HP - 22 + k * 1.3, d.x + nd.nx * (hw - 2) * sgn, -(d.y + nd.ny * (hw - 2) * sgn), ez);
-            cables.col.push(...cableC, ...cableC);
-          }
-        }
-      }
-      // defensas triangulares rojas que protegen las pilas del canal de navegación
-      const defensa = (sp, dist, base, len) => {
-        const q = G.bridgePoint(b, sp), nn = Nat(sp);
-        for (const sgn of [1, -1]) {
-          const cx = q.x + nn.nx * dist * sgn, cy = q.y + nn.ny * dist * sgn;
-          const tri = [[cx - nn.ux * base / 2, cy - nn.uy * base / 2], [cx + nn.ux * base / 2, cy + nn.uy * base / 2],
-                       [cx + nn.nx * len * sgn, cy + nn.ny * len * sgn]];
-          prism(gp, sgn > 0 ? tri : [tri[1], tri[0], tri[2]], 0, 20, red, redD);
-          quad4(gs, [tri[0][0] + 8, tri[0][1] + 8, 0.7], [tri[1][0] + 8, tri[1][1] + 8, 0.7], [tri[2][0] + 8, tri[2][1] + 8, 0.7], [tri[2][0] + 8, tri[2][1] + 8, 0.7], [0, 0, 0]);
-        }
-      };
-      for (const sp of [sC - 653, sC + 653]) defensa(sp, 190, 180, 250);
-      for (const sp of [sC - 1472, sC + 1472]) defensa(sp, 330, 130, 170);
-    }
-    if (gd.pos.length) bridgeGroup.add(toMesh(gd, deckMat));
-    if (gp.pos.length) bridgeGroup.add(toMesh(gp, plainMat));
-    // (las sombras falsas pintadas en el agua ya no hacen falta: ahora las tira el sol)
-    if (cables.pos.length) bridgeGroup.add(toLines(cables));
-  })();
+  if (window.PUENTE3D) window.PUENTE3D.build({ G, TT, TS, HPM: TS / (G.MD.tileMeters || 2.25), VS: G.VS, Geo, rgb, mul, quad4, tri3, obox, leg3, toMesh, toLines, plainMat, deckMat, group: bridgeGroup });
 
   // ------------------------------------------------------------ pórtico de carteles de la Av. 3 de Abril
   function signCanvas(lines, w, h, bg) {
@@ -1082,6 +1025,16 @@ window.createRender3D = function (G) {
     const shades = [0.7, 0.62, 0.72, 0.85, 1, 1, 0.95, 0.8];
     for (let i = 0; i < 8; i++) { const a = C[i], b = C[(i + 1) % 8]; quad(g, a[0], a[1], b[0], b[1], z0, z1, 0, 0, 0, 0, mul(side, shades[i])); }
     for (let i = 1; i < 7; i++) { pv(g, C[0][0], C[0][1], z1, 0, 0, top); pv(g, C[i][0], C[i][1], z1, 0, 0, top); pv(g, C[i + 1][0], C[i + 1][1], z1, 0, 0, top); }
+  }
+  // cartel con texto, reclinado para que se lea desde la cámara; de noche se enciende solo
+  function cartel(x, y, a, w, h, z, texto, bg, fg) {
+    const ux = Math.cos(a), uy = Math.sin(a), W = Math.round(512 * Math.min(1, w / 48)), H = Math.round(W * h / w), t = smooth(cv(W, H, g => {
+      g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = fg; g.lineWidth = H * 0.05; g.strokeRect(H * 0.07, H * 0.07, W - H * 0.14, H - H * 0.14);
+      g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 ' + Math.round(H * 0.62) + 'px "Arial Narrow", Arial, sans-serif'; g.fillText(texto, W / 2, H * 0.54, W - H * 0.5);
+    })), m = new T.MeshLambertMaterial({ map: t, emissive: 0x6e6e6e, emissiveMap: t, emissiveIntensity: 0, side: T.DoubleSide }), g = Geo();
+    NIGHTMATS.push(m);
+    quad4(g, [x - ux * w / 2, y - uy * w / 2, z], [x + ux * w / 2, y + uy * w / 2, z], [x + ux * w / 2 + uy * h * 0.7, y + uy * w / 2 - ux * h * 0.7, z + h * 0.72], [x - ux * w / 2 + uy * h * 0.7, y - uy * w / 2 - ux * h * 0.7, z + h * 0.72], [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    scene.add(toMesh(g, m));
   }
   (function buildProps() {
     const PR = G.PROPS || {}, gp = Geo(), gs = Geo(), MPXp = FLOOR / 3, px = t => (t + 0.5) * TS;
@@ -1154,7 +1107,9 @@ window.createRender3D = function (G) {
       prism8(gp, x, y, r, H, H + 4 * MPXp, w, w);
       pyramid(gp, x, y, 1, 0, r * 0.9, H + 4 * MPXp, H + 5.5 * MPXp, mul(w, 0.9));
     }
-    if (window.LUGARES3D) window.LUGARES3D.build3d({ obox, prism8, quad4, rgb, mul, g: gp });
+    if (window.LUGARES3D) window.LUGARES3D.build3d({ obox, prism8, quad4, tri3, rgb, mul, g: gp, cartel });
+    if (window.ZONAS) for (const g of window.ZONAS.build3d({ TS, Geo, rgb, mul, quad4, tri3, obox, prism8, pyramid })) scene.add(toMesh(g, plainMat));
+    if (window.COSTANERA) for (const g of window.COSTANERA.build3d({ TS, Geo, rgb, mul, quad4, obox, prism8, pyramid })) scene.add(toMesh(g, plainMat));
     if (gp.pos.length) scene.add(toMesh(gp, plainMat));
   })();
 
@@ -1291,6 +1246,7 @@ window.createRender3D = function (G) {
   // devuelve true si arriba del auto hay que pegar el sprite original (colectivos y vehículos de misión)
   function drawCar(c, flash, isPlayer) {
     const L = c.l, W = c.w, z = c.z || 0, t = c.type;
+    if (c.fly) { drawAvion(c); return 0; }
     ent(c.x, c.y, z, c.a); eDark = c.wreck ? 0.3 : 1;
     const body = c.wreck ? colOf('#5a524e') : colOf(c.color || '#9aa0a8');
     let roofSprite = 0;
@@ -1348,12 +1304,66 @@ window.createRender3D = function (G) {
     eDark = 1;
     return roofSprite;
   }
+  // aviones: avioneta de ala alta y avión de línea, con cabeceo, alabeo y hélice
+  const AX_X = new T.Vector3(1, 0, 0), C_AVW = colOf('#f2f4f6'), C_AVG = colOf('#aab2ba'), C_AVB = colOf('#2a6ac8'), C_AVY = colOf('#7ec8f0');
+  function drawAvion(c) {
+    const body = c.wreck ? colOf('#4a4440') : colOf(c.color), blanco = c.wreck ? body : C_AVW, gira = (c.gas || 0) > 0.02 && !c.wreck;
+    qE.setFromAxisAngle(AX_Z, -c.a); qT.setFromAxisAngle(AX_Y, -(c.cabeceo || 0)); qE.multiply(qT); qT.setFromAxisAngle(AX_X, (c.banco || 0)); qE.multiply(qT);
+    mE.compose(vP.set(c.x, -c.y, c.z || 0), qE, ONE); eDark = c.wreck ? 0.4 : 1;
+    if (c.type === 'avion') {
+      part(3, 0, 7, 24, 6.4, 6.4, blanco); part(3, 0, 5.6, 24.4, 6.6, 1.5, body); part(-10, 0, 7.6, 8, 4.6, 4.8, blanco); part(-17, 0, 8, 10, 2.8, 3.2, blanco); part(-13, 0, 6.8, 18, 3, 1, body);
+      part(17, 0, 6.6, 6, 5.2, 4.8, body); part(20.4, 0, 6.6, 1.6, 2.2, 2.2, C_DARK);
+      part(8, 0, 10.4, 7, 5.6, 2.6, C_GLASS); part(0, 0, 10.4, 9, 6.6, 2, C_GLASS);
+      part(3, 0, 12.4, 9.4, 60, 1.2, blanco); part(3, 27, 12.5, 9.6, 7, 1.3, body); part(3, -27, 12.5, 9.6, 7, 1.3, body); part(-2.6, 0, 12.2, 2, 44, 0.8, C_AVG);
+      for (const s of [1, -1]) { part(4, s * 9, 9.4, 1, 12, 0.7, C_AVG); part(3.5, s * 5.6, 1.7, 3.4, 1.5, 3.4, C_TYRE); part(3.5, s * 4.4, 3.8, 1, 1, 3, C_AVG); }
+      part(16, 0, 1.6, 3, 1.4, 3, C_TYRE); part(16, 0, 3.6, 0.8, 0.8, 2.6, C_AVG);
+      part(-20, 0, 9, 5.6, 21, 0.9, blanco); part(-21, 0, 13, 5, 0.9, 8, body); part(-22.4, 0, 16.4, 3, 0.9, 3, blanco);
+      qL.setFromAxisAngle(AX_X, gira ? tNow * 47 : 0.5); for (const k of [0, 1]) { if (k && !gira) break; if (k) { qT.setFromAxisAngle(AX_X, Math.PI / 2); qL.multiply(qT); } mL.compose(vP.set(21.4, 0, 6.6), qL, vS.set(0.5, 1.5, 15)); put(C_DARK, 1); }
+    } else {
+      const b = blanco;
+      part(6, 0, 15, 136, 15, 17, b); part(6, 0, 15, 136, 17.6, 13, b); part(77, 0, 14.4, 8, 12.6, 13, b); part(83, 0, 13.4, 5, 8, 9, b); part(-68, 0, 17, 14, 11, 12, b); part(-79, 0, 18.6, 10, 7, 8, b);
+      part(80, 0, 19, 4, 9, 2.6, C_GLASS); part(4, 0, 17, 128, 17.8, 1.7, C_GLASS); part(2, 0, 13, 140, 17.8, 1.6, c.wreck ? body : C_AVY); part(-2, 0, 11.2, 136, 17.7, 1, c.wreck ? body : C_AVB);
+      for (const s of [1, -1]) { // alas en flecha, por tramos
+        for (let k = 0; k < 20; k++) part(9 - k * 2.1, s * (10 + k * 4.1), 10.6 + k * 0.28, 32 - k * 1.05, 4.3, 1.8 - k * 0.04, k > 17 ? (c.wreck ? body : C_AVB) : b);
+        for (let k = 1; k < 18; k++) part(9 - k * 2.1 - 16 + k * 0.52, s * (10 + k * 4.1), 10.7 + k * 0.28, 2, 4.3, 1.9, C_AVG);
+        part(-32, s * 88, 19, 7, 0.9, 8, c.wreck ? body : C_AVB); part(14, s * 33, 7, 20, 8.6, 8.6, b); part(24.4, s * 33, 7, 1, 7.4, 7.4, C_DARK); part(3, s * 33, 7, 4, 6, 6, C_AVG);
+        for (let k = 0; k < 9; k++) part(-73 - k * 1.5, s * (5 + k * 3.6), 20 + k * 0.2, 15 - k * 0.9, 3.8, 1.2, b); part(0, s * 13, 3, 8, 3.6, 6, C_TYRE); part(0, s * 13, 7, 2, 2, 6, C_AVG);
+      }
+      for (let k = 0; k < 11; k++) part(-73 - k * 1.6, 0, 24 + k * 2.6, 20 - k * 1.1, 1.4, 2.8, c.wreck ? body : k % 5 === 2 || k % 5 === 3 ? C_AVY : C_AVB);
+      part(66, 0, 2.6, 5, 3, 5, C_TYRE); part(66, 0, 6.4, 1.6, 1.6, 5, C_AVG);
+    }
+    eDark = 1; if (c.wreck) return;
+    const f = TIP[c.type], ca = Math.cos(c.a), sa = Math.sin(c.a), z = (c.z || 0) + (c.type === 'jet' ? 19 : 12.5), on = (tNow % 1.1) < 0.12;
+    if (nightK > 0.05) for (const s of [1, -1]) halo(c.x - sa * f * s - ca * (c.type === 'jet' ? 31 : -3), c.y + ca * f * s - sa * (c.type === 'jet' ? 31 : -3), z, 6, s > 0 ? SEMA[0] : SEMA[2], 0.8 * nightK);
+    if (on && (gira || c.z > 0)) halo(c.x - ca * c.l * 0.44, c.y - sa * c.l * 0.44, z + 4, 9, C_WHITE, 0.9);
+  }
+  const TIP = { avion: 30, jet: 88 };
+  // pluma o vara que sale de un pivote y se abre hacia los costados
+  function pluma(px, py, pz, ang, len, w, col) {
+    qL.setFromAxisAngle(AX_X, ang); mL.compose(vP.set(px, py, pz), qL, ONE); mT2.compose(vP.set(0, 0, len / 2), qI, vS.set(0.7, w, len)); mL.multiply(mT2); put(col, 1);
+  }
+  // estandarte de cada comparsa: dos cañas y un paño con el nombre (una textura por grupo)
+  const DC = { alto: 0, part, limb, pluma, colOf, halo, addLight, ent: (x, y, z, a) => ent(x, y, z + DC.alto, a) };
+  const COMP = (vis, x, y, r) => { DC.vis = vis; DC.K = nightK; DC.t = tNow; DC.cerca = (px, py, m) => Math.hypot(px - x, py - y) < r + m; return DC; };
+  const ESTAND = [];
+  if (window.CORSOS) window.CORSOS.cartel = (D, i, p, a, g) => {
+    let m = ESTAND[i];
+    if (!m) { const t = smooth(cv(512, 128, q => { q.fillStyle = g.c[0]; q.fillRect(0, 0, 512, 128); q.strokeStyle = g.c[2]; q.lineWidth = 12; q.strokeRect(8, 8, 496, 112); q.fillStyle = '#fff'; q.strokeStyle = 'rgba(0,0,0,.55)'; q.lineWidth = 8; q.font = '900 76px "Arial Narrow", Arial, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.strokeText(g.n, 256, 68, 460); q.fillText(g.n, 256, 68, 460); }));
+      m = ESTAND[i] = new T.Mesh(unitPlane, new T.MeshLambertMaterial({ map: t, emissive: 0x555555, emissiveMap: t, side: T.DoubleSide })); m.scale.set(38, 10, 1); scene.add(m); }
+    m.visible = true; m.seen = frame; m.position.set(p[0], -p[1], 23); m.rotation.set(Math.PI / 2 - TILT, 0, 0);
+  };
+  // paracaídas de gajos, con las cuerdas hasta los hombros
+  function drawParacaidas(p) {
+    ent(p.x, p.y, p.z, 0); const k = Math.min(1, p.para.t / 0.7), z = 34, cs = [C_TAIL, C_WHITE, C_GOLD, C_AVB]; if (k < 0.15) return;
+    for (let i = -3; i <= 3; i++) { const u = i / 3.4; part(0, u * 19 * k, z - u * u * 9, 15 * k, 6.2 * k, 1.4, cs[(i + 4) % 4]); part(0, u * 19 * k, z + 1.4 - u * u * 9, 9 * k, 6 * k, 1.4, cs[(i + 4) % 4]); }
+    for (const s of [1, -1]) for (const q of [1, -1]) for (let j = 1; j < 8; j++) part(q * j * 0.8 * k, s * (2 + j * 2 * k), 8 + j * 2.4, 0.4, 0.4, 2.6, C_DARK);
+  }
   function drawPed(p, o, gun, cop) {
     const z = p.z || 0;
     if (p.dead && !p.stand) { ent(p.x, p.y, z + 1.3, p.a, true); eDark = 0.8; }
     else ent(p.x, p.y, z, p.a);
     const moving = p._la !== undefined && p._la !== p.anim; p._la = p.anim;
-    const sw = p.dead ? 0 : moving ? Math.sin(p.anim * Math.PI / 2) * 0.75 : 0;
+    const sw = p.dead && !p.camina ? 0 : moving ? Math.sin(p.anim * Math.PI / 2) * 0.75 : 0;
     const skin = colOf(o.skin), shirt = colOf(o.shirt), pants = colOf(o.pants), hair = colOf(o.hair);
     limb(0, 1.15, 3.9, 1.9, 1.9, 3.9, sw, pants); limb(0, -1.15, 3.9, 1.9, 1.9, 3.9, -sw, pants);
     part(0, 0, 5.75, 2.3, 4.6, 3.7, shirt);
@@ -1361,6 +1371,7 @@ window.createRender3D = function (G) {
     limb(0, 3.05, 7.6, 1.6, 1.6, 1.5, gun ? -1.45 : -sw, shirt); limb(0, -3.05, 7.6, 1.6, 1.6, 1.5, sw, shirt); // mangas
     part(0, 0, 9.2, 3.1, 3.1, 3.1, skin);
     part(-0.25, 0, 10.55, 3.3, 3.3, 0.9, hair); part(-1.45, 0, 9.5, 0.5, 3.3, 2.2, hair);
+    if (p.boxer) { const c = colOf(p.boxer); part(0, 0, 4.15, 2.5, 4.8, 1.1, c); limb(0, 1.15, 3.9, 2.1, 2.1, 1.5, sw, c); limb(0, -1.15, 3.9, 2.1, 2.1, 1.5, -sw, c); } // el caminante (secretas.js)
     if (cop) part(0.9, 0, 10.7, 2.2, 3.3, 0.5, hair, 0.8); // visera
     part(1.56, 0.75, 9.45, 0.12, 0.55, 0.7, C_EYE); part(1.56, -0.75, 9.45, 0.12, 0.55, 0.7, C_EYE);
     if (gun && !p.dead) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
@@ -1396,7 +1407,7 @@ window.createRender3D = function (G) {
     const sh = G.shake() > 0 ? G.shake() * 8 : 0;
     const cx = cam.x + (sh ? (Math.random() * 2 - 1) * sh : 0), cy = cam.y + (sh ? (Math.random() * 2 - 1) * sh : 0);
     camera.position.set(cx, -cy - camD * Math.sin(TILT), camH); camera.up.set(0, 1, 0); camera.lookAt(cx, -cy, baseZ);
-    camera.near = 8; camera.far = camD * 3 + 400; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+    camera.near = 8; camera.far = camD * 3 + 400 + baseZ * 2.5; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
     CAM_R.setFromMatrixColumn(camera.matrixWorld, 0); CAM_U.setFromMatrixColumn(camera.matrixWorld, 1); CAM_F.setFromMatrixColumn(camera.matrixWorld, 2).negate();
     // zona visible a nivel del suelo: se proyectan las 4 esquinas de la pantalla sobre el piso (trapecio) y se toma su rectángulo
     let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
@@ -1409,6 +1420,7 @@ window.createRender3D = function (G) {
     gy1 += 60; // lo alto que asoma por abajo de la pantalla
     const gw = gx1 - gx0, gh = gy1 - gy0, vcx = gx0 + gw / 2, vcy = gy0 + gh / 2;
     view.cx = vcx; view.cy = vcy; view.gw = gw; view.gh = gh;
+    water.follow(vcx, vcy);
     for (const c of G.chunks.values()) { if (c.mesh) c.mesh.visible = false; if (c.veg) c.veg.visible = false; }
     const c0x = Math.floor((gx0 - 32) / CPX), c1x = Math.floor((gx0 + gw + 32) / CPX), c0y = Math.floor((gy0 - 32) / CPX), c1y = Math.floor((gy0 + gh + 32) / CPX);
     for (let y = c0y; y <= c1y; y++) for (let x = c0x; x <= c1x; x++) {
@@ -1440,10 +1452,10 @@ window.createRender3D = function (G) {
     const vis = (x, y) => x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
     const flash = (G.frameNo() >> 3) & 1;
     for (const c of G.cars) {
-      if (!vis(c.x, c.y)) continue;
+      if (!vis(c.x, c.y) && !(c.fly && Math.abs(c.x - vcx) < gw / 2 + 200 && Math.abs(c.y - vcy) < gh / 2 + 200)) continue;
       const siren = c.cop && !c.wreck && (c.mode === 'cop' || c === player.car);
       const top = drawCar(c, siren && flash, c === player.car);
-      if (nightK > 0.05 && !c.wreck && !(c.burn > 0) && (c.mode === 'ai' || c.mode === 'cop' || c === player.car)) {
+      if (nightK > 0.05 && !c.wreck && !(c.burn > 0) && (c.mode === 'ai' || c.mode === 'cop' || c === player.car) && !(c.z > 60 && c.fly)) {
         const f = c.l / 2, ca = Math.cos(c.a), sa = Math.sin(c.a), mine = c === player.car;
         addLight(c.x + ca * f, c.y + sa * f, c.z || 0, mine ? 150 : 96, mine ? 1.9 : 1.25, mine ? 1.75 : 1.12, mine ? 1.35 : 0.85, 1, ca, sa, 1, 12);
         const w = c.type === 'moto' ? 0 : c.w * 0.31;
@@ -1460,10 +1472,16 @@ window.createRender3D = function (G) {
       const o2 = sprites.get(sprMat(img)); o2.position.set(p.x, -p.y, (p.z || 0) + img.height * 0.5 * 0.86 + 0.4);
       o2.rotation.set(Math.PI / 2 - TILT, 0, 0); o2.scale.set(img.width, img.height, 1);
     }
-    if (!player.car) drawPed(player, player.spr.o || PLY_O, !player.dead, false);
+    if (!player.car && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para, false);
+    if (player.para) drawParacaidas(player);
+    for (const m of ESTAND) if (m) m.visible = false;
+    if (window.CORSOS && window.CORSOS.dibujar && window.ZONAS && window.ZONAS.corso) window.CORSOS.dibujar(COMP(vis, vcx, vcy, Math.max(gw, gh) / 2));
     // columnas: las que se ven, y un margen para que su luz entre en cuadro
     G.polesNear(vcx, vcy, Math.hypot(gw, gh) / 2 + 130, p => { if (p.x > gx0 - 130 && p.x < gx0 + gw + 130 && p.y > gy0 - 130 && p.y < gy0 + gh + 130) drawPole(p); });
-    if (window.LUGARES3D) window.LUGARES3D.frame({ halo, addLight, K: nightK, warm: C_SODIO, neon: colOf('#ff3a78'), vis: (x, y) => x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 });
+    const XF = { halo, addLight, K: nightK, warm: C_SODIO, led: C_LED, red: SEMA[2], neon: colOf('#ff3a78'), vis: (x, y) => x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 };
+    if (window.LUGARES3D) window.LUGARES3D.frame(XF);
+    if (window.PUENTE3D) window.PUENTE3D.frame(XF);
+    if (window.ZONAS) window.ZONAS.frame(XF);
     haloMesh.count = haloK; haloMesh.instanceMatrix.needsUpdate = true; haloMesh.instanceColor.needsUpdate = true;
     boxMesh.count = boxK; boxMesh.instanceMatrix.needsUpdate = true; boxMesh.instanceColor.needsUpdate = true;
     sprites.finish(); shadows.finish(); casters.finish();
@@ -1477,7 +1495,7 @@ window.createRender3D = function (G) {
     fxMesh.position.set(ox + bw / 2, -(oy + bh / 2), baseZ + 6.5); fxMesh.scale.set(bw, bh, 1);
     updateWorld(vcx, vcy, gw, gh, camH);
     // sombras: la cámara del sol cubre lo visible (con margen por los edificios altos)
-    aimSun(vcx, -vcy, gw + 80, gh + 80, 160);
+    aimSun(vcx, -vcy, gw + 80, gh + 80, Math.max(160, baseZ + 50));
     if (!POST.enabled) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
     renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
     post(camH);
@@ -1600,7 +1618,7 @@ window.createRender3D = function (G) {
     if (kind === 2) return palm(g, x, y, h, rnd);
     const R = r * 1.55 + 1.5, Ht = 8 + R * 0.45 + rnd() * 4, zc = Ht + R * 0.42, top = zc + R * 0.65;
     WF = z => 1.5 * Math.max(0, (z - Ht * 0.5) / (top - Ht * 0.5)) ** 1.6;
-    vleg(g, [x, y, 0], [x + (rnd() - 0.5) * 2, y + (rnd() - 0.5) * 2, Ht + 2], 1.8, BARK[Math.floor(rnd() * 3)]);
+    vleg(g, [x, y, 0], [x + (rnd() - 0.5) * 2, y + (rnd() - 0.5) * 2, Ht + 2], r >= 8 ? 3 : 1.3, BARK[Math.floor(rnd() * 3)]);
     // lapachos rosados sobre todo, algún jacarandá y algún lapacho amarillo; la mitad de los "lapachos" ya sin flor
     if (kind === 1 && G.hash(Math.round(x), Math.round(y), 91) < 0.45) kind = 0;
     const pal = kind === 1 ? BLOOM[h < 0.62 ? 0 : h < 0.86 ? 2 : 3] : LEAF, col = pal[Math.floor(rnd() * pal.length)];
@@ -1661,7 +1679,7 @@ window.createRender3D = function (G) {
   }
   const BIG = [];
   {
-    const MD2 = G.MD, [S0, W0, N0] = MD2.bbox, MX0 = Math.cos((S0 + N0) / 2 * Math.PI / 180) * 111320, TM = MD2.tileMeters;
+    const MD2 = G.MD, [S0, W0, N0] = MD2.bbox, MX0 = Math.cos((MD2.lat0 || (S0 + N0) / 2) * Math.PI / 180) * 111320, TM = MD2.tileMeters;
     for (const [xt, yt, rm, hm] of (G.PROPS.bigtrees || [])) BIG.push([(xt + 0.5) * TS, (yt + 0.5) * TS, rm, hm]);
     if (!BIG.length) BIG.push([((-58.82938 - W0) * MX0 / TM + 0.5) * TS, ((N0 + 27.45939) * 110574 / TM + 0.5) * TS, 20, 22]); // provisorio
     const g = VG();
@@ -1679,16 +1697,12 @@ window.createRender3D = function (G) {
   }
 
   // ------------------------------------------------------------ agua del Paraná
-  // Plano único sobre todo el mapa: una máscara con la distancia a la costa (en tiles) dice dónde hay agua,
-  // qué tan honda se ve y dónde rompe la espuma; olas animadas, cielo reflejado (fresnel), destellos del sol
-  // y la sombra del puente leída del mapa de sombras.
+  // Plano único: una máscara con la distancia a la costa (en tiles) dice dónde hay agua, qué tan honda se ve y dónde rompe
+  // la espuma; olas animadas, cielo reflejado (fresnel), destellos del sol y la sombra del puente leída del mapa de sombras.
+  // La máscara cubre una ventana alrededor de la cámara y se recalcula al alejarse: el mapa entero no entra en una textura.
   const water = (() => {
-    const W = G.MD.w, H = G.MD.h, n = W * H, BIGD = 255;
-    const din = new Uint8Array(n), dout = new Uint8Array(n);
-    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
-      const t = G.tileAt(x, y), wet = t === 4 || t === TT.BRIDGEW;
-      din[i] = wet ? BIGD : 0; dout[i] = wet ? 0 : BIGD;
-    }
+    const W = Math.min(1024, G.MD.w), H = Math.min(768, G.MD.h), n = W * H, BIGD = 255;
+    const din = new Uint8Array(n), dout = new Uint8Array(n), data = new Uint8Array(n), org = new T.Vector2(-1e9, -1e9);
     const chamfer = d => { // distancia en tercios de tile (3 recto, 4 diagonal), dos pasadas
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const i = y * W + x; let v = d[i]; if (!v) continue;
@@ -1703,18 +1717,30 @@ window.createRender3D = function (G) {
         d[i] = v;
       }
     };
-    chamfer(din); chamfer(dout);
-    const data = new Uint8Array(n);
-    for (let i = 0; i < n; i++) data[i] = Math.max(0, Math.min(255, Math.round(128 + (din[i] - dout[i]) / 3 * 16)));
     const mask = new T.DataTexture(data, W, H, GL2 ? T.RedFormat : T.LuminanceFormat, T.UnsignedByteType);
-    mask.unpackAlignment = 1; mask.magFilter = T.LinearFilter; mask.minFilter = T.LinearFilter; mask.generateMipmaps = false; mask.needsUpdate = true;
+    mask.unpackAlignment = 1; mask.magFilter = T.LinearFilter; mask.minFilter = T.LinearFilter; mask.generateMipmaps = false;
+    let mesh = null;
+    function follow(cx, cy) { // cx, cy: centro de la vista en px del mundo
+      const tx = cx / TS, ty = cy / TS;
+      if (Math.abs(tx - org.x - W / 2) < W * 0.2 && Math.abs(ty - org.y - H / 2) < H * 0.2) return;
+      const x0 = Math.round(tx - W / 2), y0 = Math.round(ty - H / 2); let any = false; org.set(x0, y0);
+      for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+        const X = Math.max(0, Math.min(G.MD.w - 1, x0 + x)), Y = Math.max(0, Math.min(G.MD.h - 1, y0 + y)), t = G.tileAt(X, Y), wet = t === 4 || t === TT.BRIDGEW;
+        din[i] = wet ? BIGD : 0; dout[i] = wet ? 0 : BIGD; if (wet) any = true;
+      }
+      mesh.visible = any; if (!any) return;
+      chamfer(din); chamfer(dout);
+      for (let i = 0; i < n; i++) data[i] = Math.max(0, Math.min(255, Math.round(128 + (din[i] - dout[i]) / 3 * 16)));
+      mask.needsUpdate = true;
+      mesh.position.set((x0 + W / 2) * TS, -(y0 + H / 2) * TS, 0.45); mesh.updateMatrix(); mesh.matrixWorldNeedsUpdate = true;
+    }
     const mat = new T.ShaderMaterial({
-      uniforms: { ...shadowUniforms(), tMask: { value: mask }, uMapN: { value: new T.Vector2(W, H) }, uTS: { value: TS },
+      uniforms: { ...shadowUniforms(), tMask: { value: mask }, uMapN: { value: new T.Vector2(W, H) }, uOrg: { value: org }, uTS: { value: TS },
         uSunCol: { value: LIGHT.sun }, uDeep: { value: new T.Color(0.13, 0.25, 0.3) }, uShallow: { value: new T.Color(0.36, 0.38, 0.26) },
         uSky: { value: new T.Color(0.52, 0.66, 0.9) }, uHor: { value: new T.Color(1.0, 0.84, 0.66) } },
       vertexShader: 'varying vec3 vWp; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `varying vec3 vWp; ${GLSL_COMMON}
-        uniform sampler2D tMask; uniform vec2 uMapN; uniform float uTS; uniform vec3 uSunCol, uDeep, uShallow, uSky, uHor;
+        uniform sampler2D tMask; uniform vec2 uMapN, uOrg; uniform float uTS; uniform vec3 uSunCol, uDeep, uShallow, uSky, uHor;
         float hgt(vec2 p) {
           float t = uTime;
           return sin(dot(p, vec2(0.021, 0.034)) + t * 1.1) * 0.45 + sin(dot(p, vec2(-0.043, 0.017)) + t * 1.7) * 0.3
@@ -1732,7 +1758,7 @@ window.createRender3D = function (G) {
         }
         void main() {
           vec2 tile = vec2(vWp.x, -vWp.y) / uTS;
-          float sd = (texture2D(tMask, tile / uMapN).r * 255.0 - 128.0) / 16.0 - 0.5; // tiles hasta la costa
+          float sd = (texture2D(tMask, (tile - uOrg) / uMapN).r * 255.0 - 128.0) / 16.0 - 0.5; // tiles hasta la costa
           if (sd < 0.0) discard;
           vec2 p = vWp.xy;
           float h0 = hgt(p), hx = hgt(p + vec2(1.2, 0.0)), hy = hgt(p + vec2(0.0, 1.2));
@@ -1762,9 +1788,9 @@ window.createRender3D = function (G) {
         }`,
     });
     const m = new T.Mesh(new T.PlaneGeometry(W * TS, H * TS), mat);
-    m.position.set(W * TS / 2, -H * TS / 2, 0.45); m.receiveShadow = false; m.frustumCulled = false;
-    m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
-    return { mesh: m, mat };
+    m.receiveShadow = false; m.frustumCulled = false; m.matrixAutoUpdate = false; scene.add(m); mesh = m;
+    follow(G.cam.x, G.cam.y);
+    return { mesh: m, mat, follow };
   })();
   SHADOW_USERS.push(water.mat);
 
@@ -1837,7 +1863,7 @@ window.createRender3D = function (G) {
   })();
   // pájaros: palomas y gaviotas (blancas cerca del río) que dan vueltas sobre plazas, parque y Costanera; tiran sombra
   const birds = (() => {
-    const MD2 = G.MD, [S0, W0, N0] = MD2.bbox, MX0 = Math.cos((S0 + N0) / 2 * Math.PI / 180) * 111320, TM = MD2.tileMeters;
+    const MD2 = G.MD, [S0, W0, N0] = MD2.bbox, MX0 = Math.cos((MD2.lat0 || (S0 + N0) / 2) * Math.PI / 180) * 111320, TM = MD2.tileMeters;
     const ll = (lat, lon) => [((lon - W0) * MX0 / TM + 0.5) * TS, ((N0 - lat) * 110574 / TM + 0.5) * TS];
     const flocks = [[-27.4637, -58.8378, 9, 0], [-27.45939, -58.82938, 11, 0], [-27.4628, -58.8445, 9, 1], [-27.4690, -58.8530, 8, 1], [-27.4560, -58.8350, 7, 1], [-27.4710, -58.8400, 7, 0]]
       .map(([la, lo, n, gull], i) => ({ c: ll(la, lo), n, gull, ph: i * 1.9, R: 160 + i * 23, z: 90 + i * 14 }));

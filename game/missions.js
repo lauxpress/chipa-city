@@ -670,14 +670,35 @@ function boot() {
     if (gpsMarker) { removeMarker(gpsMarker); gpsMarker = null; }
     const run = {
       m, i: -1, t: 0, flags: Object.assign({}, progress.flags, from ? from.flags : null), props: new Set(), markers: new Set(), cars: new Set(), from: from ? from.i : 0,
-      vehicle: null, tick: null, timeLeft: null, hint: '', extra: '', target: null, override: null, bonus: [], looks: {}, guard: 0, retry, stats: {},
+      vehicle: null, cp: null, tick: null, timeLeft: null, hint: '', extra: '', target: null, override: null, bonus: [], looks: {}, guard: 0, retry, stats: {},
     };
     if (m.giver && m.giver.look) run.looks[m.giver.name] = m.giver.look;
     active = run;
     giverMarkers(false);
+    if (from && from.pos) restoreCheckpoint(run, from);
     banner(`<small>${retry ? 'REINTENTO' : 'MISIÓN'}</small><br>${esc(m.title)}`, 2.6);
     C.sfx.blip(440, 0.12, 0.12); setTimeout(() => C.sfx.blip(660, 0.18, 0.12), 130);
     runSteps(run);
+  }
+  // Punto de control: cada paso jugable guarda dónde estabas y en qué ibas. Si fallás, se reintenta ese paso, no la misión entera.
+  const ACCION = new Set(['goto', 'vehicle', 'route', 'taxi', 'collect', 'cables', 'chase', 'escape', 'scene', 'futbol', 'timer']);
+  function checkpoint(run, i) {
+    const P = C.player, c = P.car && !P.car.fly ? P.car : null, o = c || P; // de un avión se vuelve a pie
+    return { i, flags: Object.assign({}, run.flags), looks: run.looks, bonus: run.bonus.slice(), pos: [o.x, o.y, o.a],
+      car: c && !c.wreck ? { type: c.type, color: c.color, spr: c.custom ? c.spr : null, sprB: c.sprB, kind: c.kind, mission: !!c.mission, line: c.line, ramal: c.ramal, mine: run.vehicle === c } : null };
+  }
+  function restoreCheckpoint(run, cp) {
+    const P = C.player, a = cp.pos[2], [x, y] = C.solidPx(cp.pos[0], cp.pos[1]) ? snapWalk(cp.pos[0], cp.pos[1]) : cp.pos;
+    P.para = null; P.z = 0; // por si falló en pleno salto
+    if (P.car) { P.car.mode = 'phys'; P.car.vx = P.car.vy = 0; P.car = null; C.sfx.engine(false, 0, false); }
+    run.looks = cp.looks || run.looks; run.bonus = (cp.bonus || []).slice();
+    C.teleport(x, y); P.a = a; P.hp = 100;
+    if (!cp.car) return;
+    clearSpot(x, y, 46);
+    const k = cp.car, c = C.makeCar(x, y, a, { type: k.type, color: k.color, spr: k.spr || undefined, mode: 'player' });
+    Object.assign(c, { kind: k.kind, line: k.line, ramal: k.ramal }); if (k.sprB) c.sprB = k.sprB;
+    if (k.mission) { c.mission = true; run.cars.add(c); }
+    P.car = c; if (k.mine) run.vehicle = c;
   }
   async function runSteps(run) {
     const steps = run.m.steps;
@@ -688,6 +709,11 @@ function boot() {
         if (++run.guard > 2000) { failRun(run, 'ERROR EN EL GUION (bucle)'); return; }
         run.i = i;
         const st = steps[i] || {};
+        if (st.type === 'scene' || st.type === 'futbol') run.vehicle = null;
+        if (ACCION.has(st.type)) {
+          const v = run.vehicle; if (v && !v.wreck && !(v.burn > 0) && v.hp < 75) v.hp = 75; // entre paso y paso le dan un arreglo rápido
+          run.cp = checkpoint(run, i);
+        }
         const res = await execStep(st, run, i);
         if (active !== run) return;
         let next = i + 1;
@@ -707,10 +733,13 @@ function boot() {
       if (active === run) failRun(run, 'ERROR EN EL PASO ' + (i + 1));
     }
   }
+  const fallos = new Map(); // 'misión:paso' → veces que se falló (en esta sesión)
   function execStep(st, run, i) {
     // estado común del paso
     run.tick = null; run.hint = st.hint || ''; run.extra = ''; run.target = null; run.forceDone = false; run.onTimeout = null;
-    run.timeLeft = st.time > 0 ? st.time : null; run.stepFail = st.onFail || null; run.step = st;
+    // cada intento fallido de este mismo paso lo afloja un poco: 20% más de reloj y (en las fugas) una estrella menos
+    run.fallos = fallos.get(run.m.id + ':' + i) || 0;
+    run.timeLeft = st.time > 0 ? Math.round(st.time * (1 + 0.2 * Math.min(4, run.fallos))) : null; run.stepFail = st.onFail || null; run.step = st;
     hideBar();
     const f = STEPS[st.type];
     if (!f) { console.warn('[misiones] paso desconocido:', st.type); return notice(run, 'PASO DESCONOCIDO: ' + st.type, 1.5); }
@@ -756,16 +785,21 @@ function boot() {
   function failRun(run, reason) {
     if (active !== run) return;
     active = null; cleanup(run);
-    // si falló una escena 3D o el fútbol, se puede reintentar desde ese paso (las misiones largas lo agradecen)
-    const st = run.m.steps[run.i] || {}, cp = (st.type === 'scene' || st.type === 'futbol') && run.i > 0 ? { i: run.i, flags: Object.assign({}, run.flags) } : null;
+    const st = run.m.steps[run.i] || {}, cp = run.cp, fk = run.m.id + ':' + run.i; fallos.set(fk, (fallos.get(fk) || 0) + 1);
     failed = { m: run.m, reason: reason || 'MISIÓN FALLIDA', checkpoint: cp };
     ui.fail.innerHTML = `<div class="m-big red">MISIÓN FALLIDA</div><div class="m-reason">${esc(failed.reason)}</div>` +
-      `<div class="m-keys">${cp ? (st.type === 'futbol' ? 'ENTER: revancha' : 'ENTER: reintentar la escena') + ' · R: desde el principio' : 'ENTER: reintentar'} · ESC: salir</div>`;
-    show(ui.fail, true); failT = 15;
+      // se pueden tocar (celular) o usar con el teclado
+      `<div class="m-keys m-tap">${[['Enter', st.type === 'futbol' && cp ? 'revancha' : st.type === 'scene' && cp ? 'reintentar la escena' : cp ? 'reintentar desde acá' : 'reintentar'], cp && ['KeyR', 'desde el principio'], ['Escape', 'salir']]
+        .filter(Boolean).map(([k, t]) => `<span data-k="${k}"><b>${{ Enter: 'ENTER', KeyR: 'R', Escape: 'ESC' }[k]}: </b>${t}</span>`).join('')}</div>`;
+    show(ui.fail, true); failT = 60; document.body.classList.add('m-failed');
     C.sfx.blip(220, 0.3, 0.15); setTimeout(() => C.sfx.blip(150, 0.5, 0.15), 260);
     giverMarkers(true);
   }
-  function hideFail() { failed = null; show(ui.fail, false); }
+  function hideFail() { failed = null; show(ui.fail, false); document.body.classList.remove('m-failed'); }
+  ui.fail.addEventListener('click', e => {
+    const b = e.target.closest('[data-k]'), k = b && b.dataset.k; if (!k || !failed) return;
+    if (k === 'Escape') hideFail(); else retry(k === 'KeyR');
+  });
   function cancelRun() {
     const run = active; if (!run) return;
     active = null; cleanup(run); giverMarkers(true);
@@ -776,7 +810,7 @@ function boot() {
     const m = failed.m, cp = failed.checkpoint; hideFail();
     const go = () => {
       if (C.player.dead) { setTimeout(go, 300); return; }
-      if (cp && !fromStart) { startMission(m, true, cp); return; }
+      if (cp && !fromStart) { C.clearPolice(); startMission(m, true, cp); return; }
       const g = givers.get(m.id);
       if (g) {
         if (C.player.car) { const c = C.player.car; c.mode = 'phys'; c.vx = c.vy = 0; C.player.car = null; C.sfx.engine(false, 0, false); }
@@ -790,6 +824,7 @@ function boot() {
   }
   function completeRun(run) {
     const m = run.m, replay = isDone(m);
+    for (const k of [...fallos.keys()]) if (k.startsWith(m.id + ':')) fallos.delete(k);
     active = null; cleanup(run);
     const base = replay ? Math.round(money(m) * 0.25) : money(m);
     const bonus = run.bonus.reduce((s, b) => s + (b.money || 0), 0);
@@ -861,7 +896,9 @@ function boot() {
       return null;
     }
     if (car && !car.wreck) return car;
-    run.override = { hint: 'Conseguite un vehículo (ENTER al lado de un auto)' };
+    // marca el auto libre más cercano
+    let b = null, bd = Infinity; for (const c of C.cars) { if (c.wreck || c.burn > 0 || c.cop || c.npc || c.fly) continue; const dd = d2(c.x, c.y, C.player.x, C.player.y); if (dd < bd) { bd = dd; b = c; } }
+    run.override = { hint: 'CONSEGUITE UN AUTO (ENTER AL LADO)', target: b || undefined };
     return null;
   }
   const slowEnough = (c, v = 12) => speedOf(c) < v;
@@ -1284,15 +1321,23 @@ function boot() {
     const mk = rMarker(run, c.x, c.y, '#ff4060', tname, 12);
     let goalRing = null;
     if (to && goal === 'follow') { const dp = snapDrive(to[0], to[1]); goalRing = rMarker(run, dp.x, dp.y, '#80e060', 'Destino', 10); }
-    const LOSE = m2px(st.maxDist || 85), GRACE = st.grace || 6, CATCH_HP = st.catchHp || 30;
+    const LOSE = m2px((st.maxDist || 85) * (1 + 0.25 * Math.min(4, run.fallos))), GRACE = (st.grace || 6) + run.fallos, CATCH_HP = st.catchHp || 30;
     let lostT = 0, physT = 0, t = 0, startHp = c.hp;
     const roamSecs = st.secs || 60;
+    // si arrancás a pie (salís del bar o de la cancha), hay un auto abierto cerca y el otro no sale hasta que te subas (30 s como mucho)
+    let espera = C.player.car ? 0 : 30, auto = null, mkA = null; const crucero = c.maxSpd;
+    if (espera) { auto = spawnVehicle(run, st.auto || 'sedan', C.player.x, C.player.y); mkA = rMarker(run, auto.x, auto.y, '#30c0e8', 'Auto abierto', 14); c.maxSpd = 0; }
     run.hint = st.hint || (goal === 'catch' ? `Alcanzá y frená a ${tname} (chocalo)` : `Seguí a ${tname} sin perderlo`);
     // seguir: si se acaba el reloj y todavía lo tenés a la vista, cumpliste
     if (goal === 'follow') run.onTimeout = () => { if (lostT > GRACE * 0.5) return false; stopTarget(); banner('<small>NO TE VIO</small><br>¡LO SEGUISTE HASTA EL FINAL!', 2, 'small'); return true; };
     return waitTick(run, dt => {
-      t += dt;
       mk.x = c.x; mk.y = c.y; run.target = c;
+      if (espera > 0) {
+        espera -= dt; if (run.timeLeft != null) run.timeLeft += dt; // el reloj espera
+        if (!C.player.car && espera > 0) { if (usable(auto)) run.override = { hint: 'ESTÁ POR SALIR: SUBITE A UN AUTO (ENTER)', target: auto }; return false; }
+        espera = 0; c.maxSpd = crucero; if (mkA) { rUnmark(run, mkA); mkA = null; }
+      }
+      t += dt;
       if (c.wreck || c.burn > 0 || c.hp <= 0) {
         if (goal === 'catch') { stopTarget(); banner('¡LO FRENASTE!', 2, 'small'); return true; }
         failRun(run, st.onFail || '¡Lo hiciste pelota! Había que seguirlo.'); return false;
@@ -1310,6 +1355,7 @@ function boot() {
       if (c.mode === 'phys' && !c.route) { physT += dt; if (physT > 1.2) { c.e = C.nearestDriveEdge(c.x, c.y); c.s = proj(c.e, c.x, c.y); c.nextE = undefined; c.spd = speedOf(c); c.mode = 'ai'; physT = 0; } }
       const P = C.player.car || C.player, dd = Math.sqrt(d2(P.x, P.y, c.x, c.y));
       if (goal === 'catch') {
+        if (dd < (c.l + P.l) / 2 + 7 && C.player.car) c.hp -= 2.5 * dt; // pegado al paragolpes también lo vas frenando, aunque no lo choques fuerte
         run.extra = `DAÑO DEL OBJETIVO ${Math.round(clamp((startHp - c.hp) / (startHp - CATCH_HP) * 100, 0, 100))}% · ${Math.round(px2m(dd))} m`;
         if (c.hp <= CATCH_HP) { stopTarget(); banner('¡LO FRENASTE!', 2, 'small'); return true; }
         if (dd > LOSE * 2.2) { lostT += dt; if (lostT > GRACE * 1.5) { failRun(run, st.onFail || '¡Se te escapó!'); return false; } } else lostT = 0;
@@ -1326,16 +1372,24 @@ function boot() {
   };
 
   // escape: perder a la policía
+  // st.auto: deja un auto abierto cerca si estás a pie; st.ventaja: segundos hasta que aparece el primer patrullero
   STEPS.escape = (st, run) => {
-    const want = clamp(st.stars || 2, 1, 5), TH = [1, 4, 9, 16, 25];
+    const want = clamp((st.stars || 2) - run.fallos, 1, 5), TH = [1, 4, 9, 16, 25];
     if (C.wantedLevel() < want) C.crime(TH[want - 1]);
+    C.ventaja((st.ventaja != null ? st.ventaja : 5) + run.fallos * 2);
     run.hint = st.hint || 'Perdé a la policía';
-    let t = 0;
+    let t = 0, auto = null, mk = null;
+    if (st.auto && !C.player.car) { auto = spawnVehicle(run, st.auto, C.player.x, C.player.y); mk = rMarker(run, auto.x, auto.y, '#30c0e8', 'Auto abierto', 14); }
     return waitTick(run, dt => {
       t += dt;
-      const lv = C.wantedLevel();
-      run.extra = lv ? `NIVEL DE BÚSQUEDA ${'★'.repeat(lv)}` : '';
-      return t > 0.5 && lv === 0;
+      const lv = C.wantedLevel(), P = C.player;
+      if (mk && (P.car || !usable(auto))) { rUnmark(run, mk); mk = null; }
+      if (mk) run.override = { hint: 'HAY UN AUTO ABIERTO: SUBITE (ENTER)', target: auto };
+      run.extra = lv ? `NIVEL DE BÚSQUEDA ${'★'.repeat(lv)}` + (t > 15 ? '<br>EN UN TALLER (T EN EL MAPA) TE LOS SACÁS DE ENCIMA' : '') : '';
+      if (lv && C.evade > 0.05) setBar('NO TE VEN…', C.evade, '#80e060'); else hideBar();
+      if (t <= 0.5 || lv) return false;
+      hideBar(); if (P.car !== run.vehicle) run.vehicle = null; // escapaste en otro auto: el de antes ya no hace falta
+      return true;
     });
   };
 
@@ -1374,7 +1428,16 @@ function boot() {
   }
   const SCENE_EXIT = { tunel: 'boca_tunel' };
   STEPS.scene = async (st, run) => {
-    const r = await external(run, st, 'scenes', M => M.play(st.id, Object.assign({ mission: run.m.id, flags: Object.assign({}, run.flags) }, st.opts || {})), ((st.opts && st.opts.titulo) || st.id || '').toUpperCase());
+    // cada intento fallido afloja la escena: menos dificultad, más reloj y más antorcha
+    const o = Object.assign({ mission: run.m.id, flags: Object.assign({}, run.flags) }, st.opts || {}), k = Math.min(4, run.fallos);
+    if (k) {
+      if (o.dificultad) o.dificultad = Math.max(1, o.dificultad - k);
+      if (o.tiempo) o.tiempo = Math.round(o.tiempo * (1 + 0.2 * k));
+      if (o.antorcha && o.antorcha.duracion) o.antorcha = Object.assign({}, o.antorcha, { duracion: Math.round(o.antorcha.duracion * (1 + 0.25 * k)) });
+      if (o.sigilo && o.sigilo.vistasMax) o.sigilo = Object.assign({}, o.sigilo, { vistasMax: o.sigilo.vistasMax + k });
+      if (o.puzzle && o.puzzle.tiempo) o.puzzle = Object.assign({}, o.puzzle, { tiempo: Math.round(o.puzzle.tiempo * (1 + 0.25 * k)) });
+    }
+    const r = await external(run, st, 'scenes', M => M.play(st.id, o), ((st.opts && st.opts.titulo) || st.id || '').toUpperCase());
     if (r && active === run) {
       run.stats['escena_' + st.id] = r.score != null ? r.score : true;
       if (r.data && typeof r.data === 'object' && r.data.flags) Object.assign(run.flags, r.data.flags);
@@ -1388,7 +1451,9 @@ function boot() {
     }
   };
   STEPS.futbol = async (st, run) => {
-    const r = await external(run, st, 'futbol', M => M.play(Object.assign({ mission: run.m.id }, st.opts || {})), 'FÚTBOL');
+    // cada partido perdido afloja un poco al rival en la revancha
+    const o = Object.assign({ mission: run.m.id }, st.opts || {}), k = run.fallos; o.dificultad = Math.max(-3, (o.dificultad || 5) - k);
+    const r = await external(run, st, 'futbol', M => M.play(o), 'FÚTBOL');
     if (r && active === run) {
       run.stats.futbol = { gj: r.golesJugador, gr: r.golesRival };
       if (r.golesJugador != null) banner(`<small>RESULTADO</small><br>${r.golesJugador} a ${r.golesRival}${r.penalesJugador != null ? ` <small>(PENALES ${r.penalesJugador}-${r.penalesRival})</small>` : ''}`, 2.6, 'small');
@@ -1453,12 +1518,25 @@ function boot() {
     else setHTML(H.time, 'time', '');
     setHTML(H.extra, 'extra', run.extra || '');
   }
+  // camino por las calles hasta el objetivo (minimapa): se recalcula cada tanto, o enseguida si cambia el objetivo
+  let gpsT = 0, gpsA = [0, 0];
+  function updateGps(dt) {
+    const run = active, t = run && !C.modal && ((run.override && run.override.target) || run.target), P = C.player.car || C.player;
+    if (!t || !isFinite(t.x) || d2(t.x, t.y, P.x, P.y) < m2px(45) ** 2) { if (C.gps) C.gps = null; gpsT = 0; return; }
+    if ((gpsT -= dt) > 0 && d2(t.x, t.y, gpsA[0], gpsA[1]) < 80 * 80) return;
+    gpsT = 1; gpsA = [t.x, t.y];
+    const l = (C.findPath(P.x, P.y, t.x, t.y) || []).map(n => [G.nx[n], G.ny[n]]);
+    // sin volver a la esquina que ya pasó ni pasarse de la última
+    while (l.length > 1 && (l[1][0] - l[0][0]) * (P.x - l[0][0]) + (l[1][1] - l[0][1]) * (P.y - l[0][1]) > 0) l.shift();
+    while (l.length > 1 && (l[l.length - 2][0] - l[l.length - 1][0]) * (t.x - l[l.length - 1][0]) + (l[l.length - 2][1] - l[l.length - 1][1]) * (t.y - l[l.length - 1][1]) > 0) l.pop();
+    C.gps = [[P.x, P.y], ...l, [t.x, t.y]];
+  }
   function hideBar() { barOn = false; show(ui.bar, false); }
 
   // ============================================================ HOOKS
   let promptKey = '';
   C.hooks.update.push(dt => {
-    updateProps(dt);
+    updateProps(dt); updateGps(dt);
     syncBodyClass();
     const P = C.player;
     // con un diálogo o un menú abierto, el auto frena solo

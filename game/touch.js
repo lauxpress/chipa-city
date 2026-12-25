@@ -44,7 +44,7 @@
   .tc-b.sm { width: 52px; height: 42px; font-size: 10px; letter-spacing: -.2px; background: rgba(20,20,28,.72); border-radius: 12px; }
   .tc-b.sm.vida { background: rgba(31,122,76,.82); }
   .tc-b.down { filter: brightness(1.5); transform: scale(.93); }
-  /* dos columnas para que entren los 7 botones; debajo del reloj (vida.js) y del minimapa */
+  /* dos columnas para que entren los 8 botones; debajo del reloj (vida.js) y del minimapa */
   #tc-top { position: fixed; right: 12px; top: 222px; display: grid; grid-template-columns: 52px 52px; gap: 6px; }
   #tc-top .tc-b { position: static; }
   #tc-toggle { position: fixed; z-index: 61; left: 10px; top: 140px; width: 40px; height: 32px;
@@ -57,11 +57,24 @@
   /* top 124px: debajo de las estrellas y del reloj #v-clock de vida.js */
   body.tc-on #minimap { top: 124px; bottom: auto; right: 10px; width: 88px; height: 88px; }
   body.tc-on #weapon { left: 12px; bottom: 160px; white-space: nowrap; }
-  body.tc-on #speed { left: 12px; transform: none; bottom: 196px; }
+  body.tc-on #speed { left: 12px; transform: none; bottom: 218px; }
+  /* el partido tapa todo con z-index 9000: los controles van arriba */
+  body.en-futbol #tc { z-index: 9500; }
+  body.tc-on .m-tap b { display: none; } body.m-failed:not(.en-futbol) #tc-top, body.m-failed.tc-on #speed { visibility: hidden; }
   body.tc-on #credit { left: 8px; transform: none; max-width: 46vw; font-size: 8px; text-align: left; }
   body.tc-on #baresand { left: 10px; bottom: auto; top: 102px; }
   body.tc-on #baresand img { height: 18px; }
   body.tc-on #m-prompt, body.tc-on #m-sub, body.tc-on #m-dlg { bottom: 222px; left: 10px; right: 10px; }
+  /* escenas 3D: los carteles se corren para no quedar debajo de los controles, y la ayuda de teclado no hace falta */
+  body.tc-3d .cs3d-keys { display: none; }
+  body.tc-3d .cs3d-mini { top: 76px !important; bottom: auto !important; width: 96px !important; height: 96px !important; }
+  body.tc-3d .cs3d-barra { bottom: 272px !important; }
+  body.tc-3d .cs3d-prompt, body.tc-3d .cs3d-dialog { bottom: 272px; }
+  body.tc-3d #tc-top { top: auto; bottom: 216px; grid-template-columns: repeat(4, 52px); }
+  body.tc-3d .cs3d-panel { top: 36%; }
+  @media (max-height: 520px) { body.tc-3d #tc-top { bottom: 8px; grid-template-columns: repeat(4, 44px); } body.tc-3d .cs3d-panel { max-height: 74vh; max-width: 48vw; top: 45%; left: 46%; }
+    body.tc-3d .cs3d-prompt { bottom: 62px; } body.tc-3d .cs3d-barra { bottom: 62px !important; width: 36vw !important; }
+    body.tc-3d .cs3d-dialog { bottom: 60px; left: 156px; right: 224px; width: auto; transform: none; } }
   @media (max-width: 860px) { body.tc-on #m-hud { top: 184px; left: 10px; right: 124px; max-width: none; width: auto; } }
   @media (max-height: 520px) {
     #tc-stick { height: 100vh; width: 40vw; }
@@ -69,9 +82,10 @@
     #tc-top { top: auto; bottom: 8px; right: auto; left: 156px; grid-template-columns: repeat(4, 44px); gap: 5px; }
     .tc-b.sm { width: 44px; height: 38px; font-size: 9px; }
     body.tc-on #minimap { top: 120px; right: 12px; width: 80px; height: 80px; }
-    body.tc-on #m-hud { top: 56px; left: auto; right: 104px; max-width: calc(100vw - 360px); }
+    body.tc-on #m-hud { top: 56px; left: auto; right: 134px; max-width: calc(100vw - 390px); }
     body.tc-on #m-prompt, body.tc-on #m-sub, body.tc-on #m-dlg { bottom: 104px; left: 170px; right: 230px; }
-    body.tc-on #weapon { left: 12px; transform: none; bottom: 150px; } body.tc-on #speed { left: 12px; transform: none; bottom: 176px; }
+    body.tc-on #weapon { left: 12px; transform: none; bottom: 150px; } body.tc-on #speed { left: 130px; transform: none; bottom: 150px; }
+    #tc-toggle { left: 104px; top: 101px; }
   }`;
   document.head.appendChild(css);
 
@@ -94,6 +108,7 @@
     const nx = dx / R, ny = dy / R, dead = 0.32;
     key('ArrowLeft', nx < -dead); key('ArrowRight', nx > dead);
     key('ArrowUp', ny < -dead * 1.25); key('ArrowDown', ny > dead * 1.25);
+    if (escena() && escena().correr) key('ShiftLeft', Math.hypot(nx, ny) > 1.05); // stick a fondo: correr
     // en la ciudad el juego usa el valor analógico: caminás / manejás hacia donde apunta el stick
     const S = window.Chipa && Chipa.stick;
     if (S) { S.on = true; S.x = nx * k; S.y = ny * k; }
@@ -110,18 +125,24 @@
     if (e.pointerId !== sid) return;
     sid = null; base.style.display = 'none'; knob.style.transform = '';
     for (const c of DIRS) key(c, false);
+    if (escena() && escena().correr) key('ShiftLeft', false);
     stickOff();
   };
   stick.addEventListener('pointerup', stickUp); stick.addEventListener('pointercancel', stickUp);
 
   // ---------------------------------------------------------------- botones (cambian según dónde estás)
   // [código, etiqueta]; la etiqueta puede ser función
+  // escena 3D abierta (scenes.js): opciones que declaró al registrarse; `touch` cambia los botones y `correr` usa el stick a fondo como SHIFT
+  function escena() { const s = window.__scenesCur; return s && !s._closed && window.Chipa && Chipa.modal ? s.def || {} : null; }
   const inCar = () => !!(window.Chipa && Chipa.player && Chipa.player.car);
+  const vuela = () => !!(inCar() && Chipa.player.car.fly), enAire = () => vuela() && Chipa.player.car.z > 0.5;
   const LAYOUTS = {
-    world: { big: [['Space', () => inCar() ? 'FRENO' : 'TIRO'], ['Enter', () => inCar() ? 'BAJAR' : 'SUBIR']],
-             small: [['Tab', 'MISIÓN'], ['KeyM', 'MAPA'], ['KeyQ', 'ARMA-'], ['KeyE', 'ARMA+'], ['Escape', 'MENÚ'],
+    world: { big: [['Space', () => vuela() ? 'SUBIR' : inCar() ? 'FRENO' : 'TIRO'], ['Enter', () => enAire() ? 'SALTAR' : inCar() ? 'BAJARSE' : 'ENTRAR']],
+             small: [['Tab', 'MISIÓN'], ['KeyM', 'MAPA'], ['KeyQ', () => vuela() ? 'BAJAR' : 'ARMA-'], ['KeyE', 'ARMA+'], ['Escape', 'MENÚ'],
              // vida.js: T empieza/deja una changa, G abre el cuaderno (solo en el modo normal)
-             ['KeyT', 'CHANGA', 'vida'], ['KeyG', 'CUADERNO', 'vida']] },
+             ['KeyT', 'CHANGA', 'vida'], ['KeyG', 'CUADERNO', 'vida'],
+             // radio.js: cambia el tema (solo suena arriba de un auto)
+             ['KeyR', 'RADIO', 'vida']] },
     scene: { big: [['Space', 'ACCIÓN'], ['Enter', 'OK']],
              small: [['KeyQ', '↺'], ['KeyE', '↻'], ['KeyH', 'AYUDA'], ['Escape', 'SALIR']] },
     futbol: { big: [['Space', 'PATEAR'], ['KeyX', 'PASE']],
@@ -133,6 +154,7 @@
     const CH = window.Chipa;
     if (!CH) return 'title';
     if (CH.futbol && CH.modal === CH.futbol) return 'futbol';
+    const e = escena(); if (e && e.touch) { LAYOUTS.propia = e.touch; return 'propia'; }
     if (CH.modal) return 'scene';
     if (CH.state !== 'play') return 'title';
     return 'world';
@@ -152,7 +174,8 @@
   big.forEach((el, i) => bindBtn(el, () => layout && LAYOUTS[layout].big[i] && LAYOUTS[layout].big[i][0]));
   const lbl = l => typeof l === 'function' ? l() : l;
   function refresh() {
-    const ctx = context();
+    const ctx = context(), en3d = !!escena();
+    root.style.zIndex = en3d ? 9500 : ''; document.body.classList.toggle('tc-3d', en3d && on); // las escenas tapan todo con z-index 9000
     if (ctx !== layout) {
       layout = ctx; releaseAll();
       top.innerHTML = ''; smallEls = LAYOUTS[ctx].small.map(([code, l, extra]) => {
@@ -162,6 +185,7 @@
     }
     const L = LAYOUTS[layout];
     big.forEach((el, i) => { const b = L.big[i]; const t = b ? lbl(b[1]) : ''; el.style.visibility = b && t ? '' : 'hidden'; if (el.textContent !== t) el.textContent = t; });
+    smallEls.forEach((el, i) => { const t = lbl(L.small[i][1]); if (el.textContent !== t) el.textContent = t; });
   }
 
   // tocar el cuadro de diálogo de una misión lo avanza

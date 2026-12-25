@@ -512,7 +512,9 @@ ChipaScenes.register('casa_gobierno', {
     let promptFn = null, footT = 0;
     return {
       update(dt, t) {
-        if (!finished) { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; lose('Se te hizo de día. Llegan los empleados... y no hay nada que hacer, como siempre.'); } }
+        // mientras leés un papel o girás la caja fuerte, el reloj y la ronda esperan (si no, te ven sin que puedas moverte)
+        const pausa = st.busy > 0 && !caughtBusy;
+        if (!finished && !pausa) { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; lose('Se te hizo de día. Llegan los empleados... y no hay nada que hacer, como siempre.'); } }
         if (safeState) safeInput();
         // movimiento
         const ax = st.axis();
@@ -535,7 +537,7 @@ ChipaScenes.register('casa_gobierno', {
         // puerta del archivo
         const nearDoor = guards.some(g => Math.abs(g.x - 26) < 2.2 && Math.abs(g.z - 25.9) < 1.6) || (!archLocked && Math.abs(Pl.x - 26) < 2 && Math.abs(Pl.z - 25.9) < 1.5);
         archLeaf.rotation.y = U.damp(archLeaf.rotation.y, nearDoor ? -1.5 : 0, 5, dt);
-        for (const g of guards) updateGuard(g, dt, t);
+        if (!pausa) for (const g of guards) updateGuard(g, dt, t);
         // radio con el partido
         const rd = Math.hypot(Pl.x - 23.4, Pl.z - 28.6); radioS.set(Math.max(0, 0.03 - rd * 0.0025)); amb.set(0.03);
         // interacciones

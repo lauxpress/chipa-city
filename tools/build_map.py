@@ -3,7 +3,7 @@
 Salida: game/map.js  (window.MAPDATA)  y  data/preview.png (para revisar).
 Datos del mapa (c) OpenStreetMap contributors, licencia ODbL.
 """
-import base64, json, math, pathlib, sys
+import base64, gzip, json, math, pathlib, sys
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -15,8 +15,10 @@ EXTRA = ROOT / "data" / "osm_extra.json"  # tools/fetch_osm_extra.py (semáforos
 OUT = ROOT / "game" / "map.js"
 PREVIEW = ROOT / "data" / "preview.png"
 
-BBOX = (-27.4850, -58.8720, -27.4520, -58.8150)  # sur, oeste, norte, este
-TILE_M = 2.25  # metros por tile (antes 3: celdas más chicas = calles diagonales sin tanto zigzag)
+sys.path.insert(0, str(ROOT / "tools"))
+from zona import BBOX, BBOX0, DESPL, LAT0, MX, MY, TILE_M, W, H, W0, H0, proj
+OX, OY = DESPL  # las medidas a mano de este archivo están en tiles del mapa original: se les suma esto
+OVER = ROOT / "data" / "overture.json.gz"  # tools/fetch_overture.py (zona ampliada)
 TS_PX = 12      # píxeles del juego por tile (12 px / 2,25 m = 5,33 px por metro, la misma escala de siempre)
 K = 3.0 / TILE_M  # para convertir medidas que estaban pensadas en tiles de 3 m
 
@@ -25,22 +27,53 @@ BLOCK, ROAD, SIDEWALK, GRASS, WATER, SAND, PEATONAL, BRIDGE, OSMB, PARKING, FOOT
 # MEDIAN = parterre entre las dos manos de una avenida; DIRT = tierra / ripio
 # BRIDGEW = tablero de puente con agua abajo
 
-S, Wl, N, E = BBOX
-LAT0 = (S + N) / 2
-MX = math.cos(math.radians(LAT0)) * 111320.0
-MY = 110574.0
-W = int(round((E - Wl) * MX / TILE_M))
-H = int(round((N - S) * MY / TILE_M))
-
-
-def proj(lat, lon):
-    return ((lon - Wl) * MX / TILE_M, (N - lat) * MY / TILE_M)
-
-
 raw = json.loads(RAW.read_text(encoding="utf8"))
 nodes = {e["id"]: (e["lat"], e["lon"]) for e in raw["elements"] if e["type"] == "node"}
 ways = {e["id"]: e for e in raw["elements"] if e["type"] == "way"}
-rels = [e for e in raw["elements"] if e["type"] == "relation"]
+ways0 = dict(ways)  # las del mapa original: los lugares armados a mano buscan esquinas solo acá (en Santa Ana se repiten nombres)
+
+# Zona ampliada (Overture). Las calles se suman como vías de OSM: comparten coordenadas exactas con las que ya teníamos,
+# así que los nodos se unen por posición y la red queda conectada.
+ov = json.loads(gzip.open(OVER).read())
+node_at = {(round(lo, 7), round(la, 7)): i for i, (la, lo) in nodes.items()}
+old_pairs = set()
+for w in ways0.values():
+    if "highway" in w.get("tags", {}):
+        q = [nodes[n] for n in w["nodes"] if n in nodes]
+        old_pairs.update((a, b) for a, b in zip(q, q[1:])); old_pairs.update((b, a) for a, b in zip(q, q[1:]))
+
+
+def in_old(lat, lon):
+    return BBOX0[0] <= lat <= BBOX0[2] and BBOX0[1] <= lon <= BBOX0[3]
+
+
+def ov_node(lon, lat):
+    k = (round(lon, 7), round(lat, 7))
+    if k not in node_at:
+        node_at[k] = -len(nodes) - 1; nodes[node_at[k]] = (k[1], k[0])
+    return node_at[k]
+
+
+_added = 0
+for i, s_ in enumerate(ov["segments"]):
+    pp = [(q[1], q[0]) for q in s_["p"]]
+    if sum(ab in old_pairs for ab in zip(pp, pp[1:])) * 2 >= len(pp) - 1 or all(in_old(*q) for q in pp):
+        continue  # ya está en los datos del centro
+    hw = {"unknown": "service"}.get(s_["c"], s_["c"])
+    if hw == "track":
+        hw = "service"
+    if s_["l"] and hw in ("trunk", "primary", "secondary"):
+        hw += "_link"
+    t = {"highway": "motorway_link" if hw == "motorway" else hw}
+    if s_["n"]: t["name"] = s_["n"]
+    if s_["o"]: t["oneway"] = "yes" if s_["o"] > 0 else "-1"
+    if s_["b"]: t["bridge"] = "yes"
+    if s_["s"] == "parking_aisle": t["service"] = "parking_aisle"
+    if s_["u"] in ("unpaved", "dirt", "gravel"): t["surface"] = s_["u"]
+    if s_["o"] and hw in ("trunk", "primary"): t["lanes"] = "2"
+    ways[f"ov{i}"] = {"id": f"ov{i}", "type": "way", "nodes": [ov_node(*q) for q in s_["p"]], "tags": t}
+    _added += 1
+print("calles nuevas:", _added)
 
 
 def way_pts(w):
@@ -51,48 +84,26 @@ def is_closed(w):
     return len(w["nodes"]) > 3 and w["nodes"][0] == w["nodes"][-1]
 
 
-def assemble_rings(way_ids):
-    """Une segmentos de un multipolígono en anillos cerrados."""
-    segs = [list(ways[i]["nodes"]) for i in way_ids if i in ways]
-    rings = []
-    while segs:
-        ring = segs.pop()
-        changed = True
-        while ring[0] != ring[-1] and changed:
-            changed = False
-            for k, s in enumerate(segs):
-                if s[0] == ring[-1]:
-                    ring += s[1:]
-                elif s[-1] == ring[-1]:
-                    ring += s[::-1][1:]
-                elif s[-1] == ring[0]:
-                    ring = s[:-1] + ring
-                elif s[0] == ring[0]:
-                    ring = s[::-1][:-1] + ring
-                else:
-                    continue
-                segs.pop(k)
-                changed = True
-                break
-        rings.append([proj(*nodes[n]) for n in ring if n in nodes])
-    return rings
-
-
 img = Image.new("L", (W, H), YARD)  # lo que no es calle ni edificio: patios / terrenos
 dr = ImageDraw.Draw(img)
 
-# 1) Río Paraná (multipolígono): agua afuera, islas como vegetación
-for r in rels:
-    if r.get("tags", {}).get("natural") != "water":
-        continue
-    outers = [m["ref"] for m in r["members"] if m["type"] == "way" and m["role"] == "outer"]
-    inners = [m["ref"] for m in r["members"] if m["type"] == "way" and m["role"] == "inner"]
-    for ring in assemble_rings(outers):
-        if len(ring) > 2:
-            dr.polygon(ring, fill=WATER)
-    for ring in assemble_rings(inners):
-        if len(ring) > 2:
-            dr.polygon(ring, fill=GRASS)
+# 0) Zona ampliada: campo abierto, bañados y lagunas. FOOTPATH es pasto con pocos árboles; GRASS, monte.
+_z = [Image.new("L", (W, H), 0)]
+airport = None
+OV_GREEN = {"park", "pitch", "grass", "recreation_ground", "garden", "wood", "scrub", "grassland", "heath", "playground", "nature_reserve"}
+for a_ in ov["areas"]:
+    if a_["t"] == "water" and a_["c"] != "swimming_pool":
+        for poly in a_["p"]:
+            ImageDraw.Draw(_z[0]).polygon([proj(q[1], q[0]) for q in poly[0]], fill=1)
+            for hole in poly[1:]:
+                ImageDraw.Draw(_z[0]).polygon([proj(q[1], q[0]) for q in hole], fill=0)
+    if a_["c"] == "airport":
+        airport = [proj(q[1], q[0]) for q in a_["p"][0][0]]
+ov_water = np.array(_z[0]) > 0; del _z
+# tierra firme es el pedazo más grande; las islas y la costa del Chaco, monte
+from scipy.ndimage import label as _label
+_lb, _n = _label(~ov_water); _isla = (_lb > 0) & (_lb != np.bincount(_lb.ravel())[1:].argmax() + 1); del _lb
+_g = np.array(img); _g[_isla] = GRASS; _g[ov_water] = WATER; del _isla; img = Image.fromarray(_g); dr = ImageDraw.Draw(img); del _g
 
 GREEN = {("leisure", "park"), ("leisure", "garden"), ("leisure", "pitch"), ("leisure", "playground"),
          ("leisure", "recreation_ground"), ("leisure", "track"), ("landuse", "grass"),
@@ -124,8 +135,45 @@ for w in ways.values():
         pts = way_pts(w)
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
         areas.append(((max(xs) - min(xs)) * (max(ys) - min(ys)), at, pts))
+cemeteries = []
+for a_ in ov["areas"]:
+    pts = [proj(q[1], q[0]) for q in a_["p"][0][0]]
+    cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    if a_["c"] == "cemetery":
+        cemeteries.append((a_["n"], pts))
+    if OX <= cx < OX + W0 and OY <= cy < OY + H0:
+        continue
+    c = a_["c"]
+    at = SAND if c in ("beach", "sand") else PARKING if c in ("parking", "apron") else FOOTPATH if c in ("cemetery", "grass", "pitch", "recreation_ground", "wetland", "airport") else GRASS if c in OV_GREEN else None
+    if at is not None:
+        areas.append(((max(p[0] for p in pts) - min(p[0] for p in pts)) * (max(p[1] for p in pts) - min(p[1] for p in pts)), at, pts))
 for _, at, pts in sorted(areas, key=lambda a: -a[0]):
     dr.polygon(pts, fill=at)
+
+# el río y las lagunas mandan sobre los bañados y reservas (sus polígonos llegan cortados en línea recta y tapaban el Paraná)
+_g = np.array(img); _g[ov_water & (_g != SAND)] = WATER; img = Image.fromarray(_g); dr = ImageDraw.Draw(img); del _g
+
+# Donde no van las casas de relleno: los lugares armados a mano en lugares.js (zonas) y el paseo entre la Costanera y el río
+from scipy.ndimage import distance_transform_edt as _edt
+_ni = Image.new("L", (W0, H0), 0); _nd = ImageDraw.Draw(_ni); _ci = Image.new("L", (W0, H0), 1); _cd = ImageDraw.Draw(_ci)
+for w in ways.values():
+    t = w.get("tags", {})
+    if t.get("highway") in ("trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "service", "pedestrian") and not t.get("bridge"):
+        pts = [(x - OX, y - OY) for x, y in way_pts(w)]
+        if len(pts) > 1:
+            _nd.line(pts, fill=1, width=3)
+            if t.get("name", "").startswith("Avenida Costanera"):
+                _cd.line(pts, fill=0, width=3)
+_wat = ov_water[OY:OY + H0, OX:OX + W0]
+_lib = ~(np.array(_ni) > 0) & (_edt(np.array(_ci)) < 34) & (_edt(~_wat) < 34)
+_lb, _n = _label(_lib | _wat); _big = np.bincount(_lb[_wat]).argmax()   # lo que toca el río sin cruzar una calle
+NOFILL = np.zeros((H, W), bool); NOFILL[OY:OY + H0, OX:OX + W0] = (_lb == _big) & ~_wat
+_zi = Image.new("L", (W, H), 0)
+for z_ in ([(1336, 459), (1355, 422), (1377, 420), (1372, 440), (1357, 459)], [(1462, 440), (1520, 440), (1520, 478), (1462, 474)],
+           [(752, 846), (772, 836), (796, 838), (808, 846), (808, 862), (797, 882), (770, 880), (752, 872)]):
+    ImageDraw.Draw(_zi).polygon([(x + OX, y + OY) for x, y in z_], fill=1)
+NOFILL |= np.array(_zi) > 0
+del ov_water, _lb, _lib, _wat, _zi
 
 # 3) Edificios: los de OSM (mapeados a mano) + los de Microsoft (detectados del satélite)
 osm_polys, osm_levels, osm_names, osm_ids = [], [], [], []
@@ -139,6 +187,14 @@ for w in ways.values():
         osm_levels.append(int(lv) if lv else None)
         osm_names.append(t.get("name", ""))
         osm_ids.append(w["id"])
+osm_ov = 0
+for src, fl, nm, cls, ring in ov["buildings"]:  # los de OSM que caen fuera del mapa original
+    if src != 0 or cls == "roof":
+        continue
+    pts = [proj(q[1], q[0]) for q in ring]
+    if len(pts) < 4 or (OX <= pts[0][0] < OX + W0 and OY <= pts[0][1] < OY + H0) or not (0 <= pts[0][0] < W and 0 <= pts[0][1] < H):
+        continue
+    dr.polygon(pts, fill=OSMB); osm_polys.append(pts); osm_levels.append(fl or None); osm_names.append(nm); osm_ids.append(None); osm_ov += 1
 grid = np.array(img, dtype=np.uint8)
 ms_polys = []
 from shapely.geometry import Polygon as _SPoly
@@ -166,7 +222,27 @@ if MSB.exists():
             pass
         mdr.polygon(pts, fill=1)
         ms_polys.append(pts)
+    # las casas que faltan: Microsoft y Google (vía Overture) que no se superponen con lo que ya hay
+    have = _STree(_osm_shapes + [g for g in (_SPoly(q).buffer(0) for q in ms_polys) if not g.is_empty]); hs = have.geometries
+    n0 = len(ms_polys); filled = nofill = 0
+    for src, fl, nm, cls, ring in ov["buildings"]:
+        if src == 0:
+            continue
+        pts = [proj(q[1], q[0]) for q in ring]
+        if not (0 <= pts[0][0] < W and 0 <= pts[0][1] < H):
+            continue
+        g = _SPoly(pts).buffer(0)
+        if g.is_empty or g.area * TILE_M ** 2 < 14:
+            continue
+        if NOFILL[min(H - 1, int(g.centroid.y)), min(W - 1, max(0, int(g.centroid.x)))]:
+            nofill += 1; continue
+        if sum(g.intersection(hs[i]).area for i in have.query(g)) > 0.12 * g.area:
+            continue
+        mdr.polygon(pts, fill=1); ms_polys.append(pts)
+        filled += OX <= pts[0][0] < OX + W0 and OY <= pts[0][1] < OY + H0
+    print("edificios: centro", n0, "+ casas que faltaban", filled, "+ zona nueva", len(ms_polys) - n0 - filled, "+ OSM zona nueva", osm_ov, "sin relleno (costa y lugares a mano):", nofill)
     grid[(np.array(mimg) > 0) & (grid == YARD)] = BLOCK
+    grid[(np.array(mimg) > 0) & (grid == FOOTPATH)] = BLOCK
 
 # 4) Senderos peatonales: solo dentro de plazas / playas / estacionamientos
 fimg = Image.new("L", (W, H), 0)
@@ -190,7 +266,8 @@ for w in ways.values():
 
 # 5) Calles, por importancia (las grandes al final)
 ROAD_W = {"service": 3, "unclassified": 5, "residential": 5, "tertiary": 7, "secondary": 7,
-          "secondary_link": 4, "primary": 8, "primary_link": 4, "trunk": 8, "trunk_link": 4}  # en tiles de 2,25 m
+          "secondary_link": 4, "primary": 8, "primary_link": 4, "trunk": 8, "trunk_link": 4,
+          "tertiary_link": 4, "motorway_link": 4}  # en tiles de 2,25 m
 def road_width(t):
     hw = t.get("highway")
     lanes = "".join(ch for ch in t.get("lanes", "") if ch.isdigit())
@@ -199,8 +276,8 @@ def road_width(t):
     return ROAD_W[hw]
 
 
-ORDER = ["service", "unclassified", "residential", "tertiary", "secondary_link", "secondary",
-         "primary_link", "primary", "trunk_link", "trunk"]
+ORDER = ["service", "unclassified", "residential", "tertiary_link", "tertiary", "secondary_link", "secondary",
+         "primary_link", "primary", "trunk_link", "motorway_link", "trunk"]
 pre_road = grid.copy()
 rimg = Image.fromarray(grid)
 rdr = ImageDraw.Draw(rimg)
@@ -244,75 +321,191 @@ def ero(m, r):
     return ~dil(~m, r)
 
 
+# ---- Avenidas de dos o cuatro calzadas (3 de Abril, Costanera, Ferré, Centenario...) -------------------------------
+# Se arman con geometría exacta y no con tiles: cada calzada es una franja de ancho parejo alrededor de su eje de OSM y el
+# cantero es lo que queda entre dos calzadas. Los anchos salen de medir la 3 de Abril sobre la imagen satelital
+# (unos 41 m de cordón a cordón): dos manos centrales con un cantero angosto con las luminarias, canteros anchos con
+# palmeras y las colectoras con lugar para estacionar del lado de las casas.
 from collections import defaultdict
+from shapely.geometry import LineString as _LS, Point as _PT, Polygon as _PG
+from shapely.ops import unary_union as _uu, linemerge as _lm, nearest_points as _np
+from shapely.strtree import STRtree as _ST
+M_ = 1 / TILE_M  # metros -> tiles
 dual = defaultdict(list)
 for w in ways.values():
     t = w.get("tags", {})
-    if t.get("oneway") == "yes" and t.get("highway") in ("trunk", "primary", "secondary") and t.get("name") and not t.get("bridge"):
-        dual[t["name"]].append(w)
-medians = 0
+    if t.get("oneway") == "yes" and t.get("highway") in ("trunk", "primary", "secondary", "tertiary") and t.get("name") and not t.get("bridge"):
+        L = way_pts(w)
+        if len(L) > 1:
+            dual[t["name"].split(" (")[0]].append((w, _LS(L)))
+ave_side = {}      # id de vía -> (medio ancho a la izquierda, a la derecha) en tiles, según el sentido de circulación
+surf_by_name = {}; ave_parts = []
+pair_pts = []      # puntos del medio entre dos calzadas: (x, y, dirección, opuestas?)
 for name, ws in dual.items():
     if len(ws) < 2:
         continue
-    mimg = Image.new("L", (W, H), 0); md = ImageDraw.Draw(mimg)
-    for w in ws:
-        pts = way_pts(w)
-        if len(pts) > 1:
-            md.line(pts, fill=1, width=road_width(w["tags"]), joint="curve")
-    m = np.array(mimg) > 0
-    closed = ero(dil(m, 3), 3)
-    med = closed & ~m & np.isin(grid, [YARD, BLOCK, OSMB, GRASS, FOOTPATH])
-    grid[med] = MEDIAN
-    medians += int(med.sum())
-# además, una línea de parterre a mitad de camino entre las dos manos (aunque en OSM estén pegadas),
-# abierta en cada cruce de calle
-from shapely.geometry import LineString as _LS, Point as _PT
-from shapely.ops import nearest_points as _np
-node_names = defaultdict(set)
+    tree = _ST([L for _, L in ws]); info = {}
+    for i, (w, L) in enumerate(ws):
+        dl, dr_, ol = [], [], 0
+        n = max(1, int(L.length / 3))
+        for k in range(n):
+            s0 = (k + 0.5) / n * L.length; p = L.interpolate(s0); q = L.interpolate(min(L.length, s0 + 0.4)); o = L.interpolate(max(0, s0 - 0.4))
+            tx, ty = q.x - o.x, q.y - o.y; tl = math.hypot(tx, ty) or 1; tx /= tl; ty /= tl
+            best = {}
+            for j in tree.query(p.buffer(24 * M_)):
+                if j == i:
+                    continue
+                L2 = ws[j][1]; sq = L2.project(p); q2 = L2.interpolate(sq); d = p.distance(q2)
+                if d < 4 * M_ or d > 24 * M_ or sq <= 0 or sq >= L2.length:
+                    continue
+                a2, b2 = L2.interpolate(max(0, sq - 0.4)), L2.interpolate(min(L2.length, sq + 0.4)); c = (tx * (b2.x - a2.x) + ty * (b2.y - a2.y)) / (a2.distance(b2) or 1)
+                if abs(c) < 0.85:
+                    continue
+                side = "r" if tx * (q2.y - p.y) - ty * (q2.x - p.x) > 0 else "l"  # y hacia abajo: a la derecha
+                if side not in best or d < best[side][0]:
+                    best[side] = (d, c < 0, q2)
+            if "l" in best:
+                dl.append(best["l"][0]); ol += best["l"][1]
+                pair_pts.append(((p.x + best["l"][2].x) / 2, (p.y + best["l"][2].y) / 2, tx, ty, best["l"][1], best["l"][0]))
+            if "r" in best:
+                dr_.append(best["r"][0])
+        med_ = lambda a: sorted(a)[len(a) // 2] if len(a) * 3 >= n else None
+        info[i] = (med_(dl), med_(dr_), ol * 2 > len(dl))
+    surf = []
+    for i, (w, L) in enumerate(ws):
+        l, r, opp = info[i]
+        if l is None and r is None:
+            continue
+        if l is not None and not opp:         # colectora: a la izquierda va la mano central, a la derecha se estaciona
+            a_, b_ = 2.7 * M_, 4.7 * M_
+        else:
+            a_, b_ = 3.8 * M_, (4.3 if r is not None else 4.2) * M_
+        if l is not None:
+            a_ = max(2.4 * M_, min(a_, l - 1.8 * M_ - (3.8 if opp else 4.3) * M_ if not opp else (l - 1.8 * M_) / 2))
+        ave_side[w["id"]] = (a_, b_)
+        off = (b_ - a_) / 2
+        ax = L.offset_curve(-off) if abs(off) > 0.05 else L   # con y hacia abajo, "derecha" es distancia positiva invertida
+        chk = L.interpolate(0.5, normalized=True); e2 = L.interpolate(min(L.length, L.length / 2 + 0.4))
+        if ax.is_empty:
+            ax = L
+        elif abs(off) > 0.05:
+            q2 = _np(ax, chk)[0]
+            if ((e2.x - chk.x) * (q2.y - chk.y) - (e2.y - chk.y) * (q2.x - chk.x)) * off < 0:
+                ax = L.offset_curve(off)
+        surf.append(ax.buffer((a_ + b_) / 2, quad_segs=6))
+    if surf:
+        surf_by_name[name] = _uu(surf); ave_parts += surf
+ave_surface = _uu(list(surf_by_name.values()))
+# lo que cruza la avenida corta el cantero: calles, retornos y enlaces
+cutters = []
 for w in ways.values():
-    t = w.get("tags", {})
-    if t.get("highway") in ROAD_W or t.get("highway") in ("pedestrian", "living_street"):
-        for n in w["nodes"]:
-            node_names[n].add(t.get("name", "") + "|" + t.get("highway"))
-mimg = Image.new("L", (W, H), 0); md = ImageDraw.Draw(mimg)
-for name, ws in dual.items():
-    if len(ws) < 2:
+    t = w.get("tags", {}); hw = t.get("highway")
+    if w["id"] in ave_side or hw not in ROAD_W and hw not in ("pedestrian", "living_street") or t.get("bridge"):
         continue
-    lines = [(w, _LS(way_pts(w))) for w in ws if len(way_pts(w)) > 1]
-    for w, L in lines:
-        n = max(2, int(L.length / 2))
-        prev = None
-        for k in range(n + 1):
-            p = L.interpolate(k / n, normalized=True)
-            a = L.interpolate(max(0, k - 0.5) / n, normalized=True); b = L.interpolate(min(n, k + 0.5) / n, normalized=True)
-            tx, ty = b.x - a.x, b.y - a.y
-            best = None
-            for w2, L2 in lines:
-                if w2 is w:
-                    continue
-                q = _np(L2, p)[0]; d = p.distance(q)
-                if d < 1.6 or d > 9.3:
-                    continue
-                s2 = L2.project(q); qa = L2.interpolate(max(0, s2 - 0.5)); qb = L2.interpolate(min(L2.length, s2 + 0.5))
-                if abs(tx * (qb.x - qa.x) + ty * (qb.y - qa.y)) < 0.7 * math.hypot(tx, ty) * math.hypot(qb.x - qa.x, qb.y - qa.y):
-                    continue  # tiene que ir paralela (en cualquier sentido: también separa las colectoras)
-                if best is None or d < best[0]:
-                    best = (d, q)
-            mid = ((p.x + best[1].x) / 2, (p.y + best[1].y) / 2) if best else None
-            if mid and prev:
-                md.line([prev, mid], fill=1, width=1)
-            prev = mid
-# abrir el parterre en los cruces con otras calles
-for name, ws in dual.items():
-    for w in ws:
-        for nd in w["nodes"]:
-            others = {x for x in node_names[nd] if not x.startswith(name + "|")}
-            if others and nd in nodes:
-                x, y = proj(*nodes[nd]); md.ellipse([x - 4.7, y - 4.7, x + 4.7, y + 4.7], fill=0)
-mline = (np.array(mimg) > 0) & np.isin(grid, [ROAD, YARD, BLOCK, OSMB, GRASS, FOOTPATH])
-grid[mline] = MEDIAN
-medians += int(mline.sum())
-print("parterres (tiles):", medians, "en", sum(1 for v in dual.values() if len(v) > 1), "avenidas")
+    pts = way_pts(w)
+    if len(pts) > 1:
+        cutters.append(_LS(pts).buffer(2.4 * M_ if hw.endswith("_link") else (road_width(t) if hw in ROAD_W else 4) / 2 + 1.3 * M_, cap_style="flat", join_style="mitre"))
+ctree = _ST(cutters)
+canteros = []
+for name, S_ in surf_by_name.items():
+    r_ = 8.2 * M_
+    gap = S_.buffer(r_, quad_segs=4).buffer(-r_, quad_segs=4).difference(ave_surface)
+    for g in getattr(gap, "geoms", [gap]):
+        if g.is_empty or g.area * TILE_M ** 2 < 8:
+            continue
+        idx = ctree.query(g)
+        if len(idx):
+            g = g.difference(_uu([cutters[i] for i in idx]))
+        g = g.buffer(-0.6 * M_, quad_segs=3).buffer(0.6 * M_, quad_segs=5)  # puntas redondeadas y sin astillas
+        for h in getattr(g, "geoms", [g]):
+            if h.geom_type == "Polygon" and h.area * TILE_M ** 2 > 14:
+                canteros.append(h.simplify(0.03))
+cant_all = _ST(canteros)
+grid0 = grid
+
+
+def raster(polys):
+    im_ = Image.new("L", (W, H), 0); d_ = ImageDraw.Draw(im_)
+    for p_ in polys:
+        for g_ in getattr(p_, "geoms", [p_]):
+            if g_.geom_type == "Polygon" and not g_.is_empty:
+                d_.polygon([(x, y) for x, y in g_.exterior.coords], fill=1)
+                for h_ in g_.interiors:
+                    d_.polygon([(x, y) for x, y in h_.coords], fill=0)
+    return np.array(im_) > 0
+
+
+okc = np.isin(grid, [ROAD, YARD, BLOCK, OSMB, GRASS, FOOTPATH, PARKING, PEATONAL])
+grid[raster([g.buffer(8.2 * M_, quad_segs=4).buffer(-8.2 * M_, quad_segs=4) for g in surf_by_name.values()]) & okc] = ROAD  # sin restos de vereda en el medio
+cm = raster(canteros) & okc
+grid[cm] = MEDIAN
+# luminarias en el cantero que separa las dos manos (cada 30 m) y palmeras en los anchos (cada 9 m)
+mlamps, mpalms = [], []
+_lg, _pg = defaultdict(list), defaultdict(list)
+
+
+def far(gr, x, y, r):
+    c = r
+    gx, gy = int(x // c), int(y // c)
+    return all((x - a) ** 2 + (y - b) ** 2 >= r * r for j in (-1, 0, 1) for i in (-1, 0, 1) for a, b in gr[(gx + i, gy + j)])
+
+
+def inside_c(x, y, r):
+    p_ = _PT(x, y)
+    return any(canteros[i].contains(p_) and canteros[i].exterior.distance(p_) >= r for i in cant_all.query(p_))
+
+
+LS_, PS_ = 30 * M_, 9 * M_
+for x, y, tx, ty, opp, d in pair_pts:
+    if opp and far(_lg, x, y, LS_) and inside_c(x, y, 0.55 * M_) and inside_c(x + tx * 3 * M_, y + ty * 3 * M_, 0.5 * M_) and inside_c(x - tx * 3 * M_, y - ty * 3 * M_, 0.5 * M_):
+        _lg[(int(x // LS_), int(y // LS_))].append((x, y)); mlamps += [round(x, 2), round(y, 2), round(-ty, 3), round(tx, 3)]
+for x, y, tx, ty, opp, d in pair_pts:
+    if not opp:   # el medio entre los ejes no es el medio del cantero: la colectora está corrida hacia afuera
+        x, y = x + ty * -0.25 * M_, y + tx * 0.25 * M_
+    if far(_pg, x, y, PS_) and inside_c(x, y, 1.15 * M_) and all((x - a) ** 2 + (y - b) ** 2 > (3 * M_) ** 2 for j in (-1, 0, 1) for i in (-1, 0, 1) for a, b in _lg[(int(x // LS_) + i, int(y // LS_) + j)]):
+        _pg[(int(x // PS_), int(y // PS_))].append((x, y)); mpalms += [round(x, 2), round(y, 2)]
+print("avenidas:", len(surf_by_name), "canteros:", len(canteros), "tiles:", int(cm.sum()), "luminarias:", len(mlamps) // 4, "palmeras:", len(mpalms) // 2)
+
+# ---- Estacionamientos con medias sombras (Carrefour, shopping Centenario): techitos largos y angostos junto a las calles
+# internas de un estacionamiento. No son edificios: piso de playón, autos abajo y la tela arriba.
+aisles = _uu([_LS(way_pts(w)).buffer(8.5 * M_, cap_style="flat") for w in ways.values()
+              if w.get("tags", {}).get("service") == "parking_aisle" and len(way_pts(w)) > 1])
+lots = aisles.buffer(7 * M_).buffer(-7 * M_)
+for a_ in ov["areas"]:   # el predio del shopping Centenario y el Chango Más: todo playón alrededor de los edificios
+    if a_["c"] == "commercial" and not a_["n"] and abs(a_["p"][0][0][0][0] + 58.807) < 0.004:
+        lots = lots.union(_PG([proj(q[1], q[0]) for q in a_["p"][0][0]]))
+aisles_near = aisles.buffer(1.0 * M_)
+shades = []
+
+
+def is_shade(pts):
+    g = _PG(pts).buffer(0)
+    if g.is_empty or not g.intersects(aisles_near):
+        return False
+    q = list(g.minimum_rotated_rectangle.exterior.coords); a_, b_ = math.dist(q[0], q[1]) * TILE_M, math.dist(q[1], q[2]) * TILE_M
+    lo, hi = min(a_, b_), max(a_, b_)
+    if not (2.5 < lo < 13 and hi > 2.6 * lo and hi > 13 and g.area > 0.6 * g.minimum_rotated_rectangle.area):
+        return False
+    return g.intersection(aisles_near).area > 0.25 * g.area
+
+
+_keep = []
+for pts in ms_polys:
+    (shades if is_shade(pts) else _keep).append(pts)
+ms_polys[:] = _keep
+for k in range(len(osm_polys) - 1, -1, -1):
+    if not osm_names[k] and is_shade(osm_polys[k]):
+        shades.append(osm_polys.pop(k)); osm_levels.pop(k); osm_names.pop(k); osm_ids.pop(k)
+_sm = raster([_PG(p_).buffer(0.5) for p_ in shades]); grid[_sm & np.isin(grid, [BLOCK, OSMB])] = YARD
+grid[raster([lots]) & np.isin(grid, [YARD, GRASS, FOOTPATH])] = PARKING
+shades = [list(_PG(p_).minimum_rotated_rectangle.exterior.coords)[:4] for p_ in shades]
+# las superpuestas (dos fuentes ven la misma tela) cuentan una vez
+_u = []
+for q in sorted(shades, key=lambda q: -_PG(q).area):
+    if all(_PG(q).intersection(_PG(o)).area < 0.3 * _PG(q).area for o in _u):
+        _u.append(q)
+shades = _u
+print("medias sombras:", len(shades))
 
 # Trazado de los puentes (para el tablero 3D): se encadenan los tramos con el mismo tipo de calle
 from collections import defaultdict
@@ -376,9 +569,13 @@ def dilate(mask, r):
 
 
 # 6) Veredas alrededor de las calles
-road_mask = np.isin(grid, [ROAD, PEATONAL, PARKING])
+road_mask = np.isin(grid, [ROAD, PARKING])
 side = dilate(road_mask, 1) & np.isin(grid, [BLOCK, OSMB, YARD])
 grid[side] = SIDEWALK
+
+# Campo abierto: los terrenos a más de ~55 m de cualquier casa o calle son pasto con pocos árboles, no fondos de casa
+_near = dil(np.isin(grid, [BLOCK, OSMB, ROAD, PEATONAL]), 24); _near[OY:OY + H0, OX:OX + W0] = True
+grid[(grid == YARD) & ~_near] = FOOTPATH; del _near
 
 # 7) Costa: los bloques pegados al agua pasan a ser verde ribereño
 shore = dilate(grid == WATER, 3) & np.isin(grid, [BLOCK, YARD])
@@ -386,7 +583,7 @@ grid[shore] = GRASS
 
 # Playas de la Costanera sur (al sur del puente): entre el río y la avenida hay arena, con una franja verde junto a la calle
 beach = 0
-for y in range(int(835 * K), min(H, int(1010 * K))):
+for y in range(OY + int(835 * K), OY + min(H0, int(1010 * K))):
     row = grid[y]
     xs = np.where(row[:int(700 * K)] == WATER)[0]
     if xs.size == 0:
@@ -404,7 +601,8 @@ print("arena en la Costanera sur (tiles):", beach)
 
 # --- Red vial para el tráfico -----------------------------------------------
 AI_ROADS = {"trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link",
-            "tertiary", "residential", "unclassified", "living_street"}
+            "tertiary", "residential", "unclassified", "living_street", "tertiary_link", "motorway_link"}
+ave = []  # calzadas de avenida: arista, medio ancho izquierdo y derecho (tiles)
 node_index, node_xy, edges, names = {}, [], [], []
 name_idx = {}
 
@@ -445,6 +643,8 @@ for w in ways.values():
             continue
         lanes = "".join(ch for ch in t.get("lanes", "") if ch.isdigit())
         multi = bool(lanes) and int(lanes) >= (2 if (oneway or reverse) else 4)
+        if w["id"] in ave_side:
+            multi = True; ave += [len(edges), round(ave_side[w["id"]][0], 3), round(ave_side[w["id"]][1], 3)]
         flags = drive * 1 | (0 if (oneway or reverse) else 2) | (4 if multi else 0)
         if reverse:
             edges.append((B, A, flags, ni))
@@ -489,6 +689,8 @@ for w in ways.values():
         if len(pts) > 1:
             wt = road_width(t) if hw in ROAD_W else (4 if hw == "pedestrian" else 5)
             road_geoms.append(LineString(pts).buffer(wt / 2 + 1.0, quad_segs=2))
+for g in ave_parts:
+    road_geoms.append(g.buffer(1.0, quad_segs=2))
 road_tree = STRtree(road_geoms)
 
 
@@ -535,7 +737,7 @@ WORK = {"nw": ("Bolívar", "Padre Borgatti"), "ne": ("Bolívar", "Don Bosco"),
 
 
 def street_lines(name):
-    return [[proj(*nodes[n]) for n in w["nodes"] if n in nodes] for w in ways.values()
+    return [[proj(*nodes[n]) for n in w["nodes"] if n in nodes] for w in ways0.values()
             if w.get("tags", {}).get("name") == name and w["tags"].get("highway") in ROAD_W]
 
 
@@ -565,9 +767,11 @@ if all(CORN.values()):
         return [bl(u0, v0), bl(u1, v0), bl(u1, v1), bl(u0, v1)]
 
     def fill(poly, val, over):
-        img = Image.fromarray(np.zeros((H, W), np.uint8)); ImageDraw.Draw(img).polygon(poly, fill=1)
-        m = (np.array(img) > 0) & np.isin(grid, over)
-        grid[m] = val
+        x0, x1 = max(0, int(min(p[0] for p in poly)) - 1), min(W, int(max(p[0] for p in poly)) + 3)
+        y0, y1 = max(0, int(min(p[1] for p in poly)) - 1), min(H, int(max(p[1] for p in poly)) + 3)
+        img = Image.new("L", (x1 - x0, y1 - y0), 0); ImageDraw.Draw(img).polygon([(x - x0, y - y0) for x, y in poly], fill=1)
+        sub = grid[y0:y1, x0:x1]
+        sub[(np.array(img) > 0) & np.isin(sub, over)] = val
 
     block = rect(0.02, 0.03, 0.97, 0.94)
     from shapely.geometry import Polygon as _P, Point as _Pt
@@ -622,8 +826,8 @@ def affine_from(pairs):
 
 
 def node_of(a, b):
-    ids_a = {n for w in ways.values() if w.get("tags", {}).get("name") == a for n in w["nodes"]}
-    for w in ways.values():
+    ids_a = {n for w in ways0.values() if w.get("tags", {}).get("name") == a for n in w["nodes"]}
+    for w in ways0.values():
         if w.get("tags", {}).get("name") == b:
             for n in w["nodes"]:
                 if n in ids_a and n in nodes:
@@ -689,9 +893,9 @@ else:
 work_props.setdefault("turrets", []); work_props.setdefault("watertowers", [])
 excl_osm = []      # zonas donde también se descartan los edificios de OSM sin nombre
 nofill = set()     # bloques elevados (corona, voladizo): no ocupan el piso
-costa = lambda u, v: (K * (553.5 + (u - 272) * 0.24), K * (856 + (v - 228) * 0.24))  # calibrado en tiles de 3 m
+costa = lambda u, v: (OX + K * (553.5 + (u - 272) * 0.24), OY + K * (856 + (v - 228) * 0.24))  # calibrado en tiles de 3 m
 # el edificio de tejas que había delante de la última torre no existe: se descarta
-_gone = [(K * (582.5 - 6), K * (970 - 8)), (K * (582.5 + 6), K * (970 - 8)), (K * (582.5 + 6), K * (970 + 8)), (K * (582.5 - 6), K * (970 + 8))]
+_gone = [(OX + K * (582.5 + a), OY + K * (970 + b)) for a, b in ((-6, -8), (6, -8), (6, 8), (-6, 8))]
 excl_polys.append(_P(_gone)); excl_osm.append(_P(_gone))
 # segunda captura del Marriott (vista de la manzana): se pasa a las coordenadas de la captura girada
 MR = lambda pts: [(240 + (x - 60) * 0.28, 155 + (y - 50) * 0.296) for x, y in pts]
@@ -1231,6 +1435,68 @@ if _best:
     poi["parada_colectivo"] = near_tile(mx_ - dy / L * 4, my_ + dx / L * 4, (SIDEWALK,))
     print("parada de colectivos:", poi["parada_colectivo"], names[edges[0][3]] if False else "", "líneas", ls)
 
+# ---- Lugares de la zona nueva que usan otros módulos -------------------------------------------------------------
+def tl(lat, lon):
+    return proj(lat, lon)
+
+
+def lugar(nombre, lat, lon):
+    x, y = tl(lat, lon); places.append((nombre, round(x), round(y)))
+
+
+lugar("Aeropuerto Piragine Niveyro", -27.4486, -58.7590); lugar("Corsódromo Nolo Alías", -27.4466, -58.7518)
+lugar("Cementerio San Juan Bautista", -27.4872, -58.8535); lugar("Shopping Centenario", -27.4715, -58.8072)
+lugar("Santa Ana de los Guácaras", -27.4555, -58.6549); lugar("Laguna Brava", -27.4860, -58.7010); lugar("Laguna Soto", -27.4610, -58.7320)
+_w = (SIDEWALK, PEATONAL)
+_cem = next(pts for nm, pts in cemeteries if "San Juan" in nm); _cc = _P(_cem).centroid
+poi["cementerio"] = facade_poi(_cem, tl(-27.4872, -58.8500))                       # la entrada, del lado de la ciudad
+poi["centenario"] = near_tile(*tl(-27.47005, -58.80835), (PARKING, SIDEWALK, PEATONAL))  # el playón del Chango Más
+poi["shopping"] = near_tile(*tl(-27.4715, -58.8083), (PARKING, SIDEWALK, PEATONAL))
+poi["aeropuerto"] = near_tile(*tl(-27.44914, -58.75858))
+poi["corsodromo"] = near_tile(*tl(-27.4466, -58.7518), (SIDEWALK, PEATONAL, YARD, FOOTPATH, GRASS))
+poi["santa_ana"] = near_tile(*tl(-27.4555, -58.6549))
+print("POI zona nueva:", {k: poi[k] for k in ("cementerio", "centenario", "shopping", "aeropuerto", "corsodromo", "santa_ana")})
+# aeropuerto: eje de la pista, calles de rodaje y plataforma
+aero = {"pista": [], "rodajes": [], "plataforma": [], "predio": [round(c, 1) for xy in airport for c in xy] if airport else []}
+for l_ in ov["lines"]:
+    pts = [round(c, 2) for q in l_["p"] for c in proj(q[1], q[0])]
+    if l_["c"] == "runway": aero["pista"] = pts
+    elif l_["c"] == "taxiway": aero["rodajes"].append(pts)
+for a_ in ov["areas"]:
+    if a_["c"] == "apron": aero["plataforma"].append([round(c, 2) for q in a_["p"][0][0] for c in proj(q[1], q[0])])
+_px = aero["pista"][0::2]; _py = aero["pista"][1::2]
+notrees = [[round(min(_px) - 45), round(min(_py) - 60), round(max(_px) + 45), round(max(_py) + 60)]]
+_ax = [v for a_ in aero["plataforma"] for v in a_[0::2]]; _ay = [v for a_ in aero["plataforma"] for v in a_[1::2]]
+notrees.append([round(min(_px)), round(min(_ay) - 40), round(max(_ax) + 10), round(max(_ay) + 40)])
+# corsódromo: el eje de la pista, del portón a la avenida, y los galpones de las comparsas del lado oeste
+corso = {"eje": [round(v, 2) for q in ((-27.4429878, -58.7511824), (-27.4486807, -58.7523097)) for v in proj(*q)],
+         "galpones": [[n_, *(round(v, 2) for v in proj(la_, lo_))] for n_, la_, lo_ in (
+             ("Arandú Beleza", -27.4429, -58.7519), ("Sapucay", -27.4433, -58.7520), ("Ará Berá", -27.4436, -58.7520),
+             ("Agrupaciones Musicales", -27.4442, -58.7521), ("Copacabana", -27.4447, -58.7523))]}
+for i in range(12):
+    t0, t1 = (corso["eje"][k] + (corso["eje"][k + 2] - corso["eje"][k]) * i / 12 for k in (0, 1))
+    t2, t3 = (corso["eje"][k] + (corso["eje"][k + 2] - corso["eje"][k]) * (i + 1) / 12 for k in (0, 1))
+    notrees.append([round(min(t0, t2) - 16), round(t1), round(max(t0, t2) + 16), round(t3)])
+# medias sombras: autos en batería debajo y parantes en las esquinas
+playones, _shade_quads, _r = [], [], random.Random(11)
+for q in shades:
+    a_, b_ = math.dist(q[0], q[1]), math.dist(q[1], q[2])
+    if a_ < b_:
+        q = q[1:] + q[:1]; a_, b_ = b_, a_
+    ux, uy = (q[1][0] - q[0][0]) / a_, (q[1][1] - q[0][1]) / a_; vx, vy = (q[2][0] - q[1][0]) / b_, (q[2][1] - q[1][1]) / b_
+    if not all(0 <= x < W and 0 <= y < H for x, y in q):
+        continue
+    _shade_quads.append([round(c, 2) for p_ in q for c in p_])
+    rows = [0.5] if b_ * TILE_M < 7.5 else [0.27, 0.73]
+    n = int(a_ * TILE_M / 2.9)
+    for i in range(n):
+        for v in rows:
+            if _r.random() < 0.62:
+                s_ = (i + 0.5) / n * a_
+                playones.append([round(q[0][0] + ux * s_ + vx * b_ * v, 2), round(q[0][1] + uy * s_ + vy * b_ * v, 2), round(math.atan2(vy, vx) + (math.pi if v > 0.5 else 0), 3)])
+work_props["shades"] = _shade_quads
+print("medias sombras:", len(_shade_quads), "autos abajo:", len(playones))
+
 # RLE (valor, largo<=255) + base64
 flat = grid.flatten()
 change = np.flatnonzero(np.diff(flat)) + 1
@@ -1241,18 +1507,41 @@ for s0, e0 in zip(starts, ends):
     while n > 0:
         k = min(n, 255); rle += bytes((v, k)); n -= k
 
+def varint(vals):
+    """Enteros con signo -> zigzag + varint, en base64 (los edificios son la mitad del archivo)."""
+    b = bytearray()
+    for v in vals:
+        v = int(v); v = v * 2 if v >= 0 else -v * 2 - 1
+        while v > 127:
+            b.append(v & 127 | 128); v >>= 7
+        b.append(v)
+    return base64.b64encode(bytes(b)).decode()
+
+
+def compact(bf):  # x0, y0 de cada edificio relativos al anterior
+    o, i, px_, py_ = [], 0, 0, 0
+    while i < len(bf):
+        n = bf[i + 2]; o += [bf[i], bf[i + 1], n, bf[i + 3] - px_, bf[i + 4] - py_]; px_, py_ = bf[i + 3], bf[i + 4]
+        o += bf[i + 5:i + 5 + 2 * (n - 1)]; i += 5 + 2 * (n - 1)
+    return varint(o)
+
+
+DECODE = """(function(){var M=window.MAPDATA,s=atob(M.buildings),a=[],v=0,k=0,i,n,x=0,y=0,p=0;
+for(i=0;i<s.length;i++){n=s.charCodeAt(i);v+=(n&127)*Math.pow(2,k);if(n>127)k+=7;else{a.push(v%2?-(v+1)/2:v/2);v=0;k=0}}
+while(p<a.length){x=a[p+3]+=x;y=a[p+4]+=y;p+=5+2*(a[p+2]-1)}M.buildings=a})();
+"""
 OUT.parent.mkdir(exist_ok=True)
 data = {
-    "w": W, "h": H, "tileMeters": TILE_M, "bbox": BBOX,
+    "w": W, "h": H, "tileMeters": TILE_M, "bbox": BBOX, "lat0": LAT0, "despl": DESPL, "centro": [DESPL[0], DESPL[1], W0, H0],
     "tiles": base64.b64encode(bytes(rle)).decode(),
     "nodes": [c for xy in node_xy for c in xy],
     "edges": [v for e in edges for v in e],
-    "names": names, "spawn": [round(spawn[0], 1), round(spawn[1], 1)], "places": places, "paths": paths, "buildings": bflat, "bnames": bnames, "bridges": bridges, "routes": bus_routes,
-    "signals": signals, "addresses": addresses, "props": work_props, "poi": poi,
+    "names": names, "spawn": [round(spawn[0], 1), round(spawn[1], 1)], "places": places, "paths": paths, "buildings": compact(bflat), "bnames": bnames, "bridges": bridges, "routes": bus_routes,
+    "signals": signals, "addresses": addresses, "props": work_props, "poi": poi, "ave": ave, "canteros": [[round(c, 2) for xy in g.exterior.coords[:-1] for c in xy] for g in canteros], "notrees": notrees, "playones": playones, "aeropuerto": aero, "corsodromo": corso, "mlamps": mlamps, "mpalms": mpalms,
     "attribution": "Mapa © OpenStreetMap contributors (ODbL)",
 }
 OUT.write_text("// Generado por tools/build_map.py — Datos © OpenStreetMap contributors (ODbL)\n"
-               "window.MAPDATA=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n",
+               "window.MAPDATA=" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n" + DECODE,
                encoding="utf8")
 
 PAL = np.array([[70, 60, 75], [60, 60, 68], [150, 150, 150], [70, 140, 60], [40, 90, 170], [220, 200, 140],
