@@ -1,171 +1,264 @@
 // CHIPA CITY — lugares armados a mano sobre el mapa generado: Escuela Nacional, Punta San Sebastián, Usina y Patagonia,
 // Puerto, Club de Regatas y Crash Pool Bar. Se carga después de map.js y landmarks.js y antes de game.js.
-// Las formas salen de OpenStreetMap y de la huella satelital (coordenadas en tiles de 2,25 m, las mismas de build_map.py);
-// el resto es interpretación propia. Lo que está marcado "a confirmar" se ubicó por descarte.
+// Las formas están calcadas de las capturas satelitales de referencia, encajadas sobre las calles de OpenStreetMap
+// (coordenadas en tiles de 2,25 m, las del mapa original). Si el mapa se corre, MAPDATA.despl = [dx, dy] las corre a todas.
 (function () {
   'use strict';
   const M = window.MAPDATA, LM = window.LANDMARKS = window.LANDMARKS || {}; if (!M) return;
   const T = { BLOCK: 0, ROAD: 1, SIDE: 2, GRASS: 3, WATER: 4, SAND: 5, PEAT: 6, YARD: 11, DIRT: 14 };
-  const L = window.LUGARES3D = { tiles: [], remove: [], names: [], clear: [], courts: [], walls: [], round: [], globos: [], lights: [], bulbs: [] };
+  const L = window.LUGARES3D = { tiles: [], remove: [], names: [], clear: [], courts: [], walls: [], round: [], globos: [], lights: [], bulbs: [], zonas: [], defensas: [], decks: [], carteles: [], pergolas: [], arboles: [] };
+  L.remove.push([508.5, 828.8], [472.1, 868.7], [415.5, 824.7], [688.4, 424.4]); // las defensas del puente, que venían como casas
   const P = M.props = M.props || {}; for (const k of ['docks', 'boats', 'parasols', 'pillars', 'chimneys', 'fences']) P[k] = P[k] || [];
+  const [DX, DY] = M.despl || [0, 0], N = { docks: [], boats: [], parasols: [], fences: [] }; // N: lo que se agrega acá, en coordenadas del mapa original
   // ---- altas de edificios, en el mismo formato plano del mapa
   let count = 0; { const b = M.buildings; let i = 0; while (i < b.length) { i += 5 + (b[i + 2] - 1) * 2; count++; } L.first = count; }
   function add(name, floors, pts) {
-    const q = pts.map(([x, y]) => [Math.round((x + 0.5) * 12), Math.round((y + 0.5) * 12)]);
+    const q = pts.map(([x, y]) => [Math.round((x + DX + 0.5) * 12), Math.round((y + DY + 0.5) * 12)]);
     M.buildings.push(18, floors, q.length, q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) M.buildings.push(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
-    M.names.push(name); M.bnames.push(count++, M.names.length - 1); L.tiles.push([pts, T.BLOCK]); L.keep = (L.keep || new Set()).add(name);
+    if (name) { M.names.push(name); M.bnames.push(count, M.names.length - 1); } count++; L.tiles.push([pts, T.BLOCK]);
   }
   const wing = (x0, y0, x1, y1, w) => { const l = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / l * w, ny = (x1 - x0) / l * w; return [[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]]; };
   const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const caja = (cx, cy, a, l, w) => { const u = Math.cos(a), v = Math.sin(a); return wing(cx - u * l / 2, cy - v * l / 2, cx + u * l / 2, cy + v * l / 2, w / 2); };
   const strip = (pl, w, t) => { for (let i = 0; i + 3 < pl.length; i += 2) L.tiles.push([wing(pl[i], pl[i + 1], pl[i + 2], pl[i + 3], w), t]); };
 
   // ================================================================ 1. ESCUELA NACIONAL (Tucumán, Quintana y Costanera)
-  // Dos figuras cruzadas, como la leyenda de la escuadra y el compás: la escuadra es una L (alas este y sur) y el compás una V
-  // con el vértice al norte. Entre las alas quedan los patios.
-  L.remove.push([1325, 500], [1330, 495], [1340, 495]);
-  L.tiles.push([[[1293, 497], [1313, 480], [1327, 475], [1345, 483], [1345, 519], [1296, 516]], T.YARD]);
-  LM['Escuela Nacional'] = { height: 8.4, storey: 4.2, wall: '#ecdcb8', trim: '#fbf5e4', style: 'escuela', roof: { shape: 'gable', color: '#b5562f', rise: 9 } };
-  add('Escuela Nacional', 2, wing(1340.4, 483.5, 1340.4, 515.2, 3.2));   // escuadra: brazo este
-  add('Escuela Nacional', 2, wing(1297, 512, 1337, 512, 3.2));           //           brazo sur
-  add('Escuela Nacional', 2, wing(1327.6, 477.5, 1301, 507.4, 3));       // compás: pierna oeste
-  add('Escuela Nacional', 2, wing(1327.2, 480, 1331.6, 508.6, 3));       //         pierna este
-  L.tiles.push([[[1329, 486], [1336.6, 486], [1336.6, 508], [1335, 508]], T.PEAT], [[[1322, 490], [1328, 507], [1308, 507]], T.PEAT]);
-  L.courts.push({ x: 1304, y: 493, a: Math.atan2(9, -10.1), l: 13, w: 6.7 });
-  L.clear.push([1304, 493, 10], [1325, 498, 22], [1318, 500, 22]);
+  // La planta del "enigma": una nave larga en diagonal (el compás) cruzada por otra a escuadra, cerradas por las alas este y sur.
+  // Entre las alas quedan dos patios de baldosa roja; afuera, del lado de la Costanera, el playón y el pabellón con terraza.
+  L.remove.push([1325, 500], [1330, 495], [1340, 495], [1339.7, 479]);
+  {
+    const s = (x, y) => [x + 1.5, y + 0.6], S = l => l.map(p => s(...p)), teja = (rise, color) => ({ shape: 'gable', color: color || '#8a4a38', rise, tex: 'teja' });
+    const W = { height: 6.2, storey: 6.2, wall: '#ddd0b2', trim: '#f4eedd', style: 'escuela' };
+    LM['Escuela Nacional'] = { ...W, roof: teja(12) }; LM['Escuela Nacional (ala sur)'] = { ...W, roof: teja(11, '#a8603f') };
+    LM['Escuela Nacional (cabecera)'] = { ...W, height: 7.4, roof: { shape: 'hip', color: '#935643', rise: 13, tex: 'teja' } };
+    LM['Escuela Nacional (pabellón)'] = { ...W, height: 9.5, storey: 4.7, roof: { shape: 'hip', color: '#7d4636', rise: 12, tex: 'teja' } };
+    LM['Escuela Nacional (terraza)'] = { ...W, height: 5.2, storey: 5.2, roof: { shape: 'flat', color: '#d8d4c8' }, parapet: '#efeade' };
+    const ala = (n, x0, y0, x1, y1, w) => add(n, 2, wing(...s(x0, y0), ...s(x1, y1), w)), cab = (n, x, y, a, l, w) => add(n, 2, caja(...s(x, y), a, l, w));
+    L.tiles.push([S([[1293, 497], [1311, 480], [1327, 470], [1340, 471], [1343, 484], [1343, 516], [1296, 514]]), T.YARD]);
+    ala('Escuela Nacional', 1331, 476.3, 1308.4, 502.7, 3.1);            // la nave diagonal
+    ala('Escuela Nacional', 1320.8, 494, 1331.6, 502.4, 2.7);            // el brazo a escuadra
+    ala('Escuela Nacional', 1337.4, 476.6, 1337.8, 500.6, 2.7);          // ala este (Quintana)
+    ala('Escuela Nacional', 1337.4, 500, 1325.6, 510.4, 3);              // el quiebre del sudeste
+    ala('Escuela Nacional (ala sur)', 1307, 510.5, 1327.6, 510.5, 2.7);  // ala sur (Tucumán)
+    cab('Escuela Nacional (cabecera)', 1303.8, 509, 1.45, 9.4, 7.6); cab('Escuela Nacional (cabecera)', 1305.6, 497.8, -0.86, 5.6, 5.4);
+    cab('Escuela Nacional (cabecera)', 1323.2, 477.4, 0.68, 5.4, 5); cab('Escuela Nacional (cabecera)', 1334.4, 474.6, 0.3, 9.4, 4.8);
+    cab('Escuela Nacional (cabecera)', 1338.6, 506.6, -0.6, 7.4, 5); cab('Escuela Nacional (cabecera)', 1335, 512.6, -0.7, 6, 5);
+    cab('Escuela Nacional (terraza)', 1312.4, 486.6, 0.66, 12.4, 7.8); cab('Escuela Nacional (pabellón)', 1312, 486.4, 0.66, 9.6, 5.6);
+    L.tiles.push([S([[1322.6, 491.5], [1329.6, 484.7], [1334.7, 489.4], [1334.7, 497.3], [1331.8, 499.8]]), T.PEAT, [T.YARD, T.GRASS]], [S([[1312.4, 503.4], [1318.8, 495.8], [1329.6, 504.4], [1326, 507.6], [1315.6, 508]]), T.PEAT, [T.YARD, T.GRASS]],
+      [S([[1294.6, 495.6], [1306, 485.6], [1314.6, 492.8], [1309.6, 499.8], [1304.6, 494.8], [1299.8, 499.4]]), T.PEAT, [T.YARD, T.GRASS]], [S([[1332.4, 514.8], [1340.4, 502.8], [1344.4, 504], [1344.6, 514.4], [1340, 516.6]]), T.SIDE, [T.YARD, T.GRASS]]);
+    L.courts.push({ x: 1304.6, y: 492.6, a: -0.73, l: 11, w: 6, rojo: 1 }); L.clear.push([1305, 493, 8], [1330, 493, 8], [1321, 502.6, 8], [1342, 510, 6]);
+    for (const [a, b, c, d] of [[1294, 495.4, 1311.4, 480], [1311.4, 480, 1326.6, 471.4], [1326.6, 471.4, 1340.4, 470.6], [1342.6, 473.6, 1342.6, 500]]) N.fences.push([...s(a, b), ...s(c, d), 'rail']);
+    L.carteles.push({ x: 1341, y: 515.6, a: 0, w: 62, z: 7, h: 11, t: 'ESCUELA NACIONAL', bg: '#f4eedd', fg: '#5a3a2a' });
+  }
 
   // ================================================================ 2. PUNTA SAN SEBASTIÁN
-  const SS = [[1339.5, 458.6], [1345, 450.6], [1351, 441.4], [1357, 430.8], [1360.6, 426.6], [1364.4, 425.8], [1367.8, 427.9], [1369, 431.4], [1367.6, 435.6], [1362.6, 444.6], [1356.8, 454.4], [1354.8, 458.6]];
-  L.tiles.push([SS, T.PEAT]); L.walls.push(SS); L.sanSebastian = SS; L.clear.push([1360, 434, 15], [1350, 450, 13]);
-  L.pergola = [1362.6, 432.6, 4]; L.araucaria = [1352.6, 450.2]; L.pinos = [[1347.6, 455], [1357.4, 447.4], [1349.6, 455.6], [1360.6, 440]];
-  L.tiles.push([[[1351, 448.6], [1354.4, 448.6], [1354.4, 452], [1351, 452]], T.GRASS]);
-  L.globos.push([1343.6, 456], [1349, 447.6], [1354.8, 437.6], [1359.4, 429.8], [1366.8, 430.4], [1363.6, 440], [1358, 449.8]);
+  // La muralla de ladrillo entra al río: del lado oeste el agua pega contra el muro, del este queda una playita con yuyos.
+  const SS = [[1338.2, 458.8], [1343.6, 451], [1349.4, 441.8], [1354.8, 431.8], [1357.6, 427.6], [1361.2, 425.4], [1365, 425.6], [1367.8, 428], [1368.4, 432], [1366.4, 437.4], [1361, 447.4], [1355.6, 458.6]];
+  L.tiles.push([[[1328, 455.6], [1337, 450], [1345, 438], [1351, 426], [1357, 419], [1374, 419], [1377, 432], [1369, 435], [1361, 435], [1337.4, 459]], T.WATER, [T.GRASS, T.PATH, T.YARD, T.SAND, T.DIRT]]);
+  L.tiles.push([SS, T.SIDE]); L.zonas.push([[1336, 459], [1355, 422], [1377, 420], [1372, 440], [1357, 459]]);
+  L.tiles.push([[[1355.6, 432.4], [1362.6, 436.4], [1356.6, 447.4], [1349.6, 443]], T.GRASS, [T.SIDE]], [[[1349, 446.6], [1355.4, 450.6], [1352.4, 456.6], [1343.6, 456]], T.GRASS, [T.SIDE]]);
+  L.defensas.push({ R: SS, alto: 1.5, dentro: [1358, 440] }); L.clear.push([1361, 431, 7], [1349, 450, 9], [1357, 440, 9]);
+  L.pergolas.push([1358, 429.4, 1364.6, 433.4, 2.2], [1350.6, 443.6, 1357.4, 447.6, 2]);
+  L.arboles.push(['araucaria', 1354.4, 441.2, 120], ['araucaria', 1347.4, 453.6, 90], ['pino', 1358.6, 435.6, 46], ['pino', 1352, 451, 40], ['pino', 1357, 438.6, 36], ['pino', 1350.8, 454.6, 34]);
 
-  // ================================================================ 3. USINA, MUELLE DE GAS Y PATAGONIA (Costanera norte)
-  // (I) el viejo muelle: pasarela de hierro sobre pilotes que termina en un cabezal
-  const MUELLE = [759.4, 873.2, 741, 859.4], CABEZAL = [738.6, 862, 743, 856.2];
-  strip(MUELLE, 1, T.PEAT); strip(CABEZAL, 1.2, T.PEAT); L.muelle = [MUELLE, CABEZAL]; P.docks.push(MUELLE, CABEZAL);
-  // (II) la cervecería, junto al muelle, con el deck sobre el río
-  L.remove.push([775.6, 847], [772.6, 873]);
-  L.tiles.push([[[763, 850], [780, 834], [791, 845], [780, 861]], T.GRASS, [T.PEAT, T.BLOCK]]);
-  P.parasols = P.parasols.filter(([x, y]) => !(x > 760 && x < 792 && y > 834 && y < 862)); P.pillars = P.pillars.filter(([x, y]) => !(x > 760 && x < 792 && y > 834 && y < 862));
-  L.tiles.push([[[755.6, 866], [764, 853.6], [779, 862], [769, 881], [757, 875]], T.PEAT]);
-  add('Cerveza Patagonia', 1, wing(767, 875, 773.6, 863.6, 2.9));
-  for (const [x, y] of [[762, 860], [765.6, 858], [760, 863.6], [759.4, 868], [763.4, 864], [762.6, 869.6]]) P.parasols.push([x, y, 1.5]);
-  L.deck = [[756.6, 866], [764, 855], [768.4, 857.4], [760.4, 874]]; L.clear.push([766, 867, 15]);
-  for (let k = 0; k <= 10; k++) L.bulbs.push([757.6 + (764.4 - 757.6) * k / 10, 867 + (856 - 867) * k / 10, 13 - Math.sin(k / 5 * Math.PI) ** 2 * 3], [761.4 + (768.6 - 761.4) * k / 10, 872 + (860 - 872) * k / 10, 13 - Math.sin(k / 5 * Math.PI) ** 2 * 3]);
-  L.lights.push([763, 864, 70, 1.5, 1.05, 0.5]);
-  // (III) El Mirador — ubicación a confirmar: restaurante sin nombre de OSM, en la esquina con vista al río
-  L.remove.push([797, 914.4]); LM['El Mirador'] = { height: 8, storey: 4, wall: '#f1e6cf', trim: '#8a5a34', style: 'vidrio', roof: { shape: 'flat', color: '#a8583a' }, parapet: '#f8f0dc' };
-  add('El Mirador', 2, [[793.4, 911], [807, 912.4], [806.6, 918.7], [787.1, 916.8], [785.9, 914.9], [786.9, 910.4]]);
-  // (IV) colegio salesiano (Pío XI en OSM): cuerpos de teja alrededor del claustro
+  // ================================================================ 3. USINA, MUELLE DE GAS, PATAGONIA Y EL MIRADOR (Costanera norte)
+  // (I) el muelle de descarga de combustible: pasarela de hierro reticulado, una plataforma a mitad de camino y el cabezal de hormigón
+  L.remove.push([775.6, 847], [772.6, 873], [801.5, 846.5]); L.zonas.push([[752, 846], [772, 836], [796, 838], [808, 846], [808, 862], [797, 882], [770, 880], [752, 872]]);
+  L.muelle = { eje: [771, 872.6, 746.4, 854.2], cabezal: [745.4, 854.4, 7.2, 4], medio: [756.4, 863.2, 6.4, 2.6] };
+  strip(L.muelle.eje, 0.9, T.SIDE); { const [a, b, c, d] = L.muelle.eje, u = Math.atan2(d - b, c - a) + Math.PI / 2; for (const q of [L.muelle.cabezal, L.muelle.medio]) L.tiles.push([caja(q[0], q[1], u, q[2], q[3]), T.SIDE]); }
+  // plaza seca entre la avenida y los bares
+  L.tiles.push([[[763, 850], [780, 834], [800, 838], [800, 852], [780, 861]], T.GRASS, [T.PEAT, T.BLOCK]]);
+  for (const k of ['parasols', 'pillars']) P[k] = P[k].filter(([x, y]) => !(x - DX > 760 && x - DX < 792 && y - DY > 834 && y - DY < 862)); // la terraza vieja
+  L.tiles.push([[[781.6, 853.8], [799, 852], [798.4, 860], [792, 871], [787, 881], [777, 878], [780, 866]], T.SIDE, [T.GRASS, T.YARD, T.PATH]], [[[784.4, 859], [789.4, 859.6], [787, 865], [783.4, 863.6]], T.GRASS, [T.SIDE]], [[[783.4, 868], [788, 869.6], [785.4, 875.6], [781.4, 873.6]], T.GRASS, [T.SIDE]]);
+  L.clear.push([786, 866, 9], [774, 854, 10], [797, 849, 7], [788, 855, 5], [745.4, 854.4, 6], [751, 858.6, 5], [756.4, 863.2, 6], [763, 867, 4]);
+  // (II) la cervecería: el local blanco y los decks de madera sobre la barranca, con las guirnaldas
+  LM['Cerveza Patagonia'] = { height: 5, storey: 5, wall: '#4a3526', trim: '#e8c070', style: 'vidrio', roof: { shape: 'flat', color: '#d9d8d2' }, parapet: '#efeee8' };
+  add('Cerveza Patagonia', 1, wing(777.9, 859, 781, 852, 1.9));
+  L.deck = [[765, 852.6], [772.6, 847.6], [779.4, 850], [776.4, 858.6], [769, 859.4]]; L.tiles.push([L.deck, T.SIDE]); L.decks.push({ p: L.deck, c: '#83705c', a: 0.4 });
+  L.vela = [[771.4, 850.6], [777.6, 847.6], [778.4, 851.4]];
+  for (const [x, y] of [[768.4, 854.4], [771.4, 855.8], [770, 857.8], [773.6, 857.4], [774.4, 853.6]]) N.parasols.push([x, y, 1.4]);
+  for (let k = 0; k <= 10; k++) { const t = k / 10, c = Math.sin(t * 2 * Math.PI) ** 2 * 3; L.bulbs.push([766 + 11 * t, 853 + 5.2 * t, 13 - c], [771.6 + 5.4 * t, 849.4 + 8.6 * t, 13 - c], [767 + 11 * t, 857.6 - 6.6 * t, 13 - c]); }
+  L.lights.push([772, 854, 70, 1.5, 1.05, 0.5]); L.carteles.push({ x: 779, y: 859.6, a: 0.05, w: 38, z: 15, h: 9, t: 'PATAGONIA', bg: '#1f2a26', fg: '#e8c070' });
+  // (III) El Mirador, pegado a la cervecería: salón vidriado de techo gris y la terraza con sombrillas
+  LM['El Mirador'] = { height: 5.6, storey: 5.6, wall: '#cfd6d8', trim: '#f4f2ea', style: 'vidrio', roof: { shape: 'flat', color: '#86888a' }, parapet: '#e4e2da' };
+  add('El Mirador', 1, [[780.8, 847.8], [791.4, 846], [792, 851.6], [783, 853.2]]);
+  L.tiles.push([[[792.4, 843], [802, 845.4], [801, 853.6], [792.4, 852.4]], T.SIDE]); for (const [x, y] of [[794.8, 846.4], [798, 847.4], [795, 849.8], [798.4, 850.8]]) N.parasols.push([x, y, 1.5]);
+  L.lights.push([795, 849, 60, 1.3, 1.1, 0.7]); L.carteles.push({ x: 787.4, y: 853.1, a: -0.17, w: 46, z: 17, h: 10, t: 'EL MIRADOR', bg: '#f4f2ea', fg: '#2a4a5a' });
+  // la playita al sur del muelle
+  L.tiles.push([[[760, 868], [769, 875], [764, 885], [756, 898], [750, 912], [726, 922], [733, 903], [745, 880]], T.SAND, [T.GRASS, T.YARD, T.PATH]]);
+  // (IV) Colegio Pío XI: el claustro chico adelante, el cuerpo de tejas, la capilla y el gimnasio de chapa
   L.remove.push([870, 847]); L.tiles.push([rect(848, 828, 899, 858), T.YARD, [T.BLOCK, 8]]);
-  LM['Colegio Pío XI'] = { height: 9, storey: 4.5, wall: '#f0e4c8', trim: '#ffffff', style: 'colonial', roof: { shape: 'hip', color: '#b8583a' } };
-  add('Colegio Pío XI', 2, [[851.6, 840.8], [886, 843], [885.7, 848.4], [851.2, 846.2]]); add('Colegio Pío XI', 2, [[851, 851], [885, 853.2], [884.8, 857], [850.8, 854.8]]);
-  add('Colegio Pío XI', 2, [[886.8, 837], [896.8, 837.9], [895.2, 856.8], [885.4, 856]]); add('Colegio Pío XI', 2, [[871.8, 829.4], [878.3, 829.9], [877.6, 840.2], [870.8, 839.6]]);
-  L.claustro = [[853, 847.4, 884, 849.4], [853, 850, 884, 852]]; L.courts.push({ x: 873.3, y: 863, a: 0.077, l: 13, w: 7 }); L.clear.push([873, 863, 9], [868, 849, 6], [858, 849, 6], [878, 850, 6]);
-  // (V) la Usina: sala de máquinas, administración y estación transformadora
+  { const w = { height: 8, storey: 4, wall: '#e6dabd', trim: '#f8f4e8', style: 'colonial' };
+    LM['Colegio Pío XI'] = { ...w, roof: { shape: 'hip', color: '#b8623f', rise: 18, tex: 'teja' } }; LM['Colegio Pío XI (capilla)'] = { ...w, height: 7, roof: { shape: 'gable', color: '#9a4238', tex: 'teja' } };
+    LM['Colegio Pío XI (gimnasio)'] = { height: 9, storey: 4.5, wall: '#c9ccd0', trim: '#e8eaec', style: 'paneles', roof: { shape: 'gable', color: '#a4a9b0', rise: 9, tex: 'chapa' } }; }
+  add('Colegio Pío XI', 2, [[862, 840.6], [885, 842.2], [884, 854.6], [861.2, 852.6]]); add('Colegio Pío XI (gimnasio)', 2, [[885.8, 837.6], [897, 838.6], [895.6, 856.8], [884.4, 855.6]]);
+  add('Colegio Pío XI (capilla)', 1, [[872.4, 830.6], [878.8, 831.2], [878, 841], [871.6, 840.4]]);
+  for (const q of [[851.4, 841.2, 861.6, 841.9, 1.4], [851, 849.6, 861.2, 850.4, 1.4]]) add('Colegio Pío XI', 2, wing(...q)); add('Colegio Pío XI', 2, wing(852.6, 842.6, 852.2, 848.6, 1.4));
+  L.claustro = [[854, 843.6, 861, 844.1], [853.8, 847.7, 860.8, 848.2]]; L.courts.push({ x: 872, y: 863.4, a: 0.08, l: 13, w: 7, gris: 1 }); L.clear.push([872, 863, 9], [857, 846, 5]);
+  L.carteles.push({ x: 866, y: 853.4, a: 0.085, w: 70, z: 20, h: 10, t: 'COLEGIO PÍO XI', bg: '#f8f4e8', fg: '#8a3a2a' });
+  // (V) la Usina: dos naves de ladrillo con linterna en la cumbrera, el cuerpo largo sobre Edison y la estación transformadora
   L.remove.push([833.6, 896], [826, 876]);
-  LM['Usina de Corrientes'] = { height: 15, storey: 7.5, wall: '#c9b394', trim: '#efe6d2', style: 'moderno', roof: { shape: 'vault', color: '#8e969c' }, parapet: '#d8c8ac' };
-  LM['Usina (administración)'] = { height: 7.6, storey: 3.8, wall: '#d8c8aa', trim: '#f4ecd8', style: 'moderno', roof: { shape: 'flat', color: '#9a9488' }, parapet: '#e8dcc4' };
-  add('Usina de Corrientes', 4, [[826, 889], [841.2, 889.6], [840.4, 903.4], [825.4, 902.6]]);
-  add('Usina (administración)', 2, [[814.6, 872.6], [839.6, 875], [838, 880.2], [814.2, 878.5], [812.4, 875.9]]);
-  P.chimneys.push([845.6, 893, 34], [845.6, 899.4, 34]); L.round.push([845.6, 893, 1], [845.6, 899.4, 1]);
-  L.subest = [[805, 888], [822.6, 890], [821.6, 906.4], [794.6, 904.2]]; L.tiles.push([L.subest, T.DIRT]); L.walls.push([...L.subest, L.subest[0]]); L.remove.push([801.6, 897.6], [813.4, 893]); L.clear.push([809, 898, 13]);
-  L.trafos = [[812, 894], [817.6, 894.6], [811.6, 901], [817.2, 901.6]]; for (const [x, y] of L.trafos) L.round.push([x, y, 1.1]);
+  { const w = { height: 13, storey: 6.5, wall: '#a87a5e', trim: '#d8c8aa', style: 'ladrillo' }; LM['Usina de Corrientes'] = { ...w, roof: { shape: 'gable', color: '#74433b', tex: 'chapa' } };
+    LM['Usina (administración)'] = { ...w, height: 7, storey: 3.5, wall: '#cdbb98', roof: { shape: 'gable', color: '#7d4a40', tex: 'chapa' } }; LM['Usina (depósito)'] = { ...w, height: 6, storey: 3, wall: '#c4bba6', roof: { shape: 'flat', color: '#aaa89f' } };
+    LM['Usina (taller)'] = { ...w, height: 8, storey: 4, roof: { shape: 'gable', color: '#86705c', tex: 'chapa' } }; }
+  add('Usina de Corrientes', 4, [[827, 889.2], [842, 890.1], [841.7, 895.8], [826.7, 895]]); add('Usina de Corrientes', 4, [[826.5, 896.4], [841.6, 897.2], [841.2, 903], [826.1, 902.2]]);
+  L.linternas = [[829, 892.2, 840, 892.9], [828.6, 899.3, 839.6, 900]];
+  add('Usina (administración)', 2, [[813.6, 872.8], [830, 874], [829.4, 879.6], [813.4, 878.4]]); add('Usina (depósito)', 1, [[830.4, 874.2], [840, 875], [839.4, 880.4], [829.8, 879.6]]);
+  L.names.push([849.6, 881, 'Usina (taller)']); L.tanque = [847, 907.4, 1.6]; L.round.push(L.tanque);
+  L.subest = [[797, 897], [808, 886], [824.6, 887.6], [824, 904.4], [795, 903]]; L.tiles.push([L.subest, T.DIRT]); L.walls.push([...L.subest, L.subest[0]]); L.remove.push([801.6, 897.6], [813.4, 893]); L.clear.push([809, 896, 13]);
+  L.trafos = [[811.4, 891.4], [816, 891.8], [812.4, 895], [817, 895.4]]; for (const [x, y] of L.trafos) L.round.push([x, y, 1.1]);
+  L.porticos = [[806, 898, 821.6, 899.2], [806, 901.2, 821.4, 902.4], [809, 888.6, 821.6, 889.6]];
+  L.carteles.push({ x: 834, y: 903.2, a: 0.05, w: 46, z: 40, h: 14, t: 'USINA', bg: '#d8c8aa', fg: '#4a2a22' });
 
   // ================================================================ 4. PUERTO
-  L.remove.push([1483, 463], [1498, 461], [1480, 432], [1485, 432], [1472, 468.6], [1483.6, 469.4], [1472, 460]);
-  L.tiles.push([[[1470, 456], [1488, 453], [1513, 455], [1512, 474], [1489, 473.6], [1470, 470.6]], T.PEAT, [T.BLOCK, 8, T.YARD, T.GRASS]]); L.clear.push([1491, 463, 24]);
-  // (II) una planta con locales y la terraza gastronómica arriba
-  LM['Paseo del Puerto'] = { height: 5, storey: 5, wall: '#f2ede2', trim: '#d8452e', style: 'moderno', roof: { shape: 'flat', color: '#b98a5c' } };
-  add('Paseo del Puerto', 1, [[1476.9, 466.2], [1488.8, 466.9], [1489.2, 459], [1477.4, 458.2]]); L.terraza = [1477.6, 458.8, 1488.4, 466.2];
-  // (I) dársena de colectivos, con el techo largo paralelo a la avenida
-  LM['Terminal del Puerto (techo)'] = { base: 4.6, height: 5.6, storey: 1, wall: '#f4f4f0', trim: '#1f7a4c', style: 'canopy', roof: { shape: 'flat', color: '#dfe3e2' } };
-  add('Terminal del Puerto (techo)', 1, [[1491, 468.4], [1511.6, 470.4], [1511.3, 473.4], [1490.7, 471.4]]); L.tiles.push([[[1490, 467.8], [1512.4, 469.8], [1512, 474], [1489.8, 472]], T.PEAT]);
-  L.terminal = { x: 1501 * 12, y: 471 * 12, cols: [] }; for (let k = 0; k < 6; k++) { const c = [1492.6 + k * 3.5, 469.9 + k * 0.34]; L.terminal.cols.push(c); L.round.push([c[0], c[1], 0.35]); }
-  // (III) flotantes: el teatro y un restaurante, amarrados con pasarelas
-  LM['Centro Cultural Flotante "Siete Corrientes"'] = { height: 7.5, storey: 3.75, wall: '#e9eef2', trim: '#2a6a9a', style: 'paneles', roof: { shape: 'vault', color: '#c8432e' } };
-  LM['Flotante gastronómico'] = { height: 4.4, storey: 4.4, wall: '#f4efe2', trim: '#1f7a4c', style: 'vidrio', roof: { shape: 'flat', color: '#c09a6a' } };
-  add('Flotante gastronómico', 1, [[1479.8, 430.6], [1490.4, 432], [1490, 434.6], [1479.4, 433.2]]);
-  const PM = [1468.5, 442.7, 1498.2, 447.2, 1511, 451.4]; strip(PM, 0.9, T.PEAT); P.docks.push(PM);
-  for (const g of [[1470.4, 443, 1470, 456], [1500, 447.8, 1498.6, 456], [1485, 445.2, 1485.6, 434.6], [1503.6, 449, 1505, 438.6]]) { strip(g, 0.8, T.PEAT); P.docks.push(g); }
-  L.cascos = [[[1478, 429.2], [1491.8, 431], [1491.2, 436], [1477.4, 434.2]], [[1493.4, 429], [1518.6, 435.8], [1517, 442.4], [1492.2, 436]]];
-  P.boats.push([1474, 446.6, 0.15, 6], [1478, 447.4, 0.15, 6], [1490, 449.4, 0.15, 6], [1522, 441, 1.3, 7], [1525.6, 443, 1.3, 6], [1474, 438, 0.2, 8], [1512, 446, 0.4, 6]);
-  LM['Guardería náutica'] = { height: 8, storey: 4, wall: '#dfe6ea', trim: '#3a6a9a', style: 'paneles', roof: { shape: 'vault', color: '#7d93a4' } };
-  L.names.push([1533, 456, 'Guardería náutica']); L.lights.push([1484, 432, 60, 1.4, 1, 0.55], [1505, 436, 80, 1.5, 0.9, 0.7], [1501, 471, 84, 1.5, 1.35, 1.1], [1483, 462, 60, 1.4, 1, 0.5]);
-  L.globos.push([1472, 457.4], [1491.4, 456.6], [1509, 457.4], [1491.2, 464.4]);
+  // La captura está girada unos 6° respecto del mapa: Q la endereza contra el cordón de la avenida
+  { const Q = (x, y) => [1480 + 0.995 * (x - 1480) - 0.0998 * (y - 464.5), 473 + 0.0998 * (x - 1480) + 0.995 * (y - 464.5)], q = l => l.map(p => Q(...p)), S = (...a) => { const r = []; for (let i = 0; i < a.length; i += 2) r.push(...Q(a[i], a[i + 1])); return r; };
+    L.remove.push([1483, 463], [1498, 461], [1480, 432], [1485, 432], [1472, 468.6], [1483.6, 469.4], [1472, 460], [1505.5, 436]); L.clear.push([1482, 463, 16], [1502, 462, 16], [1475, 428, 7], [1484, 428, 7], [1494, 428, 6]);
+    L.zonas.push([[1462, 440], [1520, 440], [1520, 478], [1462, 474]]);
+    L.tiles.push([q([[1462, 445], [1470, 441], [1492, 441], [1493, 456], [1515, 456], [1521, 465.4], [1462, 463.4]]), T.SIDE, [T.BLOCK, 8, T.YARD, T.GRASS, T.PATH]], [q([[1492, 442], [1516, 445], [1518, 456], [1493, 456]]), T.DIRT, [T.BLOCK, 8, T.WATER, T.YARD, T.GRASS, T.PATH]]);
+    L.tiles.push([[[1488, 416], [1520, 416], [1519, 433], [1516, 441], [1488, 440]], T.WATER, [T.BLOCK, 8, T.GRASS]]); // bajo los flotantes hay río
+    // (I) dársena de colectivos: el anillo de asfalto y el techo largo sobre el andén, paralelo a la avenida
+    L.tiles.push([q([[1473.6, 465.4], [1476, 460], [1481, 457.6], [1508, 457.6], [1514, 460], [1517, 465.6]]), T.ROAD, [T.SIDE, T.GRASS, T.YARD, T.BLOCK, 8]], [q([[1478.6, 461.4], [1505, 461.4], [1505, 465], [1478.6, 465]]), T.SIDE, [T.ROAD]]);
+    LM['Terminal del Puerto (techo)'] = { base: 4.4, height: 5.2, storey: 1, wall: '#e8eaea', trim: '#1f7a4c', style: 'canopy', roof: { shape: 'flat', color: '#c3cacb' } };
+    add('Terminal del Puerto (techo)', 1, q([[1479.6, 461.9], [1504.2, 462.2], [1504.2, 464.7], [1479.6, 464.4]]));
+    const c0 = Q(1492, 463.3); L.terminal = { x: (c0[0] + 0.5) * 12, y: (c0[1] + 0.5) * 12, cols: [] }; for (let k = 0; k < 8; k++) { const c = Q(1481 + k * 3.15, 463.3); L.terminal.cols.push(c); L.round.push([c[0], c[1], 0.35]); }
+    L.carteles.push({ x: Q(1492, 465)[0], y: Q(1492, 465)[1], a: 0.1, w: 104, z: 18, h: 13, t: 'PUERTO DE CORRIENTES', bg: '#1f7a4c', fg: '#ffffff' });
+    // (II) el paseo: una planta con locales y la gastronomía arriba, con pérgolas en la azotea
+    LM['Paseo del Puerto'] = { height: 4.8, storey: 4.8, wall: '#e9e3d6', trim: '#5a6a72', style: 'vidrio', roof: { shape: 'flat', color: '#8f8474' }, parapet: '#d8d2c4' };
+    add('Paseo del Puerto', 1, q([[1470.6, 449.6], [1491.4, 448.6], [1491.6, 456], [1470.6, 456.4]])); L.terraza = [Q(1481, 452.6), 0.075, 20, 6.4];
+    // (III) flotantes: el restaurante con su cubierta y el teatro, amarrados al espigón de piedra
+    LM['Flotante gastronómico'] = { height: 4.4, storey: 4.4, wall: '#e8e2d2', trim: '#3a6a5a', style: 'vidrio', roof: { shape: 'flat', color: '#cfc9bd' }, parapet: '#e8e2d2' };
+    LM['Centro Cultural Flotante "Siete Corrientes"'] = { height: 6, storey: 3, wall: '#dfe4ea', trim: '#46578f', style: 'paneles', roof: { shape: 'gable', color: '#4d5d92', rise: 7, tex: 'chapa' } }; LM['Flotante (salón)'] = { height: 5, storey: 2.5, wall: '#e4e6e6', trim: '#6a7a8a', style: 'paneles', roof: { shape: 'flat', color: '#b4b6b6' }, parapet: '#d0d2d2' };
+    add('Flotante gastronómico', 1, q([[1481.6, 425], [1490.4, 425.3], [1490.4, 429.4], [1481.4, 429.2]])); add('Flotante (salón)', 1, q([[1496.6, 425.2], [1506.4, 425.3], [1506.4, 429.6], [1496.6, 429.5]])); add('Centro Cultural Flotante "Siete Corrientes"', 2, q([[1506.8, 425.2], [1515.6, 425.4], [1515.6, 429.9], [1506.8, 429.7]]));
+    L.cascos = [q([[1471, 424.4], [1492.4, 424.4], [1492.4, 430], [1471, 430]]), q([[1494.6, 424.4], [1516.4, 424.6], [1516.4, 430.6], [1494.6, 430.2]])]; for (const c of L.cascos) L.tiles.push([c, T.SIDE, [T.WATER, T.GRASS]]);
+    const PM = S(1472, 437.6, 1492, 438.8, 1516, 442.4), ESP = [1517.6, 435.4, 1527, 435.2, 1539, 434]; strip(PM, 0.8, T.PEAT); N.docks.push(PM); L.tiles.push([[[1517, 432.8], [1540, 431.6], [1540, 437.6], [1517, 438.4]], T.SIDE, [T.GRASS, T.WATER, T.YARD]]);
+    for (const g of [S(1515, 442.2, 1518.4, 446), S(1492.8, 427.4, 1494.4, 427.4), S(1500, 430, 1500.6, 439.6)]) { strip(g, 0.8, T.PEAT); N.docks.push(g); } L.espigon = ESP;
+    let k = 0; const bote = (x, y, a, l) => N.boats.push([...Q(x, y), a + 0.1, l]); // lanchas: a los dos lados del pontón, en los flotantes y en seco en el varadero
+    for (const [x, y, l] of [[1475, 435.4, 9], [1480.4, 436, 7], [1484.4, 436.2, 7], [1488, 436.6, 7], [1474.4, 439.8, 6], [1477.4, 440.2, 6], [1481, 440.4, 6], [1485, 440.6, 6]]) bote(x, y, k++ % 2 ? Math.PI : 0, l);
+    for (let i = 0; i < 13; i++) { const x = 1493 + i * 1.75; bote(x, 436.8 + (x - 1492) * 0.15, 1.35, 6.4); } for (let i = 0; i < 6; i++) bote(1498 + i * 3, 441.8 + i * 0.46, 1.5, 6);
+    for (const [x, y, a, l] of [[1487, 422.6, 0, 11], [1480.6, 431.6, 0.1, 9], [1486, 431.8, 0, 7], [1499.6, 431.8, 0, 6], [1504.4, 432.2, 0.05, 11], [1510, 432.2, 0, 8], [1522, 443, 1.6, 9]]) bote(x, y, a, l);
+    for (let i = 0; i < 9; i++) bote(1495.4 + i * 1.6, 449.4, 1.25, 5.6);
+    LM['Guardería náutica'] = { height: 7, storey: 3.5, wall: '#e6e2d6', trim: '#3a6a9a', style: 'moderno', roof: { shape: 'flat', color: '#d2cebf' }, parapet: '#ece8dc' };
+    L.names.push([1533, 456, 'Guardería náutica']); L.lights.push([...Q(1486, 427), 60, 1.4, 1, 0.55], [...Q(1506, 427.4), 80, 1.5, 0.9, 0.7], [...Q(1492, 463), 84, 1.5, 1.35, 1.1], [...Q(1481, 452.6), 70, 1.4, 1, 0.5]);
+    for (const [x, y] of [[1465, 446], [1467, 460], [1493.4, 457], [1470, 458], [1518, 457]]) L.globos.push(Q(x, y)); L.globos.push([1522, 434.4], [1532, 433.6]);
+  }
 
   // ================================================================ 5. CLUB DE REGATAS
-  L.courts.push({ x: 1828.6, y: 325.4, a: -0.69, l: 13, w: 7, river: 1 }); L.clear.push([1828.6, 325.4, 10]); L.playon = [1828.6, 325.4];
-  L.tiles.push([wing(1822.6, 330.4, 1834.6, 320.4, 4.4), T.PEAT]);
-  strip([1810.6, 313.8, 1812.2, 309, 1809.4, 305], 0.8, T.PEAT); strip([1809.4, 304.6, 1820.4, 302.4], 0.8, T.PEAT); P.docks.push([1810.6, 313.8, 1812.2, 309, 1809.4, 304.6, 1820.4, 302.4]);
-  L.piletas = [[1803.4, 303.6, 7, 4], [1803.4, 309.6, 7, 4]];
-  for (let k = 0; k < 12; k++) P.parasols.push([1822 + k * 2.7, 308 + (k % 3) * 2.4, 1.3]);
-  P.boats.push([1795, 312, 0.5, 6], [1792, 317, 0.5, 6], [1788, 322, 0.7, 6]);
-  LM['Guardería de Regatas'] = { height: 6, storey: 3, wall: '#e4e0d4', trim: '#b8342c', style: 'paneles', roof: { shape: 'gable', color: '#8a9298' } }; L.names.push([1813, 332.6, 'Guardería de Regatas']);
+  // El estadio a cielo abierto con el parquet entre cuatro tribunas, el quincho de chapa, la playa, las piletas flotantes,
+  // el playón junto al río y la marina. K pasa de píxeles de la captura (girada ~30°) a tiles.
+  { const K = (u, v) => { const a = u - 525, b = v - 585; return [1842 + 0.143 * (0.8704 * a + 0.4924 * b), 367 + 0.143 * (-0.4924 * a + 0.8704 * b)]; }, q = l => l.map(p => K(...p)), G0 = -0.515, S = (...a) => { const r = []; for (let i = 0; i < a.length; i += 2) r.push(...K(a[i], a[i + 1])); return r; };
+    L.remove.push([1840, 345], [1827.6, 356], [1850, 335]); L.tiles.push([[[1819, 345], [1851, 326], [1863, 338], [1846, 360], [1842, 367]], T.SIDE, [T.BLOCK, 8, T.YARD]]);
+    const cen = K(661, 443); // centro de la cancha
+    const trib = (n, h, col) => { LM[n] = { height: h, storey: 4, wall: '#dcd8cc', trim: '#2a5aa8', style: 'moderno', roof: { shape: 'flat', color: '#b4b0a4' }, tribuna: { low: 0.12, seats: col, block: 5, rim: '#e4e2d8', hacia: [cen[0] + DX, cen[1] + DY] } }; };
+    trib('Club de Regatas Corrientes', 9, ['#c9c5b8', '#2a5aa8']); trib('Regatas (cabecera)', 6, ['#c9c5b8', '#bdb8aa']);
+    add('Club de Regatas Corrientes', 2, q([[543, 384], [706, 344], [714, 372], [574, 408]])); add('Regatas (cabecera)', 2, q([[578, 412], [592, 409], [620, 500], [590, 512]]));
+    add('Regatas (cabecera)', 2, q([[712, 380], [728, 376], [752, 462], [736, 466]])); 
+    L.courts.push({ x: cen[0], y: cen[1], a: G0 - 0.25, l: 14, w: 7.6, parquet: 1 }); L.clear.push([...cen, 11]);
+    LM['Regatas (quincho)'] = { height: 7, storey: 3.5, wall: '#c8bca6', trim: '#8a5a44', style: 'moderno', roof: { shape: 'gable', color: '#9a6f5c', rise: 7, tex: 'chapa' } }; add('Regatas (quincho)', 2, q([[456, 454], [540, 438], [584, 548], [520, 584]]));
+    LM['Regatas (gimnasio)'] = { height: 8, storey: 4, wall: '#e8e6dc', trim: '#2a5aa8', style: 'moderno', roof: { shape: 'vault', color: '#c9cac4', rise: 9 } }; add('Regatas (gimnasio)', 2, q([[420, 364], [534, 360], [536, 430], [448, 438]]));
+    const pl = K(1195, 350); L.playon = pl; L.courts.push({ x: pl[0], y: pl[1], a: G0 + 0.4, l: 12.6, w: 7, river: 1 }); L.tiles.push([caja(pl[0], pl[1], G0 + 0.4, 17, 11), T.SIDE, [T.GRASS, T.YARD, T.PATH]]); L.clear.push([pl[0], pl[1], 10]);
+    { const a = G0 + 0.4, u = [Math.cos(a), Math.sin(a)], e = (s, t) => [pl[0] + u[0] * s - u[1] * t, pl[1] + u[1] * s + u[0] * t], c = [e(-8.4, -5.4), e(8.4, -5.4), e(8.4, 5.4)]; N.fences.push([...c[0], ...c[1], 'cancha'], [...c[1], ...c[2], 'cancha']); }
+    // playa con sombrillas de paja, muelles y piletas
+    L.piletas = [[...K(533, 76), 12, 5.8, G0 + 0.13], [...K(620, 92), 12, 5.8, G0 + 0.13]]; L.tiles.push([q([[492, 98], [632, 116], [628, 130], [490, 116]]), T.SIDE, [T.WATER]]); L.paja = [];
+    for (const [x, y] of [[545, 190], [560, 212], [585, 170], [610, 185], [622, 205], [640, 225], [655, 200], [672, 212], [690, 235], [706, 225], [720, 246], [745, 240], [600, 230], [570, 245], [665, 250]]) L.paja.push(K(x, y));
+    for (const g of [S(503, 112, 503, 205), S(872, 224, 872, 268), S(845, 225, 895, 225), S(1190, 235, 1455, 338), S(1262, 262, 1297, 178, 1256, 170), S(1460, 345, 1500, 234, 1450, 220)]) { strip(g, 0.75, T.PEAT); N.docks.push(g); }
+    for (const [u, v] of [[1204, 222], [1218, 228], [1232, 234], [1288, 256], [1312, 266], [1340, 272], [1354, 280], [1366, 284], [1378, 290], [1392, 294], [1406, 300], [1420, 306], [1288, 292], [1316, 300], [1464, 238], [1462, 256], [1460, 272], [1454, 306], [463, 98], [768, 172], [1428, 218]]) N.boats.push([...K(u, v), G0 + (v > 230 && u > 1430 ? 0 : 1.35), 6]);
+    LM['Guardería de Regatas'] = { height: 5, storey: 5, wall: '#cdd0d8', trim: '#4a5688', style: 'paneles', roof: { shape: 'gable', color: '#565f8c', rise: 4, tex: 'chapa' } }; L.names.push([1813, 332.6, 'Guardería de Regatas']);
+    L.carteles.push({ x: K(640, 508)[0], y: K(640, 508)[1], a: G0 - 0.25, w: 96, z: 14, h: 12, t: 'CLUB DE REGATAS CORRIENTES', bg: '#2a5aa8', fg: '#ffffff' });
+  }
 
-  // ================================================================ 6. CRASH POOL BAR (Córdoba 1461; vereda impar)
-  LM['Crash Pool Bar'] = { height: 6.4, storey: 6.4, wall: '#24222e', trim: '#e8364a', style: 'moderno', roof: { shape: 'flat', color: '#3a3844' }, parapet: '#e8364a' };
-  L.names.push([1617.6, 1082.6, 'Crash Pool Bar', 14]);
-  LM['Viva Fit House Gym'] = { height: 9, storey: 4.5, wall: '#2c3038', trim: '#8ad030', style: 'vidrio', roof: { shape: 'flat', color: '#4a4e56' }, parapet: '#8ad030' };
-  M.poi.patagonia = [779, 872]; // la puerta, del lado de la Costanera
+  // ================================================================ 6. CRASH POOL BAR (Córdoba 1461, vereda impar, entre Moreno y Rivadavia)
+  // 1401 cae en y = 1057 y 1499 en y = 1103, así que 1461 está a mitad de cuadra. El frente: pared clara y vieja, cartel verde con letras rojas.
+  L.remove.push([1625, 1088], [1628.5, 1082]); { const f = y => 1622.5 - (y - 1077) * 0.1, lote = (n, p, y0, y1, d) => add(n, p, [[f(y0), y0], [f(y0) + d, y0 + d * 0.06], [f(y1) + d, y1 + d * 0.06], [f(y1), y1]]);
+    LM['Crash Pool Bar'] = { height: 6.6, storey: 6.6, wall: '#cfcabb', trim: '#4a4640', style: 'moderno', roof: { shape: 'flat', color: '#8f8b82' }, parapet: '#dad5c6' };
+    lote('', 1, 1077, 1082, 12); lote('Crash Pool Bar', 2, 1082.3, 1088.2, 15); lote('', 2, 1088.5, 1093, 11);
+    L.carteles.push({ x: f(1087) + 3.4, y: 1087.4, a: 0.06, w: 72, z: 25, h: 17, t: 'CRASH POOL-BAR', bg: '#1d5a49', fg: '#ff5040' }); }
+  LM['Viva Fit House Gym'] = { height: 8, storey: 4, wall: '#d9dcde', trim: '#8ad030', style: 'moderno', roof: { shape: 'gable', color: '#dfe2e4', rise: 6, tex: 'chapa' } };
+  LM['Mbiguá Mboy'] = { height: 2.6, storey: 2.6, wall: '#8f8778', trim: '#b8b0a0', style: 'paneles', roof: { shape: 'flat', color: '#a59c8c' }, parapet: '#c4bcac' }; // plataforma flotante frente a la Punta Tacurú
+  M.poi.patagonia = [783.4, 857.4]; // la puerta, del lado de la Costanera
 
-  // ---------------------------------------------------------------- piso: canchas de básquet y deck
+  // ---------------------------------------------------------------- si el mapa creció hacia el norte o el oeste, se corre todo junto
+  if (DX || DY) {
+    const hechos = new Set(), pt = p => { if (!hechos.has(p)) { hechos.add(p); p[0] += DX; p[1] += DY; } }, pares = p => { if (!hechos.has(p)) { hechos.add(p); for (let i = 0; i + 1 < p.length; i += 2) { p[i] += DX; p[i + 1] += DY; } } }, linea = p => { if (!hechos.has(p)) { hechos.add(p); p.forEach(pt); } }, obj = o => { o.x += DX; o.y += DY; };
+    for (const t of L.tiles) linea(t[0]); for (const l of [L.walls, L.zonas, L.cascos]) l.forEach(linea); for (const d of L.defensas) { linea(d.R); pt(d.dentro); } for (const d of L.decks) linea(d.p); linea(L.subest); linea(L.vela);
+    for (const l of [L.remove, L.names, L.clear, L.round, L.globos, L.lights, L.bulbs, L.trafos, L.piletas, L.paja, L.terminal.cols]) l.forEach(pt); for (const l of [L.courts, L.carteles]) l.forEach(obj); pt(L.playon); pt(L.tanque); pt(L.terraza[0]);
+    for (const a of L.arboles) { a[1] += DX; a[2] += DY; } for (const p of L.pergolas) for (const i of [0, 2]) { p[i] += DX; p[i + 1] += DY; } for (const l of [L.claustro, L.linternas, L.porticos]) l.forEach(pares); pares(L.muelle.eje); pt(L.muelle.cabezal); pt(L.muelle.medio); pares(L.espigon);
+    L.terminal.x += DX * 12; L.terminal.y += DY * 12; N.docks.forEach(pares); N.fences.forEach(f => { f[0] += DX; f[1] += DY; f[2] += DX; f[3] += DY; }); for (const l of [N.boats, N.parasols]) l.forEach(pt); pt(M.poi.patagonia);
+  }
+  for (const k in N) P[k].push(...N[k]);
+
+  // ---------------------------------------------------------------- piso: canchas de básquet y decks de madera
   L.ground = function (g, cxp, cyp, size) {
     for (const c of L.courts) {
       const x = (c.x + 0.5) * 12 - cxp, y = (c.y + 0.5) * 12 - cyp, l = c.l * 6, w = c.w * 6; if (x < -l - 20 || y < -l - 20 || x > size + l + 20 || y > size + l + 20) continue;
-      g.save(); g.translate(x, y); g.rotate(c.a); g.fillStyle = '#8f9498'; g.fillRect(-l - 6, -w - 6, 2 * l + 12, 2 * w + 12); g.fillStyle = c.river ? '#2f6fae' : '#3b7d58'; g.fillRect(-l, -w, 2 * l, 2 * w);
-      g.fillStyle = c.river ? '#c8452e' : '#b5653c'; for (const s of [-1, 1]) g.fillRect(s < 0 ? -l : l - 31, -13, 31, 26);
+      const [borde, piso, area] = c.parquet ? ['#3a5f9a', '#b07c44', '#2a5aa8'] : c.river ? ['#8f9498', '#2f6fae', '#c8452e'] : c.rojo ? ['#a8685a', '#9c4f42', '#b5653c'] : c.gris ? ['#a6a8a6', '#8b9094', '#7d8488'] : ['#8f9498', '#3b7d58', '#b5653c'];
+      g.save(); g.translate(x, y); g.rotate(c.a); g.fillStyle = borde; g.fillRect(-l - 6, -w - 6, 2 * l + 12, 2 * w + 12); g.fillStyle = piso; g.fillRect(-l, -w, 2 * l, 2 * w);
+      if (c.parquet) { g.strokeStyle = 'rgba(120,74,30,.3)'; g.lineWidth = 0.4; g.beginPath(); for (let k = -w + 2; k < w; k += 2) { g.moveTo(-l, k); g.lineTo(l, k); } g.stroke(); }
+      g.fillStyle = area; for (const s of [-1, 1]) g.fillRect(s < 0 ? -l : l - 31, -13, 31, 26);
       g.strokeStyle = '#f4f4ee'; g.lineWidth = 1.1; g.strokeRect(-l, -w, 2 * l, 2 * w); g.beginPath(); g.moveTo(0, -w); g.lineTo(0, w); g.stroke(); g.beginPath(); g.arc(0, 0, 9.6, 0, 7); g.stroke();
       for (const s of [-1, 1]) { g.strokeRect(s < 0 ? -l : l - 31, -13, 31, 26); g.beginPath(); g.arc(s * (l - 31), 0, 9.6, 0, 7); g.stroke(); g.beginPath(); g.arc(s * (l - 8), 0, Math.min(36, w - 2), s < 0 ? -1.45 : Math.PI - 1.45, s < 0 ? 1.45 : Math.PI + 1.45); g.stroke(); }
       g.restore();
     }
-    if (L.deck) { const X = q => (q[0] + 0.5) * 12 - cxp, Y = q => (q[1] + 0.5) * 12 - cyp; if (X(L.deck[0]) > -200 && X(L.deck[0]) < size + 200 && Y(L.deck[0]) > -260 && Y(L.deck[0]) < size + 260) {
-      g.save(); g.beginPath(); L.deck.forEach((q, i) => i ? g.lineTo(X(q), Y(q)) : g.moveTo(X(q), Y(q))); g.closePath(); g.fillStyle = '#9a6a40'; g.fill(); g.clip(); g.strokeStyle = 'rgba(60,34,16,.55)'; g.lineWidth = 0.7;
-      for (let k = -40; k < 60; k++) { g.beginPath(); g.moveTo(X(L.deck[0]) + k * 4, Y(L.deck[0]) - 200); g.lineTo(X(L.deck[0]) + k * 4 + 150, Y(L.deck[0]) + 120); g.stroke(); } g.restore(); } }
+    for (const d of L.decks) { const q = d.p.map(([x, y]) => [(x + 0.5) * 12 - cxp, (y + 0.5) * 12 - cyp]), xs = q.map(p => p[0]), ys = q.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); if (x1 < 0 || y1 < 0 || x0 > size || y0 > size) continue;
+      g.save(); g.beginPath(); q.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = d.c; g.fill(); g.clip(); g.translate((x0 + x1) / 2, (y0 + y1) / 2); g.rotate(d.a); g.strokeStyle = 'rgba(40,28,18,.5)'; g.lineWidth = 0.6; const R = Math.hypot(x1 - x0, y1 - y0) / 2;
+      g.beginPath(); for (let k = -R; k < R; k += 3) { g.moveTo(-R, k); g.lineTo(R, k); } g.stroke(); g.restore(); }
   };
 
   // ---------------------------------------------------------------- volumen: lo que no entra en una ficha de landmarks.js
-  // A: herramientas de render3d.js { obox, prism8, quad4, rgb, mul, g (geometría), px }
+  // A: herramientas de render3d.js { obox, prism8, quad4, tri3, rgb, mul, g (geometría), cartel(x, y, ángulo, ancho, alto, z, texto, fondo, letra) }
   L.build3d = function (A) {
-    const { obox, prism8, quad4, rgb, mul, g } = A, X = t => (t + 0.5) * 12, white = rgb('#f4f4ef'), iron = rgb('#4a4e55'), rust = rgb('#8a5038');
+    const { obox, prism8, quad4, tri3, rgb, mul, g } = A, X = t => (t + 0.5) * 12, white = rgb('#f4f4ef'), iron = rgb('#4a4e55'), rust = rgb('#8a5038'), conc = rgb('#a8a398'), paja = rgb('#c09a5c'), wood = rgb('#7a5638');
     const bar = (x0, y0, x1, y1, w, z0, z1, c) => { const l = Math.hypot(x1 - x0, y1 - y0) || 1; obox(g, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / l, (y1 - y0) / l, l / 2, w, z0, z1, c, mul(c, 0.8)); };
     const post = (x, y, r, z, c) => obox(g, x, y, 1, 0, r, r, 0, z, c, mul(c, 0.8));
-    const rail = (pts, c, h) => { for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); bar(a[0], a[1], b[0], b[1], 0.35, h - 0.7, h, c); bar(a[0], a[1], b[0], b[1], 0.25, h * 0.5, h * 0.5 + 0.4, c); for (let d = 0; d < l; d += 9) post(a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l, 0.4, h, c); } };
-    // San Sebastián: muralla con pilastras, escalones hacia el río y baranda blanca
-    { const S = L.sanSebastian.map(([x, y]) => [X(x), X(y)]), brick = rgb('#a85a42'), stone = rgb('#c08a6c'), cx = X(1358), cy = X(442);
-      for (let i = 0; i + 1 < S.length; i++) {
-        const [a, b] = [S[i], S[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); let nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l; if (((a[0] + b[0]) / 2 - cx) * nx + ((a[1] + b[1]) / 2 - cy) * ny < 0) { nx = -nx; ny = -ny; }
-        for (let k = 0; k < 3; k++) { const o = 4 + k * 5; bar(a[0] + nx * o, a[1] + ny * o, b[0] + nx * o, b[1] + ny * o, 2.7, 0, 3.6 - k * 1.2, mul(stone, 1 - k * 0.07)); }
-        bar(a[0], a[1], b[0], b[1], 1.6, 0, 5, brick); post(a[0], a[1], 2.4, 7.4, brick);
-      }
-      rail(S, white, 8.6);
-      const [px, py, pr] = L.pergola, x = X(px), y = X(py), r = pr * 12; prism8(g, x, y, r + 5, 0, 0.9, rgb('#d9d2c4'), rgb('#b8b0a0'));
-      const C = []; for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5; C.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); prism8(g, C[k][0], C[k][1], 1.6, 0, 14, white, white); }
-      for (let k = 0; k < 10; k++) { const a = C[k], b = C[(k + 1) % 10]; bar(a[0], a[1], b[0], b[1], 1.5, 14, 16, white); bar(a[0], a[1], x + (a[0] - x) * 0.45, y + (a[1] - y) * 0.45, 0.8, 16, 17.2, white); }
-      const tree = (tx, ty, h, tiers, rad, c) => { const x = X(tx), y = X(ty); prism8(g, x, y, 1.5, 0, h, rgb('#6a4a34'), rgb('#6a4a34')); for (let k = 0; k < tiers; k++) { const u = k / tiers, z = h * (0.28 + 0.72 * u), r = rad * (1 - u * 0.82); prism8(g, x, y, r, z, z + h * 0.035, mul(c, 1.1 - u * 0.1), c); prism8(g, x, y, r * 0.6, z + h * 0.035, z + h * 0.075, c, mul(c, 0.9)); } };
-      tree(...L.araucaria, 76, 10, 17, rgb('#2f6a3c')); for (const [px2, py2] of L.pinos) tree(px2, py2, 36, 7, 11, rgb('#3d7a3a')); }
-    // muelle de la usina: pilotes, vigas y barandas de hierro oxidado
-    for (const m of L.muelle) { const [x0, y0, x1, y1] = m.map(X), l = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / l, uy = (y1 - y0) / l; bar(x0, y0, x1, y1, 13, 2.6, 3.8, rgb('#7c6a5c')); for (const s of [-1, 1]) { const q = [[x0 - uy * 13 * s, y0 + ux * 13 * s], [x1 - uy * 13 * s, y1 + ux * 13 * s]]; rail(q, rust, 10); for (let d = 0; d < l; d += 34) post(q[0][0] + ux * d, q[0][1] + uy * d, 1.5, 4, rust); } }
-    { const [x, y] = [X(740.8), X(859.2)]; post(x - 6, y, 1.2, 40, rust); post(x + 6, y, 1.2, 40, rust); bar(x - 6, y, x + 6, y, 1, 38, 40, rust); bar(x, y, x - 26, y - 20, 1, 36, 38, rust); }
-    // Patagonia: postes de las guirnaldas y baranda del deck
-    for (const [x, y] of [[757.6, 867], [764.4, 856], [761.4, 872], [768.6, 860]]) post(X(x), X(y), 0.7, 14, rgb('#5a3a24')); rail([[757, 874], [756, 866], [764, 854.4]].map(([x, y]) => [X(x), X(y)]), rgb('#6a4428'), 6);
+    const viga = (a, b, r, c) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * r, ny = dx / l * r; quad4(g, [a[0] + nx, a[1] + ny, a[2]], [b[0] + nx, b[1] + ny, b[2]], [b[0] - nx, b[1] - ny, b[2]], [a[0] - nx, a[1] - ny, a[2]], c); quad4(g, [a[0], a[1], a[2] - r], [b[0], b[1], b[2] - r], [b[0], b[1], b[2] + r], [a[0], a[1], a[2] + r], mul(c, 0.8)); }; // barra inclinada
+    const rail = (pts, c, h, z = 0) => { for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); bar(a[0], a[1], b[0], b[1], 0.35, z + h - 0.7, z + h, c); bar(a[0], a[1], b[0], b[1], 0.25, z + h * 0.5, z + h * 0.5 + 0.4, c); for (let d = 0; d < l; d += 9) obox(g, a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l, 1, 0, 0.4, 0.4, z, z + h, c, mul(c, 0.8)); } };
+    // San Sebastián: las pérgolas rectas de celosía blanca y los árboles altos
+    for (const [x0, y0, x1, y1, w] of L.pergolas) {
+      const a = [X(x0), X(y0)], b = [X(x1), X(y1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, W = w * 6, n = Math.round(l / 17), e = (d, s) => [a[0] + ux * d - uy * W * s, a[1] + uy * d + ux * W * s];
+      for (const s of [-1, 1]) { const p = e(-3, s), q = e(l + 3, s); bar(p[0], p[1], q[0], q[1], 0.8, 13, 14.6, white); for (let k = 0; k <= n; k++) { const c = e(l * k / n, s); prism8(g, c[0], c[1], 1.3, 0, 13, white, white); prism8(g, c[0], c[1], 2, 0, 1.6, conc, conc); } }
+      for (let d = 0; d <= l; d += 5) { const p = e(d, -1.25), q = e(d, 1.25); bar(p[0], p[1], q[0], q[1], 0.45, 14.6, 15.8, white); } for (const s of [-0.5, 0, 0.5]) { const p = e(-2, s), q = e(l + 2, s); bar(p[0], p[1], q[0], q[1], 0.35, 15.8, 16.4, white); }
+    }
+    for (const [tipo, tx, ty, h] of L.arboles) { // araucaria: pisos separados de ramas; pino: cono tupido
+      const x = X(tx), y = X(ty), ar = tipo === 'araucaria', n = ar ? 11 : 6, R = ar ? h * 0.2 : h * 0.27, c = rgb(ar ? '#2f5f3a' : '#3d7a3a'); prism8(g, x, y, ar ? 1.7 : 1.4, 0, h, rgb('#6a4a34'), rgb('#6a4a34'));
+      for (let k = 0; k < n; k++) { const u = k / n, z = h * (0.24 + 0.76 * u), r = R * (1 - u * 0.86);
+        if (!ar) { prism8(g, x, y, r, z, z + h * 0.05, mul(c, 1.1 - u * 0.1), c); prism8(g, x, y, r * 0.6, z + h * 0.05, z + h * 0.11, c, mul(c, 0.9)); continue; }
+        for (let i = 0; i < 7; i++) { const a = i * 0.8976 + k * 0.45, ux = Math.cos(a), uy = Math.sin(a), s = r * 0.24; quad4(g, [x, y, z], [x + ux * r * 0.55 - uy * s, y + uy * r * 0.55 + ux * s, z + 0.6], [x + ux * r, y + uy * r, z + r * 0.18], [x + ux * r * 0.55 + uy * s, y + uy * r * 0.55 - ux * s, z + 0.6], mul(c, 0.82 + 0.5 * u + (i % 2) * 0.1)); } }
+      prism8(g, x, y, R * 0.16, h * 0.97, h * 1.04, mul(c, 1.3), c);
+    }
+    // muelle de la usina: la pasarela entre dos cerchas de hierro oxidado, con los apoyos y el cabezal de hormigón
+    { const [x0, y0, x1, y1] = L.muelle.eje.map(X), l = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / l, uy = (y1 - y0) / l, n = Math.round(l / 13), lad = (d, s, z) => [x0 + ux * d - uy * 11 * s, y0 + uy * d + ux * 11 * s, z];
+      bar(x0, y0, x1, y1, 10.4, 2.4, 3.4, rgb('#766c60')); bar(x0, y0, x1, y1, 2.2, 3.4, 4.4, rgb('#b8b4aa')); // la cañería va por el medio
+      for (const s of [-1, 1]) { const p = lad(0, s, 0), q = lad(l, s, 0); for (const z of [2.4, 11.6]) bar(p[0], p[1], q[0], q[1], 0.8, z, z + 1.1, rust); for (let k = 0; k < n; k++) { const a = l * k / n, b = l * (k + 1) / n, m = (a + b) / 2, c = lad(a, s, 0); obox(g, c[0], c[1], ux, uy, 0.6, 0.6, 2.4, 12, rust, mul(rust, 0.8)); viga(lad(a, s, 3), lad(m, s, 12), 0.5, mul(rust, 1.1)); viga(lad(m, s, 12), lad(b, s, 3), 0.5, mul(rust, 0.95)); } }
+      for (let d = l * 0.18; d < l; d += l * 0.2) for (const s of [-0.8, 0.8]) { const c = lad(d, s, 0); prism8(g, c[0], c[1], 2, -2, 2.4, conc, mul(conc, 0.8)); }
+      for (const [q, alto] of [[L.muelle.cabezal, 1], [L.muelle.medio, 0]]) { const cx = X(q[0]), cy = X(q[1]), a = q[2] * 6, b = q[3] * 6, e = (s, t) => [cx - uy * s + ux * t, cy + ux * s + uy * t];
+        obox(g, cx, cy, -uy, ux, a, b, 2.6, 4.4, mul(conc, 1.05), mul(conc, 0.7)); for (const s of [-0.92, -0.3, 0.3, 0.92]) for (const t of [-0.85, 0.85]) { const c = e(a * s, b * t); prism8(g, c[0], c[1], 2, -2, 2.6, conc, mul(conc, 0.7)); }
+        rail([e(-a, b), e(a, b)], rust, 5, 4.4); if (alto) { rail([e(-a, -b), e(-a, b)], rust, 5, 4.4); rail([e(a, -b), e(a, b)], rust, 5, 4.4); const c = e(a * 0.5, 0), t = e(-a * 0.4, b * 2.4); obox(g, c[0], c[1], ux, uy, 1.4, 1.4, 4.4, 34, rust, mul(rust, 0.8)); viga([c[0], c[1], 33], [t[0], t[1], 41], 0.9, rust); viga([c[0], c[1], 20], [(c[0] + t[0]) / 2, (c[1] + t[1]) / 2, 37], 0.6, rust); } }
+    }
+    // Patagonia: la vela blanca, postes de las guirnaldas y baranda del deck
+    { const v = L.vela.map(([x, y]) => [X(x), X(y)]), z = [15, 21, 13]; tri3(g, [...v[0], z[0]], [...v[1], z[1]], [...v[2], z[2]], [0.96, 0.95, 0.9]); v.forEach((p, i) => post(p[0], p[1], 0.6, z[i] + 1, wood));
+      const d = L.deck.map(([x, y]) => [X(x), X(y)]); rail([d[2], d[1], d[0], d[4]], rgb('#4a3a2c'), 5.4); for (const p of [d[0], d[4], d[3]]) post(p[0], p[1], 0.7, 14, wood); }
     // claustro del colegio
-    for (const [x0, y0, x1, y1] of L.claustro) { const a = X(x0), b = X(y0), c = X(x1), d = X(y1), l = Math.hypot(c - a, d - b); for (let k = 0; k <= l; k += 15) prism8(g, a + (c - a) * k / l, b + (d - b) * k / l, 1.2, 0, 11, white, white); bar(a, b, c, d, 1.8, 11, 12.6, rgb('#b8583a')); }
-    // estación transformadora: cerco, transformadores con aisladores y pórticos
-    { const S = [...L.subest, L.subest[0]].map(([x, y]) => [X(x), X(y)]); rail(S, rgb('#9aa0a6'), 9);
-      for (const [tx, ty] of L.trafos) { const x = X(tx), y = X(ty); obox(g, x, y, 1, 0.1, 9, 6, 0, 9, rgb('#8f9a94'), rgb('#75807a')); for (const s of [-1, 1]) obox(g, x, y + s * 8, 1, 0, 7, 1.2, 1, 8, rgb('#6f7a74'), rgb('#5f6a64')); for (let k = -1; k <= 1; k++) prism8(g, x + k * 5, y, 1.1, 9, 15, rgb('#8a4a34'), rgb('#8a4a34')); }
-      for (const yy of [891.6, 898, 904]) { const a = [X(807.6), X(yy)], b = [X(820.6), X(yy)]; post(a[0], a[1], 1.1, 30, iron); post(b[0], b[1], 1.1, 30, iron); bar(a[0], a[1], b[0], b[1], 1.1, 28, 30, iron); for (let k = 1; k < 6; k++) prism8(g, a[0] + (b[0] - a[0]) * k / 6, a[1], 0.8, 24, 28, rgb('#8a4a34'), rgb('#8a4a34')); } }
-    // puerto: columnas de la terminal, terraza y cascos de los flotantes
-    for (const [x, y] of L.terminal.cols) post(X(x), X(y), 1.2, 15.4, white);
-    { const [x0, y0, x1, y1] = L.terraza.map(X), z = 16.7, add = (x, y, c) => { prismUp(x, y, 0.4, z, z + 8, iron); prism8(g, x, y, 8, z + 8, z + 9.2, c, mul(c, 0.8)); prism8(g, x, y, 4, z + 9.2, z + 10.2, c, c); }, prismUp = (x, y, r, a, b, c) => prism8(g, x, y, r, a, b, c, c);
-      for (const [a, b] of [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]]) bar(a[0], a[1], b[0], b[1], 0.4, z + 3.4, z + 4, white);
-      const cols = ['#e2452e', '#f4c542', '#2a7ac0', '#2f9a55'].map(rgb); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) add(x0 + 18 + i * 31, y0 + 24 + j * 40, cols[(i + j) % 4]); }
-    for (const H of L.cascos) { const q = H.map(([x, y]) => [X(x), X(y)]), steel = rgb('#2a4a66'); quad4(g, [...q[0], 3.2], [...q[1], 3.2], [...q[2], 3.2], [...q[3], 3.2], rgb('#a07a52')); for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; bar(a[0], a[1], b[0], b[1], 1.6, 0, 3.8, steel); rail([a, b], white, 7.4); } }
-    // Regatas: piletas flotantes
-    for (const [x, y, w, h] of L.piletas) { const a = X(x), b = X(y), W = w * 6, H2 = h * 6; obox(g, a, b, 1, 0, W + 5, H2 + 5, 0, 2.2, rgb('#e8e4da'), rgb('#b8b4aa')); obox(g, a, b, 1, 0, W, H2, 2.2, 2.5, rgb('#4fc3e8'), rgb('#4fc3e8')); for (let k = 1; k < 4; k++) bar(a - W, b - H2 + k * H2 / 2, a + W, b - H2 + k * H2 / 2, 0.3, 2.5, 2.9, rgb('#e2452e')); }
+    for (const [x0, y0, x1, y1] of L.claustro) { const a = X(x0), b = X(y0), c = X(x1), d = X(y1), l = Math.hypot(c - a, d - b); for (let k = 0; k <= l; k += 14) prism8(g, a + (c - a) * k / l, b + (d - b) * k / l, 1.2, 0, 10, white, white); bar(a, b, c, d, 1.8, 10, 11.6, rgb('#c8b89a')); }
+    // Usina: linterna corrida sobre la cumbrera de cada nave y el tanque redondo
+    for (const q of L.linternas) { const [a, b, c, d] = q.map(X), z = LM['Usina de Corrientes'].height * 10 / 3; bar(a, b, c, d, 7, z + 14, z + 21, rgb('#cdbfa8')); bar(a, b, c, d, 8.6, z + 21, z + 22.6, rgb('#6a4038')); }
+    { const [x, y, r] = [X(L.tanque[0]), X(L.tanque[1]), L.tanque[2] * 12], c = rgb('#c9cbc6'); prism8(g, x, y, r, 0, 22, mul(c, 1.04), c); prism8(g, x, y, r + 0.8, 20.6, 22, mul(c, 0.8), mul(c, 0.8)); prism8(g, x, y, r * 0.6, 22, 24, c, c); }
+    // estación transformadora: cerco, transformadores con aisladores y pórticos con sus barras
+    { const S = [...L.subest, L.subest[0]].map(([x, y]) => [X(x), X(y)]), cer = rgb('#8a4a34'); rail(S, rgb('#9aa0a6'), 8);
+      for (const [tx, ty] of L.trafos) { const x = X(tx), y = X(ty); obox(g, x, y, 1, 0.1, 9, 6, 0, 9, rgb('#8f9a94'), rgb('#75807a')); for (const s of [-1, 1]) obox(g, x, y + s * 8, 1, 0, 7, 1.2, 1, 8, rgb('#6f7a74'), rgb('#5f6a64')); for (let k = -1; k <= 1; k++) prism8(g, x + k * 5, y, 1.1, 9, 15, cer, cer); }
+      for (const q of L.porticos) { const [a, b, c, d] = q.map(X), l = Math.hypot(c - a, d - b), n = Math.round(l / 46); bar(a, b, c, d, 1, 28, 30, iron); for (let k = 0; k <= n; k++) post(a + (c - a) * k / n, b + (d - b) * k / n, 1.1, 32, iron); for (let k = 0; k < n * 3; k++) { const t = (k + 0.5) / (n * 3); prism8(g, a + (c - a) * t, b + (d - b) * t, 0.9, 23, 28, cer, cer); } } }
+    // puerto: columnas de la terminal, pérgolas de la terraza, cascos de los flotantes y el espigón de piedra
+    for (const [x, y] of L.terminal.cols) post(X(x), X(y), 1.2, 14.8, white);
+    { const [c, a, W, D] = L.terraza, cx = X(c[0]), cy = X(c[1]), ux = Math.cos(a), uy = Math.sin(a), z = 21, e = (s, t) => [cx + ux * s - uy * t, cy + uy * s + ux * t];
+      for (const [s, col] of [[-80, '#d8cdb8'], [-4, '#e9e4d8'], [72, '#d8cdb8']]) { const p = e(s, 0); for (const i of [-24, 24]) for (const j of [-22, 22]) { const q = e(s + i, j); obox(g, q[0], q[1], ux, uy, 0.7, 0.7, 16, z + 9, wood, mul(wood, 0.8)); } obox(g, p[0], p[1], ux, uy, 27, 25, z + 9, z + 10.4, rgb(col), mul(rgb(col), 0.8)); }
+      for (const s of [-42, 34]) for (const t of [-20, 0, 20]) { const p = e(s, t); prism8(g, p[0], p[1], 3, 18.4, 19.2, wood, wood); prism8(g, p[0], p[1], 6, 23, 24.4, rgb(t ? '#c8402e' : '#f0eadc'), rgb('#a8362a')); } }
+    for (const H of L.cascos) { const q = H.map(([x, y]) => [X(x), X(y)]), steel = rgb('#34506a'); quad4(g, [...q[0], 2.6], [...q[1], 2.6], [...q[2], 2.6], [...q[3], 2.6], rgb('#846c54')); for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; bar(a[0], a[1], b[0], b[1], 1.6, -1, 3.2, steel); rail([a, b], white, 5, 3); } }
+    { const E = L.espigon.map(X), c = [rgb('#8a8276'), rgb('#9c9486'), rgb('#746c62')]; let n = 0; for (let i = 0; i + 3 < E.length; i += 2) { const [a, b, d, f] = E.slice(i, i + 4), l = Math.hypot(d - a, f - b), ux = (d - a) / l, uy = (f - b) / l; for (let k = 0; k < l; k += 7) for (const s of [-1, 1]) for (const o of [27, 34]) { const h = Math.abs(Math.sin(n++ * 12.9898) * 43758.5453) % 1, r = 3.4 + h * 2.6, k2 = k + h * 4; obox(g, a + ux * k2 - uy * s * (o + h * 3), b + uy * k2 + ux * s * (o + h * 3), Math.cos(h * 6), Math.sin(h * 6), r, r * 0.75, -1, o === 27 ? 4 : 2.2, c[n % 3], mul(c[n % 3], 0.7)); } } }
+    // Regatas: piletas flotantes y sombrillas de paja de la playa
+    for (const [x, y, w, h, an] of L.piletas) { const a = X(x), b = X(y), W = w * 6, D = h * 6, ux = Math.cos(an), uy = Math.sin(an), e = (s, t) => [a + ux * s - uy * t, b + uy * s + ux * t]; obox(g, a, b, ux, uy, W + 9, D + 9, 0, 2.6, rgb('#e8e4da'), rgb('#9a968c')); obox(g, a, b, ux, uy, W, D, 2.6, 2.8, rgb('#55c4e2'), rgb('#4fc3e8')); for (let k = 1; k < 4; k++) { const p = e(-W, -D + k * D / 2), q = e(W, -D + k * D / 2); bar(p[0], p[1], q[0], q[1], 0.3, 2.8, 3.1, rgb('#e2452e')); } rail([e(-W - 9, -D - 9), e(W + 9, -D - 9), e(W + 9, D + 9)], white, 5, 2.6); for (let k = -2; k <= 2; k++) { const p = e(k * W * 0.4, D + 5.5); obox(g, p[0], p[1], -uy, ux, 3, 1.4, 2.6, 3.6, rgb('#2a6ab8'), rgb('#1f4f8a')); } }
+    for (const [x, y] of L.paja) { const a = X(x), b = X(y); post(a, b, 0.5, 8, wood); prism8(g, a, b, 7.8, 6.2, 7, mul(paja, 0.9), mul(paja, 0.6)); prism8(g, a, b, 5, 7, 8.2, paja, mul(paja, 0.75)); prism8(g, a, b, 2, 8.2, 9.2, mul(paja, 1.1), paja); }
     // aros de básquet
     for (const c of L.courts) for (const s of [-1, 1]) { const ux = Math.cos(c.a) * s, uy = Math.sin(c.a) * s, x = X(c.x) + ux * (c.l * 6 + 2), y = X(c.y) + uy * (c.l * 6 + 2); post(x, y, 0.9, 13, iron); obox(g, x - ux * 5, y - uy * 5, -uy, ux, 5, 0.4, 10.4, 15, white, white); prism8(g, x - ux * 8, y - uy * 8, 2, 11.2, 11.6, rgb('#f06a20'), rgb('#f06a20')); bar(x, y, x - ux * 5, y - uy * 5, 0.4, 12, 12.8, iron); }
+    for (const c of L.carteles) { const x = X(c.x), y = X(c.y), ux = Math.cos(c.a), uy = Math.sin(c.a); for (const s of [-0.42, 0.42]) post(x + ux * c.w * s, y + uy * c.w * s - 0.8, 0.6, c.z, iron); A.cartel(x, y, c.a, c.w, c.h, c.z, c.t, c.bg, c.fg); }
   };
   // de noche: guirnaldas, neón del pool y reflejos. F: { halo, addLight, K (0..1), warm, neon }
   L.frame = function (F) {
