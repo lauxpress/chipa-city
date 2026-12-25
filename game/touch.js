@@ -57,7 +57,10 @@
   /* top 124px: debajo de las estrellas y del reloj #v-clock de vida.js */
   body.tc-on #minimap { top: 124px; bottom: auto; right: 10px; width: 88px; height: 88px; }
   body.tc-on #weapon { left: 12px; bottom: 160px; white-space: nowrap; }
-  body.tc-on #speed { left: 12px; transform: none; bottom: 196px; }
+  body.tc-on #speed { left: 12px; transform: none; bottom: 218px; }
+  /* el partido tapa todo con z-index 9000: los controles van arriba */
+  body.en-futbol #tc { z-index: 9500; }
+  body.tc-on .m-tap b { display: none; } body.m-failed:not(.en-futbol) #tc-top, body.m-failed.tc-on #speed { visibility: hidden; }
   body.tc-on #credit { left: 8px; transform: none; max-width: 46vw; font-size: 8px; text-align: left; }
   body.tc-on #baresand { left: 10px; bottom: auto; top: 102px; }
   body.tc-on #baresand img { height: 18px; }
@@ -79,9 +82,10 @@
     #tc-top { top: auto; bottom: 8px; right: auto; left: 156px; grid-template-columns: repeat(4, 44px); gap: 5px; }
     .tc-b.sm { width: 44px; height: 38px; font-size: 9px; }
     body.tc-on #minimap { top: 120px; right: 12px; width: 80px; height: 80px; }
-    body.tc-on #m-hud { top: 56px; left: auto; right: 104px; max-width: calc(100vw - 360px); }
+    body.tc-on #m-hud { top: 56px; left: auto; right: 134px; max-width: calc(100vw - 390px); }
     body.tc-on #m-prompt, body.tc-on #m-sub, body.tc-on #m-dlg { bottom: 104px; left: 170px; right: 230px; }
-    body.tc-on #weapon { left: 12px; transform: none; bottom: 150px; } body.tc-on #speed { left: 12px; transform: none; bottom: 176px; }
+    body.tc-on #weapon { left: 12px; transform: none; bottom: 150px; } body.tc-on #speed { left: 130px; transform: none; bottom: 150px; }
+    #tc-toggle { left: 104px; top: 101px; }
   }`;
   document.head.appendChild(css);
 

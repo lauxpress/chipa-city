@@ -991,7 +991,7 @@ ChipaScenes.register('tunel', {
       curGal = galAt(Pl.i, Pl.j);
       for (const o of guards) o.alert = 0;
       g.pause = 2;
-      addFuel(-0.15, '"¡Alto ahí, ladrón de patrimonio!" Te zafás de un tirón y volvés corriendo al comienzo de la galería. La antorcha sufrió.');
+      addFuel(-0.1, '"¡Alto ahí, ladrón de patrimonio!" Te zafás de un tirón y volvés corriendo al comienzo de la galería. La antorcha sufrió.');
     }
     function updateGuards(dt) {
       const pci = Math.floor(Pl.x / S), pcj = Math.floor(Pl.z / S);
