@@ -793,6 +793,7 @@ function treesFor(cx, cy) {
   const free = (x, y, r) => {
     if (solidPx(x, y) || solidPx(x - 3, y) || solidPx(x + 3, y) || solidPx(x, y - 3) || solidPx(x, y + 3) || polesNear(x, y, 13, () => true)) return false;
     if (LUG && LUG.clear.some(q => dist2((q[0] + 0.5) * TS, (q[1] + 0.5) * TS, x, y) < (q[2] * TS) ** 2)) return false;
+    if (window.ZONAS && window.ZONAS.ocupa(x, y)) return false;
     if (window.COSTANERA && window.COSTANERA.cerca(x / TS - 0.5, y / TS - 0.5)) return false;
     for (const b of BRIDGES) { const q = bridgeAxis(b, x, y); if (q.d < b.wpx / 2 + 10 + r * 1.6 && bridgeZ(b, q.s) > 1) return false; }
     return true;
@@ -1267,6 +1268,7 @@ function buildChunkHD(cx, cy) {
     g.fillStyle = '#5e4a34'; g.fillRect(lx2 - 2.4, ly2 - 2.4, 4.8, 1);
   }
   if (LUG) { g.setTransform(GS, 0, 0, GS, 0, 0); LUG.ground(g, cxp, cyp, CPX); }
+  if (window.ZONAS) { g.setTransform(GS, 0, 0, GS, 0, 0); window.ZONAS.ground(g, cxp, cyp, CPX); }
   lastTrees = treesFor(cx, cy);
   g.setTransform(GS, 0, 0, GS, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   return cv;
@@ -1437,14 +1439,14 @@ function bigMapImg() {
     for (let j = 0; j < MAPK; j++) for (let i = 0; i < MAPK; i++) if (tiles[(y * MAPK + j) * W + x * MAPK + i] === T_ROAD) t = T_ROAD; // que no se corten las calles
     const q = MAPCOL[t]; id.data[o] = q[0]; id.data[o + 1] = q[1]; id.data[o + 2] = q[2]; id.data[o + 3] = 255;
   }
-  g.putImageData(id, 0, 0); return mapImg = c;
+  g.putImageData(id, 0, 0); if (window.ZONAS) window.ZONAS.mapa(g, 0, 0, 1 / MAPK); return mapImg = c;
 }
 const MINIW = 256, [miniImg, miniG] = canvas(MINIW, MINIW); let miniX = -1e9, miniY = -1e9;
 function miniAt(tx, ty) { // esquina del recorte (en tiles) que contiene lo que muestra el minimapa
   if (Math.abs(tx - miniX - MINIW / 2) > 60 || Math.abs(ty - miniY - MINIW / 2) > 60) {
     miniX = Math.round(tx - MINIW / 2); miniY = Math.round(ty - MINIW / 2); const id = miniG.createImageData(MINIW, MINIW);
     for (let y = 0, o = 0; y < MINIW; y++) for (let x = 0; x < MINIW; x++, o += 4) { const X = miniX + x, Y = miniY + y, q = MAPCOL[X < 0 || Y < 0 || X >= W || Y >= H ? T_WATER : tiles[Y * W + X]]; id.data[o] = q[0]; id.data[o + 1] = q[1]; id.data[o + 2] = q[2]; id.data[o + 3] = 255; }
-    miniG.putImageData(id, 0, 0);
+    miniG.putImageData(id, 0, 0); if (window.ZONAS) window.ZONAS.mapa(miniG, miniX, miniY, 1);
   }
 }
 
@@ -1736,6 +1738,7 @@ const VTYPE = {
   police: { w: 11, l: 22, maxv: 210, acc: 160, grip: 8 }, sport: { w: 11, l: 23, maxv: 255, acc: 205, grip: 9 },
   zcar: { w: 11, l: 23, maxv: 285, acc: 240, grip: 10 }, moto: { w: 5, l: 12, maxv: 230, acc: 230, grip: 6 },
   bus: { w: 14, l: 58, maxv: 125, acc: 80, grip: 9 },
+  avion: { w: 12, l: 46, maxv: 540, acc: 0, grip: 9 }, jet: { w: 18, l: 176, maxv: 640, acc: 0, grip: 9 }, // vuelan con avion.js
 };
 function randomType(traffic) {
   const r = rand();
@@ -1834,6 +1837,7 @@ function explode(c) {
   alertPeds(c.x, c.y, 260);
 }
 function carPhysics(c, dt, inp) {
+  if (c.fly) return window.AVION.paso(c, dt, inp);
   const fx = Math.cos(c.a), fy = Math.sin(c.a);
   let vf = c.vx * fx + c.vy * fy, vr = -c.vx * fy + c.vy * fx;
   const driven = !!inp && !c.wreck && c.hp > 0;
@@ -2319,7 +2323,7 @@ function spawnPed() {
   for (let tries = 0; tries < 30; tries++) {
     const a = rand(Math.PI * 2), d = rand(420, 820), x = cam.x + Math.cos(a) * d, y = cam.y + Math.sin(a) * d;
     const t = tileAtPx(x, y);
-    if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH) continue;
+    if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH || t === T_PATH && window.ZONAS && window.ZONAS.ocupa(x, y)) continue;
     if (visible(x, y, 40)) continue;
     const tx = Math.floor(x / TS), ty = Math.floor(y / TS);
     makePed((tx + 0.5) * TS, (ty + 0.5) * TS); return;
@@ -2444,9 +2448,10 @@ const PICK_TYPES = [
 function placePickups() {
   const r = rng(99);
   let n = 0, tries = 0;
-  while (n < 90 && tries++ < 20000) {
-    const tx = Math.floor(r() * W), ty = Math.floor(r() * H), t = tileAt(tx, ty);
-    if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH) continue;
+  const [Cx, Cy, Cw, Ch] = MD.centro || [0, 0, W, H], tot = MD.centro ? 170 : 90;
+  while (n < tot && tries++ < 20000) { // 90 en el centro y el resto por toda la zona
+    const tx = Math.floor(n < 90 ? Cx + r() * Cw : r() * W), ty = Math.floor(n < 90 ? Cy + r() * Ch : r() * H), t = tileAt(tx, ty);
+    if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH ) continue;
     pickups.push({ x: (tx + 0.5) * TS, y: (ty + 0.5) * TS, type: PICK_TYPES[n % 3], respawn: 0 }); n++;
   }
   // una caja de UZI cerquita del inicio para arrancar con todo
@@ -2653,7 +2658,7 @@ function reviveSpots() {
 }
 function respawn() {
   const b = player.busted, at = reviveSpots()[b ? 'comisaria' : 'hospital'].reduce((m, q) => !m || dist2(q.x, q.y, player.x, player.y) < dist2(m.x, m.y, player.x, player.y) ? q : m, null);
-  player.dead = false; player.hp = 100; player.car = null; player.x = at.x; player.y = at.y; player.z = 0; player.onBridge = false; player.a = Math.PI / 2;
+  player.dead = false; player.hp = 100; player.car = null; player.x = at.x; player.y = at.y; player.z = 0; player.para = null; player.onBridge = false; player.a = Math.PI / 2;
   if (b) { player.ammo = { pistola: Infinity, uzi: 0, escopeta: 0 }; player.weapon = 0; }  // en la comisaría te sacan las armas
   else for (const k of ['uzi', 'escopeta']) player.ammo[k] = Math.floor(player.ammo[k] / 2);
   if (player.ammo[WEAPONS[player.weapon].id] <= 0) player.weapon = 0;
@@ -2667,6 +2672,7 @@ function tryEnterExit() {
   for (const f of HOOKS.interact) if (f(player.car)) return;
   if (player.car) {
     const c = player.car;
+    if (c.fly && c.z > 0.5 && window.AVION.saltar(c)) return;
     if (Math.hypot(c.vx, c.vy) > 55) { showMsg('FRENÁ PARA BAJAR', 1); return; }
     const lx = Math.sin(c.a), ly = -Math.cos(c.a);
     for (const [s, f] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -2695,6 +2701,7 @@ function tryEnterExit() {
 function updatePlayer(dt) {
   if (player.dead) { player.deadT -= dt; if (player.deadT <= 0) respawn(); return; }
   const L = down('ArrowLeft', 'KeyA'), R = down('ArrowRight', 'KeyD'), U = down('ArrowUp', 'KeyW'), D = down('ArrowDown', 'KeyS');
+  if (player.para) { const S = STICK.on ? STICK : null; window.AVION.caer(dt, S ? S.x : (R ? 1 : 0) - (L ? 1 : 0), S ? S.y : (D ? 1 : 0) - (U ? 1 : 0)); return; }
   if (hit('Enter', 'KeyF', 'NumpadEnter')) tryEnterExit();
   // joystick táctil (touch.js): se va hacia donde apunta el stick, en vez de girar como tanque
   const S = STICK.on && Math.hypot(STICK.x, STICK.y) > 0.3 ? STICK : null;
@@ -2702,7 +2709,10 @@ function updatePlayer(dt) {
   if (player.car) {
     const c = player.car;
     if (hit('KeyB')) { sfx.blip(392, 0.28, 0.12); sfx.blip(494, 0.28, 0.1); for (const o of NEARC) if (o.mode === 'ai' && dist2(o.x, o.y, c.x, c.y) < 90 * 90) o.stuck += 1; for (const p of peds) if (!p.dead && !p.cop && dist2(p.x, p.y, c.x + Math.cos(c.a) * 40, c.y + Math.sin(c.a) * 40) < 45 * 45) scare(p, c.x, c.y, 1.6); for (const f of HOOKS.horn) f(c); }
-    if (S) {
+    if (c.fly) {
+      const up = down('Space', 'KeyE'), dn = down('ShiftLeft', 'ShiftRight', 'KeyQ');
+      carPhysics(c, dt, S ? { thr: Math.abs(sDiff) < 2.2, brk: Math.abs(sDiff) >= 2.2 && c.z < 1, steer: clamp(sDiff * 2, -1, 1), up, down: dn } : { thr: U, brk: D, steer: (R ? 1 : 0) - (L ? 1 : 0), up, down: dn });
+    } else if (S) {
       const back = Math.abs(sDiff) > 2.2; // apuntando para atrás: marcha atrás
       carPhysics(c, dt, { thr: !back, brk: back, steer: back ? 0 : clamp(sDiff * 2.2, -1, 1), hb: down('Space') });
     } else
@@ -2830,9 +2840,9 @@ function updateHud(dt) {
   hud.wanted.classList.toggle('chase', lv > 0 && evadeT < 3);
   const w = WEAPONS[player.weapon], am = player.ammo[w.id];
   const hearts = '♥'.repeat(clamp(Math.ceil(player.hp / 25), 0, 4));
-  setHud('weapon', player.car ? `<span style="color:#ff4f6f">${hearts}</span><br>AUTO ${Math.max(0, Math.round(player.car.hp))}%`
+  setHud('weapon', player.car ? `<span style="color:#ff4f6f">${hearts}</span><br>${player.car.fly ? 'AVIÓN' : 'AUTO'} ${Math.max(0, Math.round(player.car.hp))}%`
     : `<span style="color:#ff4f6f">${hearts}</span><br>${w.name} ${am === Infinity ? '∞' : am}`);
-  setHud('speed', player.car ? Math.round(Math.abs(player.car.vf) * 0.675) + ' KM/H' : '');
+  setHud('speed', player.car && !player.car.fly ? Math.round(Math.abs(player.car.vf) * 0.675) + ' KM/H' : '');
 }
 const MSC = 2; // el minimapa se dibuja al doble de resolución
 function drawMini() {
@@ -2907,8 +2917,9 @@ function prefetchChunk(ox, oy, bw, bh) {
   // arma de a un chunk por cuadro alrededor de la vista, antes de que haga falta; primero los que quedan
   // hacia donde va el jugador (adelanta ~2 s de viaje), así manejando rápido no aparecen de golpe
   const vx = player.car ? player.car.vx : player.vx || 0, vy = player.car ? player.car.vy : player.vy || 0;
-  const ax = clamp(vx * 2, -CPX * 2, CPX * 2), ay = clamp(vy * 2, -CPX * 2, CPX * 2);
-  const m = CPX * 0.75, c0x = Math.floor((ox - m + Math.min(0, ax)) / CPX), c1x = Math.floor((ox + bw + m + Math.max(0, ax)) / CPX);
+  const alto = player.car && player.car.z > 60, lim = CPX * (alto ? 1.1 : 2); // en vuelo ya se ve mucho: menos margen, o el caché no alcanza
+  const ax = clamp(vx * 2, -lim, lim), ay = clamp(vy * 2, -lim, lim);
+  const m = CPX * (alto ? 0.3 : 0.75), c0x = Math.floor((ox - m + Math.min(0, ax)) / CPX), c1x = Math.floor((ox + bw + m + Math.max(0, ax)) / CPX);
   const c0y = Math.floor((oy - m + Math.min(0, ay)) / CPX), c1y = Math.floor((oy + bh + m + Math.max(0, ay)) / CPX);
   const mx = (ox + bw / 2) / CPX - 0.5, my = (oy + bh / 2) / CPX - 0.5;
   let best = null, bd = Infinity;
@@ -2995,7 +3006,7 @@ function drawFX(ox, oy, bw, bh, clear) {
     bctx.fillRect(Math.round(p.x - ox - s / 2), Math.round(p.y - oy - s / 2), s, s);
   }
   // indicador del jugador cuando está en auto (flechita parpadeante tipo arcade)
-  if (player.car && (frameNo >> 4) % 2) {
+  if (player.car && !player.car.fly && (frameNo >> 4) % 2) {
     bctx.fillStyle = '#f0c030';
     const x = Math.round(player.car.x - ox), y = Math.round(player.car.y - oy) - 20;
     bctx.fillRect(x - 2, y, 5, 1); bctx.fillRect(x - 1, y + 1, 3, 1); bctx.fillRect(x, y + 2, 1, 1);
@@ -3010,15 +3021,15 @@ function update(dt) {
   NEARC = cars.filter(c => dist2(c.x, c.y, cam.x, cam.y) < 1500 * 1500);
   for (const f of HOOKS.update) f(dt);
   updatePlayer(dt);
-  if (!player.car) updateZ(player);
+  if (!player.car && !player.para) updateZ(player);
   for (const p of peds) updateZ(p);
   for (const c of cars) {
     const near = dist2(c.x, c.y, cam.x, cam.y) < 1400 * 1400;
-    if (near) updateZ(c);
+    if (near && !c.fly) updateZ(c);
     if (c.mode === 'ai') updateAI(c, dt);
     else if (c.mode === 'cop') updateCopCar(c, dt);
     else if (c.mode === 'phys' && near) {
-      if (Math.abs(c.vx) + Math.abs(c.vy) + Math.abs(c.spin) > 0.5) carPhysics(c, dt, null);
+      if (Math.abs(c.vx) + Math.abs(c.vy) + Math.abs(c.spin) > 0.5 || c.fly && c.z > 0) carPhysics(c, dt, null);
       resumeAI(c, dt);
     }
     if (c.burn > 0) {
@@ -3033,7 +3044,7 @@ function update(dt) {
   // choques entre autos (al menos uno en movimiento libre)
   for (let i = 0; i < cars.length; i++) {
     const a = cars[i];
-    if (a.mode === 'ai' || Math.abs(a.vx) + Math.abs(a.vy) < 3) continue;
+    if (a.mode === 'ai' || Math.abs(a.vx) + Math.abs(a.vy) < 3 || a.fly && a.z > 20) continue;
     for (let j = 0; j < cars.length; j++) {
       const b = cars[j];
       if (b === a || dist2(a.x, a.y, b.x, b.y) > ((a.l + b.l) / 2 + 6) ** 2) continue;
@@ -3054,8 +3065,8 @@ function update(dt) {
   const tx = player.x + (player.car ? player.car.vx * 0.5 : 0), ty = player.y + (player.car ? player.car.vy * 0.5 : 0);
   cam.x += (tx - cam.x) * Math.min(1, dt * 4); cam.y += (ty - cam.y) * Math.min(1, dt * 4);
   // se aleja recién desde ~50 px/s, con curva suave y un tope: las motos casi no alejan (se veían diminutas)
-  const pc = player.car, zFar = !pc ? 1 : pc.type === 'moto' ? 0.88 : pc.l > 40 ? 0.74 : 0.8;
-  const zu = clamp((sp - 50) / 130, 0, 1), zt = (window.Chipa && Chipa.near && Chipa.near() ? 1.3 : 1) - (1 - zFar) * zu * zu * (3 - 2 * zu);
+  const pc = player.car, zFar = !pc ? 1 : pc.fly ? (pc.z > 8 ? 0.62 : pc.type === 'jet' ? 0.62 : 0.78) : pc.type === 'moto' ? 0.88 : pc.l > 40 ? 0.74 : 0.8;
+  const zu = clamp((sp - 50) / 130, 0, 1), zt = (player.baile || window.Chipa && Chipa.near && Chipa.near() ? 1.3 : 1) - (1 - zFar) * zu * zu * (3 - 2 * zu);
   cam.zoom += (zt - cam.zoom) * Math.min(1, dt * (zt < cam.zoom ? 1.2 : 0.7));
   if (shake > 0) shake -= dt;
   manageT -= dt;

@@ -1246,6 +1246,7 @@ window.createRender3D = function (G) {
   // devuelve true si arriba del auto hay que pegar el sprite original (colectivos y vehículos de misión)
   function drawCar(c, flash, isPlayer) {
     const L = c.l, W = c.w, z = c.z || 0, t = c.type;
+    if (c.fly) { drawAvion(c); return 0; }
     ent(c.x, c.y, z, c.a); eDark = c.wreck ? 0.3 : 1;
     const body = c.wreck ? colOf('#5a524e') : colOf(c.color || '#9aa0a8');
     let roofSprite = 0;
@@ -1303,6 +1304,60 @@ window.createRender3D = function (G) {
     eDark = 1;
     return roofSprite;
   }
+  // aviones: avioneta de ala alta y avión de línea, con cabeceo, alabeo y hélice
+  const AX_X = new T.Vector3(1, 0, 0), C_AVW = colOf('#f2f4f6'), C_AVG = colOf('#aab2ba'), C_AVB = colOf('#2a6ac8'), C_AVY = colOf('#7ec8f0');
+  function drawAvion(c) {
+    const body = c.wreck ? colOf('#4a4440') : colOf(c.color), blanco = c.wreck ? body : C_AVW, gira = (c.gas || 0) > 0.02 && !c.wreck;
+    qE.setFromAxisAngle(AX_Z, -c.a); qT.setFromAxisAngle(AX_Y, -(c.cabeceo || 0)); qE.multiply(qT); qT.setFromAxisAngle(AX_X, (c.banco || 0)); qE.multiply(qT);
+    mE.compose(vP.set(c.x, -c.y, c.z || 0), qE, ONE); eDark = c.wreck ? 0.4 : 1;
+    if (c.type === 'avion') {
+      part(3, 0, 7, 24, 6.4, 6.4, blanco); part(3, 0, 5.6, 24.4, 6.6, 1.5, body); part(-10, 0, 7.6, 8, 4.6, 4.8, blanco); part(-17, 0, 8, 10, 2.8, 3.2, blanco); part(-13, 0, 6.8, 18, 3, 1, body);
+      part(17, 0, 6.6, 6, 5.2, 4.8, body); part(20.4, 0, 6.6, 1.6, 2.2, 2.2, C_DARK);
+      part(8, 0, 10.4, 7, 5.6, 2.6, C_GLASS); part(0, 0, 10.4, 9, 6.6, 2, C_GLASS);
+      part(3, 0, 12.4, 9.4, 60, 1.2, blanco); part(3, 27, 12.5, 9.6, 7, 1.3, body); part(3, -27, 12.5, 9.6, 7, 1.3, body); part(-2.6, 0, 12.2, 2, 44, 0.8, C_AVG);
+      for (const s of [1, -1]) { part(4, s * 9, 9.4, 1, 12, 0.7, C_AVG); part(3.5, s * 5.6, 1.7, 3.4, 1.5, 3.4, C_TYRE); part(3.5, s * 4.4, 3.8, 1, 1, 3, C_AVG); }
+      part(16, 0, 1.6, 3, 1.4, 3, C_TYRE); part(16, 0, 3.6, 0.8, 0.8, 2.6, C_AVG);
+      part(-20, 0, 9, 5.6, 21, 0.9, blanco); part(-21, 0, 13, 5, 0.9, 8, body); part(-22.4, 0, 16.4, 3, 0.9, 3, blanco);
+      qL.setFromAxisAngle(AX_X, gira ? tNow * 47 : 0.5); for (const k of [0, 1]) { if (k && !gira) break; if (k) { qT.setFromAxisAngle(AX_X, Math.PI / 2); qL.multiply(qT); } mL.compose(vP.set(21.4, 0, 6.6), qL, vS.set(0.5, 1.5, 15)); put(C_DARK, 1); }
+    } else {
+      const b = blanco;
+      part(6, 0, 15, 136, 15, 17, b); part(6, 0, 15, 136, 17.6, 13, b); part(77, 0, 14.4, 8, 12.6, 13, b); part(83, 0, 13.4, 5, 8, 9, b); part(-68, 0, 17, 14, 11, 12, b); part(-79, 0, 18.6, 10, 7, 8, b);
+      part(80, 0, 19, 4, 9, 2.6, C_GLASS); part(4, 0, 17, 128, 17.8, 1.7, C_GLASS); part(2, 0, 13, 140, 17.8, 1.6, c.wreck ? body : C_AVY); part(-2, 0, 11.2, 136, 17.7, 1, c.wreck ? body : C_AVB);
+      for (const s of [1, -1]) { // alas en flecha, por tramos
+        for (let k = 0; k < 20; k++) part(9 - k * 2.1, s * (10 + k * 4.1), 10.6 + k * 0.28, 32 - k * 1.05, 4.3, 1.8 - k * 0.04, k > 17 ? (c.wreck ? body : C_AVB) : b);
+        for (let k = 1; k < 18; k++) part(9 - k * 2.1 - 16 + k * 0.52, s * (10 + k * 4.1), 10.7 + k * 0.28, 2, 4.3, 1.9, C_AVG);
+        part(-32, s * 88, 19, 7, 0.9, 8, c.wreck ? body : C_AVB); part(14, s * 33, 7, 20, 8.6, 8.6, b); part(24.4, s * 33, 7, 1, 7.4, 7.4, C_DARK); part(3, s * 33, 7, 4, 6, 6, C_AVG);
+        for (let k = 0; k < 9; k++) part(-73 - k * 1.5, s * (5 + k * 3.6), 20 + k * 0.2, 15 - k * 0.9, 3.8, 1.2, b); part(0, s * 13, 3, 8, 3.6, 6, C_TYRE); part(0, s * 13, 7, 2, 2, 6, C_AVG);
+      }
+      for (let k = 0; k < 11; k++) part(-73 - k * 1.6, 0, 24 + k * 2.6, 20 - k * 1.1, 1.4, 2.8, c.wreck ? body : k % 5 === 2 || k % 5 === 3 ? C_AVY : C_AVB);
+      part(66, 0, 2.6, 5, 3, 5, C_TYRE); part(66, 0, 6.4, 1.6, 1.6, 5, C_AVG);
+    }
+    eDark = 1; if (c.wreck) return;
+    const f = TIP[c.type], ca = Math.cos(c.a), sa = Math.sin(c.a), z = (c.z || 0) + (c.type === 'jet' ? 19 : 12.5), on = (tNow % 1.1) < 0.12;
+    if (nightK > 0.05) for (const s of [1, -1]) halo(c.x - sa * f * s - ca * (c.type === 'jet' ? 31 : -3), c.y + ca * f * s - sa * (c.type === 'jet' ? 31 : -3), z, 6, s > 0 ? SEMA[0] : SEMA[2], 0.8 * nightK);
+    if (on && (gira || c.z > 0)) halo(c.x - ca * c.l * 0.44, c.y - sa * c.l * 0.44, z + 4, 9, C_WHITE, 0.9);
+  }
+  const TIP = { avion: 30, jet: 88 };
+  // pluma o vara que sale de un pivote y se abre hacia los costados
+  function pluma(px, py, pz, ang, len, w, col) {
+    qL.setFromAxisAngle(AX_X, ang); mL.compose(vP.set(px, py, pz), qL, ONE); mT2.compose(vP.set(0, 0, len / 2), qI, vS.set(0.7, w, len)); mL.multiply(mT2); put(col, 1);
+  }
+  // estandarte de cada comparsa: dos cañas y un paño con el nombre (una textura por grupo)
+  const DC = { alto: 0, part, limb, pluma, colOf, halo, addLight, ent: (x, y, z, a) => ent(x, y, z + DC.alto, a) };
+  const COMP = (vis, x, y, r) => { DC.vis = vis; DC.K = nightK; DC.t = tNow; DC.cerca = (px, py, m) => Math.hypot(px - x, py - y) < r + m; return DC; };
+  const ESTAND = [];
+  if (window.CORSOS) window.CORSOS.cartel = (D, i, p, a, g) => {
+    let m = ESTAND[i];
+    if (!m) { const t = smooth(cv(512, 128, q => { q.fillStyle = g.c[0]; q.fillRect(0, 0, 512, 128); q.strokeStyle = g.c[2]; q.lineWidth = 12; q.strokeRect(8, 8, 496, 112); q.fillStyle = '#fff'; q.strokeStyle = 'rgba(0,0,0,.55)'; q.lineWidth = 8; q.font = '900 76px "Arial Narrow", Arial, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.strokeText(g.n, 256, 68, 460); q.fillText(g.n, 256, 68, 460); }));
+      m = ESTAND[i] = new T.Mesh(unitPlane, new T.MeshLambertMaterial({ map: t, emissive: 0x555555, emissiveMap: t, side: T.DoubleSide })); m.scale.set(38, 10, 1); scene.add(m); }
+    m.visible = true; m.seen = frame; m.position.set(p[0], -p[1], 23); m.rotation.set(Math.PI / 2 - TILT, 0, 0);
+  };
+  // paracaídas de gajos, con las cuerdas hasta los hombros
+  function drawParacaidas(p) {
+    ent(p.x, p.y, p.z, 0); const k = Math.min(1, p.para.t / 0.7), z = 34, cs = [C_TAIL, C_WHITE, C_GOLD, C_AVB]; if (k < 0.15) return;
+    for (let i = -3; i <= 3; i++) { const u = i / 3.4; part(0, u * 19 * k, z - u * u * 9, 15 * k, 6.2 * k, 1.4, cs[(i + 4) % 4]); part(0, u * 19 * k, z + 1.4 - u * u * 9, 9 * k, 6 * k, 1.4, cs[(i + 4) % 4]); }
+    for (const s of [1, -1]) for (const q of [1, -1]) for (let j = 1; j < 8; j++) part(q * j * 0.8 * k, s * (2 + j * 2 * k), 8 + j * 2.4, 0.4, 0.4, 2.6, C_DARK);
+  }
   function drawPed(p, o, gun, cop) {
     const z = p.z || 0;
     if (p.dead && !p.stand) { ent(p.x, p.y, z + 1.3, p.a, true); eDark = 0.8; }
@@ -1351,7 +1406,7 @@ window.createRender3D = function (G) {
     const sh = G.shake() > 0 ? G.shake() * 8 : 0;
     const cx = cam.x + (sh ? (Math.random() * 2 - 1) * sh : 0), cy = cam.y + (sh ? (Math.random() * 2 - 1) * sh : 0);
     camera.position.set(cx, -cy - camD * Math.sin(TILT), camH); camera.up.set(0, 1, 0); camera.lookAt(cx, -cy, baseZ);
-    camera.near = 8; camera.far = camD * 3 + 400; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+    camera.near = 8; camera.far = camD * 3 + 400 + baseZ * 2.5; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
     CAM_R.setFromMatrixColumn(camera.matrixWorld, 0); CAM_U.setFromMatrixColumn(camera.matrixWorld, 1); CAM_F.setFromMatrixColumn(camera.matrixWorld, 2).negate();
     // zona visible a nivel del suelo: se proyectan las 4 esquinas de la pantalla sobre el piso (trapecio) y se toma su rectángulo
     let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
@@ -1396,10 +1451,10 @@ window.createRender3D = function (G) {
     const vis = (x, y) => x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
     const flash = (G.frameNo() >> 3) & 1;
     for (const c of G.cars) {
-      if (!vis(c.x, c.y)) continue;
+      if (!vis(c.x, c.y) && !(c.fly && Math.abs(c.x - vcx) < gw / 2 + 200 && Math.abs(c.y - vcy) < gh / 2 + 200)) continue;
       const siren = c.cop && !c.wreck && (c.mode === 'cop' || c === player.car);
       const top = drawCar(c, siren && flash, c === player.car);
-      if (nightK > 0.05 && !c.wreck && !(c.burn > 0) && (c.mode === 'ai' || c.mode === 'cop' || c === player.car)) {
+      if (nightK > 0.05 && !c.wreck && !(c.burn > 0) && (c.mode === 'ai' || c.mode === 'cop' || c === player.car) && !(c.z > 60 && c.fly)) {
         const f = c.l / 2, ca = Math.cos(c.a), sa = Math.sin(c.a), mine = c === player.car;
         addLight(c.x + ca * f, c.y + sa * f, c.z || 0, mine ? 150 : 96, mine ? 1.9 : 1.25, mine ? 1.75 : 1.12, mine ? 1.35 : 0.85, 1, ca, sa, 1, 12);
         const w = c.type === 'moto' ? 0 : c.w * 0.31;
@@ -1416,12 +1471,16 @@ window.createRender3D = function (G) {
       const o2 = sprites.get(sprMat(img)); o2.position.set(p.x, -p.y, (p.z || 0) + img.height * 0.5 * 0.86 + 0.4);
       o2.rotation.set(Math.PI / 2 - TILT, 0, 0); o2.scale.set(img.width, img.height, 1);
     }
-    if (!player.car) drawPed(player, player.spr.o || PLY_O, !player.dead, false);
+    if (!player.car && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para, false);
+    if (player.para) drawParacaidas(player);
+    for (const m of ESTAND) if (m) m.visible = false;
+    if (window.CORSOS && window.CORSOS.dibujar && window.ZONAS && window.ZONAS.corso) window.CORSOS.dibujar(COMP(vis, vcx, vcy, Math.max(gw, gh) / 2));
     // columnas: las que se ven, y un margen para que su luz entre en cuadro
     G.polesNear(vcx, vcy, Math.hypot(gw, gh) / 2 + 130, p => { if (p.x > gx0 - 130 && p.x < gx0 + gw + 130 && p.y > gy0 - 130 && p.y < gy0 + gh + 130) drawPole(p); });
     const XF = { halo, addLight, K: nightK, warm: C_SODIO, led: C_LED, red: SEMA[2], neon: colOf('#ff3a78'), vis: (x, y) => x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 };
     if (window.LUGARES3D) window.LUGARES3D.frame(XF);
     if (window.PUENTE3D) window.PUENTE3D.frame(XF);
+    if (window.ZONAS) window.ZONAS.frame(XF);
     haloMesh.count = haloK; haloMesh.instanceMatrix.needsUpdate = true; haloMesh.instanceColor.needsUpdate = true;
     boxMesh.count = boxK; boxMesh.instanceMatrix.needsUpdate = true; boxMesh.instanceColor.needsUpdate = true;
     sprites.finish(); shadows.finish(); casters.finish();
@@ -1435,7 +1494,7 @@ window.createRender3D = function (G) {
     fxMesh.position.set(ox + bw / 2, -(oy + bh / 2), baseZ + 6.5); fxMesh.scale.set(bw, bh, 1);
     updateWorld(vcx, vcy, gw, gh, camH);
     // sombras: la cámara del sol cubre lo visible (con margen por los edificios altos)
-    aimSun(vcx, -vcy, gw + 80, gh + 80, 160);
+    aimSun(vcx, -vcy, gw + 80, gh + 80, Math.max(160, baseZ + 50));
     if (!POST.enabled) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
     renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
     post(camH);
