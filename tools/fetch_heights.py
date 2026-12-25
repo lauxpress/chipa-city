@@ -13,17 +13,12 @@ import rasterio
 from rasterio.windows import from_bounds
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-BBOX = (-27.4850, -58.8720, -27.4520, -58.8150)  # sur, oeste, norte, este (igual que build_map.py)
-TILE_M = 2.25  # igual que build_map.py
+import sys; sys.path.insert(0, str(ROOT / "tools"))
+from zona import BBOX, TILE_M, MX, MY, W as GW, H as GH
 URL = "/vsicurl/https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/94454_2023_06_30/tile_NdttH0yYAGY.tif"
 RES = 2.0  # metros por píxel de lectura (el dato efectivo es ~4 m)
 
 S, W, N, E = BBOX
-LAT0 = (S + N) / 2
-MX = math.cos(math.radians(LAT0)) * 111320.0
-MY = 110574.0
-GW = int(round((E - W) * MX / TILE_M))
-GH = int(round((N - S) * MY / TILE_M))
 
 
 def utm21s(lat, lon):
@@ -39,27 +34,33 @@ def utm21s(lat, lon):
     return x, y
 
 
-# centros de cada tile del juego en lat/lon -> UTM
-tx, ty = np.meshgrid(np.arange(GW) + 0.5, np.arange(GH) + 0.5)
-lon = W + tx * TILE_M / MX
-lat = N - ty * TILE_M / MY
-ux, uy = utm21s(lat, lon)
-pad = 20
-x0, x1, y0, y1 = ux.min() - pad, ux.max() + pad, uy.min() - pad, uy.max() + pad
+# De a bandas de filas, para no tener toda la grilla en memoria. El archivo termina cerca del aeropuerto (-58.758):
+# más al este queda 0 y build_map.py estima los pisos (son casas bajas).
+grid = np.zeros((GH, GW), np.float32)
+lon = W + (np.arange(GW) + 0.5) * TILE_M / MX
 with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif"):
     with rasterio.open(URL) as src:
         print("raster:", src.width, "x", src.height, src.res, src.crs, "overviews:", src.overviews(2))
-        win = from_bounds(x0, y0, x1, y1, src.transform)
-        ow, oh = int((x1 - x0) / RES), int((y1 - y0) / RES)
-        h = src.read(2, window=win, out_shape=(oh, ow)).astype(np.float32)   # building_height
-        pres = src.read(3, window=win, out_shape=(oh, ow)).astype(np.float32)  # building_presence
-print("ventana leída:", h.shape)
-h[(h < 0) | (pres < 0.5)] = 0
-# muestreo: máximo de 2x2 píxeles alrededor de cada centro de tile
-col = ((ux - x0) / RES).astype(int).clip(0, ow - 2)
-row = ((y1 - uy) / RES).astype(int).clip(0, oh - 2)
-grid = np.maximum.reduce([h[row, col], h[row + 1, col], h[row, col + 1], h[row + 1, col + 1]])
+        B = src.bounds
+        for r0 in range(0, GH, 500):
+            r1 = min(GH, r0 + 500)
+            lo, la = np.meshgrid(lon, N - (np.arange(r0, r1) + 0.5) * TILE_M / MY)
+            ux, uy = utm21s(la, lo)
+            ok = (ux > B.left + 4) & (ux < B.right - 4) & (uy > B.bottom + 4) & (uy < B.top - 4)
+            if not ok.any():
+                continue
+            x0, x1 = max(B.left, ux[ok].min() - 20), min(B.right, ux[ok].max() + 20)
+            y0, y1 = max(B.bottom, uy[ok].min() - 20), min(B.top, uy[ok].max() + 20)
+            win = from_bounds(x0, y0, x1, y1, src.transform)
+            ow, oh = int((x1 - x0) / RES), int((y1 - y0) / RES)
+            h = src.read(2, window=win, out_shape=(oh, ow)).astype(np.float32)     # building_height
+            pres = src.read(3, window=win, out_shape=(oh, ow)).astype(np.float32)  # building_presence
+            h[(h < 0) | (pres < 0.5)] = 0
+            # muestreo: máximo de 2x2 píxeles alrededor de cada centro de tile
+            col = ((ux - x0) / RES).astype(int).clip(0, ow - 2); row = ((y1 - uy) / RES).astype(int).clip(0, oh - 2)
+            grid[r0:r1] = np.where(ok, np.maximum.reduce([h[row, col], h[row + 1, col], h[row, col + 1], h[row + 1, col + 1]]), 0)
+            print("filas", r0, "a", r1, flush=True)
 out = ROOT / "data" / "heights.npy"
-np.save(out, grid.astype(np.float32))
+np.save(out, grid)
 nz = grid[grid > 0]
 print(f"grilla {GW}x{GH}; tiles con edificio: {nz.size}; altura media {nz.mean():.1f} m; p95 {np.percentile(nz, 95):.1f} m; máx {nz.max():.1f} m")

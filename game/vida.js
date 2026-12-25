@@ -145,9 +145,9 @@
       return null;
     }
     // 40 chipás de oro repartidos por toda la ciudad (siempre en los mismos lugares)
-    const CHIPAS = [];
+    const CHIPAS = [], CEN = MD.centro || [0, 0, MD.w, MD.h]; // en el centro: Santa Ana queda lejos para ir por un chipá
     for (let i = 0; CHIPAS.length < 40 && i < 400; i++) {
-      const q = nearWalk((0.06 + 0.88 * hash(i, 1)) * MD.w * TS, (0.06 + 0.88 * hash(i, 2)) * MD.h * TS, 14);
+      const q = nearWalk((CEN[0] + (0.06 + 0.88 * hash(i, 1)) * CEN[2]) * TS, (CEN[1] + (0.06 + 0.88 * hash(i, 2)) * CEN[3]) * TS, 14);
       if (q && !CHIPAS.some(c => d2(c.x, c.y, q[0], q[1]) < 300 * 300)) CHIPAS.push({ i: CHIPAS.length, x: q[0], y: q[1], prop: null });
     }
     const PREMIOS = { 10: ['uzi', 120, 'Una vecina te deja una UZI "que encontró el marido".'], 20: ['escopeta', 40, 'Te ganaste la escopeta del abuelo.'], 30: [null, 0, 'Ya sos baqueano. Quedan diez.'], 40: [null, 0, 'Los cuarenta. Corrientes no tiene secretos para vos. ¡SAPUCAAAY!'] };

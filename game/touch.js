@@ -117,9 +117,10 @@
   // ---------------------------------------------------------------- botones (cambian según dónde estás)
   // [código, etiqueta]; la etiqueta puede ser función
   const inCar = () => !!(window.Chipa && Chipa.player && Chipa.player.car);
+  const vuela = () => !!(inCar() && Chipa.player.car.fly), enAire = () => vuela() && Chipa.player.car.z > 0.5;
   const LAYOUTS = {
-    world: { big: [['Space', () => inCar() ? 'FRENO' : 'TIRO'], ['Enter', () => inCar() ? 'BAJAR' : 'SUBIR']],
-             small: [['Tab', 'MISIÓN'], ['KeyM', 'MAPA'], ['KeyQ', 'ARMA-'], ['KeyE', 'ARMA+'], ['Escape', 'MENÚ'],
+    world: { big: [['Space', () => vuela() ? 'SUBIR' : inCar() ? 'FRENO' : 'TIRO'], ['Enter', () => enAire() ? 'SALTAR' : inCar() ? 'BAJARSE' : 'ENTRAR']],
+             small: [['Tab', 'MISIÓN'], ['KeyM', 'MAPA'], ['KeyQ', () => vuela() ? 'BAJAR' : 'ARMA-'], ['KeyE', 'ARMA+'], ['Escape', 'MENÚ'],
              // vida.js: T empieza/deja una changa, G abre el cuaderno (solo en el modo normal)
              ['KeyT', 'CHANGA', 'vida'], ['KeyG', 'CUADERNO', 'vida'],
              // radio.js: cambia el tema (solo suena arriba de un auto)
@@ -164,6 +165,7 @@
     }
     const L = LAYOUTS[layout];
     big.forEach((el, i) => { const b = L.big[i]; const t = b ? lbl(b[1]) : ''; el.style.visibility = b && t ? '' : 'hidden'; if (el.textContent !== t) el.textContent = t; });
+    smallEls.forEach((el, i) => { const t = lbl(L.small[i][1]); if (el.textContent !== t) el.textContent = t; });
   }
 
   // tocar el cuadro de diálogo de una misión lo avanza
