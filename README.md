@@ -51,6 +51,8 @@ Los personajes con aro naranja (también marcados en el minimapa) dan misiones: 
 | ESC | abandonar la misión · salir de una escena |
 | ENTER / R | si fallás: reintentar / empezar de cero |
 
+Además hay cinco misiones que no están en ninguna lista: se encuentran recorriendo la ciudad. El cuaderno (G) da pistas.
+
 Algunas misiones pasan a escenas 3D en primera o tercera persona (`game/scenes/`): los túneles bajo la Cruz de los
 Milagros, las cuevas bajo el gomero del Parque Mitre, el santuario del Gauchito Gil, el truco en el Patagonia, la Casa
 de Gobierno y una oficina con tablero eléctrico. Y hay un partido de fútbol en la cancha de Huracán

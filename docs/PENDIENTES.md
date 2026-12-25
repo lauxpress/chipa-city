@@ -129,3 +129,11 @@ A confirmar:
 - Frentes de la Escuela Nacional, El Mirador y el Colegio Pío XI: las plantas salen del satélite, las fachadas son interpretación.
 
 Falta: jugar las 10 misiones a mano, probar en un celular real, y la misión del gimnasio (caso real: ficcionalizar).
+
+## Misiones que se encuentran y pool (24/12/2026)
+
+Hecho: `secretas.js` y cuatro escenas (La fuga de La Unidad, El dorado, La Luz Mala, Gran Premio del Chango), más el caminante.
+Pool: efecto (↑ ↓ o la bola del costado), bola en mano después de una falta y tres rivales en escalera.
+En el celular los controles quedaban tapados por todas las escenas 3D; ahora se ven y cada escena puede elegir sus botones.
+
+Falta: que el mapa llegue al cementerio y al Centenario para encontrar esas dos en la calle, y probar en un celular real.

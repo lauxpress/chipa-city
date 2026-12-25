@@ -62,6 +62,16 @@
   body.tc-on #baresand { left: 10px; bottom: auto; top: 102px; }
   body.tc-on #baresand img { height: 18px; }
   body.tc-on #m-prompt, body.tc-on #m-sub, body.tc-on #m-dlg { bottom: 222px; left: 10px; right: 10px; }
+  /* escenas 3D: los carteles se corren para no quedar debajo de los controles, y la ayuda de teclado no hace falta */
+  body.tc-3d .cs3d-keys { display: none; }
+  body.tc-3d .cs3d-mini { top: 76px !important; bottom: auto !important; width: 96px !important; height: 96px !important; }
+  body.tc-3d .cs3d-barra { bottom: 272px !important; }
+  body.tc-3d .cs3d-prompt, body.tc-3d .cs3d-dialog { bottom: 272px; }
+  body.tc-3d #tc-top { top: auto; bottom: 216px; grid-template-columns: repeat(4, 52px); }
+  body.tc-3d .cs3d-panel { top: 36%; }
+  @media (max-height: 520px) { body.tc-3d #tc-top { bottom: 8px; grid-template-columns: repeat(4, 44px); } body.tc-3d .cs3d-panel { max-height: 74vh; max-width: 48vw; top: 45%; left: 46%; }
+    body.tc-3d .cs3d-prompt { bottom: 62px; } body.tc-3d .cs3d-barra { bottom: 62px !important; width: 36vw !important; }
+    body.tc-3d .cs3d-dialog { bottom: 60px; left: 156px; right: 224px; width: auto; transform: none; } }
   @media (max-width: 860px) { body.tc-on #m-hud { top: 184px; left: 10px; right: 124px; max-width: none; width: auto; } }
   @media (max-height: 520px) {
     #tc-stick { height: 100vh; width: 40vw; }
@@ -94,6 +104,7 @@
     const nx = dx / R, ny = dy / R, dead = 0.32;
     key('ArrowLeft', nx < -dead); key('ArrowRight', nx > dead);
     key('ArrowUp', ny < -dead * 1.25); key('ArrowDown', ny > dead * 1.25);
+    if (escena() && escena().correr) key('ShiftLeft', Math.hypot(nx, ny) > 1.05); // stick a fondo: correr
     // en la ciudad el juego usa el valor analógico: caminás / manejás hacia donde apunta el stick
     const S = window.Chipa && Chipa.stick;
     if (S) { S.on = true; S.x = nx * k; S.y = ny * k; }
@@ -110,12 +121,15 @@
     if (e.pointerId !== sid) return;
     sid = null; base.style.display = 'none'; knob.style.transform = '';
     for (const c of DIRS) key(c, false);
+    if (escena() && escena().correr) key('ShiftLeft', false);
     stickOff();
   };
   stick.addEventListener('pointerup', stickUp); stick.addEventListener('pointercancel', stickUp);
 
   // ---------------------------------------------------------------- botones (cambian según dónde estás)
   // [código, etiqueta]; la etiqueta puede ser función
+  // escena 3D abierta (scenes.js): opciones que declaró al registrarse; `touch` cambia los botones y `correr` usa el stick a fondo como SHIFT
+  function escena() { const s = window.__scenesCur; return s && !s._closed && window.Chipa && Chipa.modal ? s.def || {} : null; }
   const inCar = () => !!(window.Chipa && Chipa.player && Chipa.player.car);
   const vuela = () => !!(inCar() && Chipa.player.car.fly), enAire = () => vuela() && Chipa.player.car.z > 0.5;
   const LAYOUTS = {
@@ -136,6 +150,7 @@
     const CH = window.Chipa;
     if (!CH) return 'title';
     if (CH.futbol && CH.modal === CH.futbol) return 'futbol';
+    const e = escena(); if (e && e.touch) { LAYOUTS.propia = e.touch; return 'propia'; }
     if (CH.modal) return 'scene';
     if (CH.state !== 'play') return 'title';
     return 'world';
@@ -155,7 +170,8 @@
   big.forEach((el, i) => bindBtn(el, () => layout && LAYOUTS[layout].big[i] && LAYOUTS[layout].big[i][0]));
   const lbl = l => typeof l === 'function' ? l() : l;
   function refresh() {
-    const ctx = context();
+    const ctx = context(), en3d = !!escena();
+    root.style.zIndex = en3d ? 9500 : ''; document.body.classList.toggle('tc-3d', en3d && on); // las escenas tapan todo con z-index 9000
     if (ctx !== layout) {
       layout = ctx; releaseAll();
       top.innerHTML = ''; smallEls = LAYOUTS[ctx].small.map(([code, l, extra]) => {

@@ -1363,7 +1363,7 @@ window.createRender3D = function (G) {
     if (p.dead && !p.stand) { ent(p.x, p.y, z + 1.3, p.a, true); eDark = 0.8; }
     else ent(p.x, p.y, z, p.a);
     const moving = p._la !== undefined && p._la !== p.anim; p._la = p.anim;
-    const sw = p.dead ? 0 : moving ? Math.sin(p.anim * Math.PI / 2) * 0.75 : 0;
+    const sw = p.dead && !p.camina ? 0 : moving ? Math.sin(p.anim * Math.PI / 2) * 0.75 : 0;
     const skin = colOf(o.skin), shirt = colOf(o.shirt), pants = colOf(o.pants), hair = colOf(o.hair);
     limb(0, 1.15, 3.9, 1.9, 1.9, 3.9, sw, pants); limb(0, -1.15, 3.9, 1.9, 1.9, 3.9, -sw, pants);
     part(0, 0, 5.75, 2.3, 4.6, 3.7, shirt);
@@ -1371,6 +1371,7 @@ window.createRender3D = function (G) {
     limb(0, 3.05, 7.6, 1.6, 1.6, 1.5, gun ? -1.45 : -sw, shirt); limb(0, -3.05, 7.6, 1.6, 1.6, 1.5, sw, shirt); // mangas
     part(0, 0, 9.2, 3.1, 3.1, 3.1, skin);
     part(-0.25, 0, 10.55, 3.3, 3.3, 0.9, hair); part(-1.45, 0, 9.5, 0.5, 3.3, 2.2, hair);
+    if (p.boxer) { const c = colOf(p.boxer); part(0, 0, 4.15, 2.5, 4.8, 1.1, c); limb(0, 1.15, 3.9, 2.1, 2.1, 1.5, sw, c); limb(0, -1.15, 3.9, 2.1, 2.1, 1.5, -sw, c); } // el caminante (secretas.js)
     if (cop) part(0.9, 0, 10.7, 2.2, 3.3, 0.5, hair, 0.8); // visera
     part(1.56, 0.75, 9.45, 0.12, 0.55, 0.7, C_EYE); part(1.56, -0.75, 9.45, 0.12, 0.55, 0.7, C_EYE);
     if (gun && !p.dead) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
