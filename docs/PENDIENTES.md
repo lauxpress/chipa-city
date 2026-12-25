@@ -125,8 +125,9 @@ Costanera, puente y emblemáticos (24/12/2026), calcados de las capturas satelit
 - **basquet.js**: escena nueva del playón junto a la marina. No lleva el puente, que desde ahí no se ve.
 
 A confirmar:
-- Crash Pool Bar: Córdoba 1461 calculado entre las alturas 1401 (y = 1057) y 1499 (y = 1103), vereda impar; falta una foto del frente.
-- Frentes de la Escuela Nacional, El Mirador y el Colegio Pío XI: las plantas salen del satélite, las fachadas son interpretación.
+- Crash Pool Bar: la altura sobre Córdoba salió por cálculo (1401 en y = 1057, 1499 en y = 1103); el frente ya sigue la foto de Lau.
+- Fachadas de la Escuela Nacional, El Mirador, el Pío XI, el Crash y La Unidad: hechas con las fotos de Lau (25/12). Los carteles
+  van reclinados para que se lean desde la cámara y sin marcas de terceros. En La Unidad, la torre va sobre Juan Col (no contra Don Bosco).
 
 Falta: jugar las 10 misiones a mano, probar en un celular real, y la misión del gimnasio (caso real: ficcionalizar).
 

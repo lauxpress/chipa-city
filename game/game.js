@@ -408,6 +408,7 @@ const ROUND = []; // columnas gruesas que también chocan: [x, y, radio]
 {
   const wall = BLD.find(b => b.name === 'La Unidad (cárcel)');
   if (wall && MD.props && MD.props.turrets) for (const t of MD.props.turrets) {
+    if (t[4]) { ROUND.push([(t[0] + 0.5) * TS, (t[1] + 0.5) * TS, t[4]]); continue; } // ubicado a mano en lugares.js: [x, y, radio, alto, radio de choque]
     const x = (t[0] + 0.5) * TS, y = (t[1] + 0.5) * TS, p = wall.pts, n = wall.n; let best = [Infinity, x, y];
     for (let k = 0, j = n - 1; k < n; j = k++) {
       const ax = p[2 * j], ay = p[2 * j + 1], dx = p[2 * k] - ax, dy = p[2 * k + 1] - ay, u = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = dist2(x, y, ax + dx * u, ay + dy * u);

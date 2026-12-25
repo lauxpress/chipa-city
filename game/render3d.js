@@ -466,6 +466,24 @@ window.createRender3D = function (G) {
         for (let x = 6; x < 48; x += 12) { R(g, Tr, x - 1, 8, 5, 9); pane(g, x, 9, 3, 7, '#2a2420'); R(g, Tr, x, 8, 3, 1); R(g, '#8a8070', x + 1, 9, 0.5, 7); }
         return;
       }
+      if (spec.style === 'gotico') { // el portón de la vieja cárcel: ladrillo, fajas y ventanas altas en arco
+        for (let y = 0; y < 24; y += 2) { R(g, '#00000018', 0, y, 48, 0.5); for (let x = (y / 2 % 2) * 2; x < 48; x += 4) R(g, '#00000012', x, y, 0.5, 2); }
+        R(g, Tr, 0, 0, 48, 2.4); R(g, '#00000030', 0, 2.4, 48, 0.6); for (let x = 0; x < 48; x += 16) R(g, Tr, x - 0.8, 0, 1.6, 24);
+        for (let x = 5; x < 48; x += 16) { R(g, Tr, x - 1.2, 6, 8.4, 14.6); arch(g, x, 7, 6, 13, Tr, true); R(g, Tr, x + 2.6, 7, 0.8, 13); }
+        return;
+      }
+      if (spec.style === 'nacional') { // Escuela Nacional: pilastras, postigos verdes con frontón curvo y cornisa con ménsulas
+        R(g, '#00000014', 0, 21, 48, 3); R(g, Tr, 0, 0, 48, 2.6); R(g, '#00000030', 0, 2.6, 48, 0.5); for (let x = 1; x < 48; x += 3) R(g, '#00000030', x, 1.4, 1, 1.2);
+        for (let x = 0; x < 48; x += 16) { R(g, Tr, x - 1.4, 3, 2.8, 21); R(g, '#00000026', x + 1.4, 4, 0.4, 20); R(g, Tr, x - 2, 4, 4, 1.2); }
+        for (let x = 4.6; x < 48; x += 16) { g.fillStyle = Tr; g.beginPath(); g.ellipse(x + 3.4, 8, 5, 2.6, 0, Math.PI, 0); g.fill(); g.fillStyle = '#00000022'; g.beginPath(); g.ellipse(x + 3.4, 8, 3.8, 1.6, 0, Math.PI, 0); g.fill(); R(g, Tr, x - 0.9, 9, 8.6, 12); pane(g, x, 10, 6.8, 10, '#2f4a3a'); for (let y = 10.6; y < 20; y += 1) R(g, '#4a6a54', x, y, 6.8, 0.35); R(g, '#1c3024', x + 3.2, 10, 0.4, 10); }
+        return;
+      }
+      if (spec.style === 'pio') { // Casa Salesiana: revoque ocre liso, molduras más oscuras y ventanas chicas
+        R(g, Tr, 0, 0, 48, 1.8); R(g, '#00000028', 0, 1.8, 48, 0.5); R(g, Tr, 0, 22.4, 48, 1.6);
+        for (let x = 5; x < 48; x += 12) { R(g, Tr, x - 0.8, 6.4, 5.6, 11); pane(g, x, 7.2, 4, 9, '#3a2a22'); R(g, '#6a4a36', x + 1.8, 7.2, 0.5, 9); R(g, Tr, x - 1.2, 16.6, 6.4, 1); }
+        return;
+      }
+      if (spec.style === 'lisa') { R(g, Tr, 0, 0, 48, 2); R(g, '#00000022', 0, 2, 48, 0.5); return; } // pared ciega: el frente va dibujado aparte
       if (spec.style === 'perforado') { // blanco con ranuras chicas (el CIT de La Unidad)
         const r = lcg(19);
         for (let i = 0; i < 26; i++) pane(g, Math.floor(r() * 46), Math.floor(r() * 21), 1, 3, '#3a3e48');
@@ -610,8 +628,9 @@ window.createRender3D = function (G) {
     for (let k = 0, j = n - 1; k < n; j = k++) {
       const ax = p[2 * j], ay = p[2 * j + 1], bx = p[2 * k], by = p[2 * k + 1], len = Math.hypot(bx - ax, by - ay); if (len < 1) continue;
       const nxo = (by - ay) / len * bd.sign, nyo = -(bx - ax) / len * bd.sign;
-      const light = 0.74 + 0.26 * Math.max(0, -(nxo * 0.6 + nyo * 0.8)), za = zTop(ax, ay), zb = zTop(bx, by);
-      quad4(fac, [ax, ay, z0], [bx, by, z0], [bx, by, zb], [ax, ay, za], [light, light, light], [[0, 0], [len / 48, 0], [len / 48, (zb - z0) / st], [0, (za - z0) / st]]);
+      const light = (0.74 + 0.26 * Math.max(0, -(nxo * 0.6 + nyo * 0.8))) * (spec.luz || 1), za = zTop(ax, ay), zb = zTop(bx, by);
+      quad4(spec.testero && Math.abs(nxo * o.ax + nyo * o.ay) > 0.7 ? getG('lm_' + spec.testero) : fac, // testero: ficha aparte para los dos lados cortos
+         [ax, ay, z0], [bx, by, z0], [bx, by, zb], [ax, ay, za], [light, light, light], [[0, 0], [len / 48, 0], [len / 48, (zb - z0) / st], [0, (za - z0) / st]]);
       if (z0 > 0) quad4(plain, [ax, ay, z0], [bx, by, z0], [bx, by, z0 + 1], [ax, ay, z0 + 1], mul(wall, 0.5)); // canto inferior
     }
     // los faldones usan la textura de las casas y sobresalen como alero; sin roof.tex, los rojizos son de teja y el resto de chapa
@@ -712,6 +731,7 @@ window.createRender3D = function (G) {
       quad4(plain, P2(-W2 - 2, s0, z1), P2(-W2 - 2, s1, z1), P2(0, s1, z2), P2(0, s0, z2), tc); quad4(plain, P2(W2 + 2, s0, z1), P2(W2 + 2, s1, z1), P2(0, s1, z2), P2(0, s0, z2), mul(tc, 0.84)); tri3(plain, P2(-W2 - 1, s1, z1), P2(W2 + 1, s1, z1), P2(0, s1, z2), mul(trim, 0.95));
     }
     if (spec.equipos && spec.roof.shape === 'flat' && !spec.slopeTop) details(bd, h, ['#d8d8d4', '#c0c0bc', '#d0d0cc', '#a8a8a4'], plain, lines, true); // azotea con equipos, tanques y claraboyas
+    if (spec.fascia) { const c = rgb(spec.fascia); for (let k = 0, j = n - 1; k < n; j = k++) { const ax = p[2 * j], ay = p[2 * j + 1], bx = p[2 * k], by = p[2 * k + 1], l = Math.hypot(bx - ax, by - ay); if (l > 1) obox(plain, (ax + bx) / 2 + (by - ay) / l * bd.sign * 2, (ay + by) / 2 - (bx - ax) / l * bd.sign * 2, (bx - ax) / l, (by - ay) / l, l / 2 + 2, 2.4, h - 3, h + 0.8, c, mul(c, 0.8)); } } // cenefa de color en el borde del techo
     if (spec.crenel) { // almenas sobre el borde
       const cc = rgb(spec.crenel);
       for (let k = 0, j = n - 1; k < n; j = k++) {
@@ -1027,8 +1047,9 @@ window.createRender3D = function (G) {
     for (let i = 1; i < 7; i++) { pv(g, C[0][0], C[0][1], z1, 0, 0, top); pv(g, C[i][0], C[i][1], z1, 0, 0, top); pv(g, C[i + 1][0], C[i + 1][1], z1, 0, 0, top); }
   }
   // cartel con texto, reclinado para que se lea desde la cámara; de noche se enciende solo
-  function cartel(x, y, a, w, h, z, texto, bg, fg) {
+  function cartel(x, y, a, w, h, z, texto, bg, fg, pinta) { // pinta(g, W, H): dibujo propio en lugar del texto liso
     const ux = Math.cos(a), uy = Math.sin(a), W = Math.round(512 * Math.min(1, w / 48)), H = Math.round(W * h / w), t = smooth(cv(W, H, g => {
+      if (pinta) { pinta(g, W, H); return; }
       g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = fg; g.lineWidth = H * 0.05; g.strokeRect(H * 0.07, H * 0.07, W - H * 0.14, H - H * 0.14);
       g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 ' + Math.round(H * 0.62) + 'px "Arial Narrow", Arial, sans-serif'; g.fillText(texto, W / 2, H * 0.54, W - H * 0.5);
     })), m = new T.MeshLambertMaterial({ map: t, emissive: 0x6e6e6e, emissiveMap: t, emissiveIntensity: 0, side: T.DoubleSide }), g = Geo();
