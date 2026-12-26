@@ -61,6 +61,17 @@ Milagros, las cuevas bajo el gomero del Parque Mitre, el santuario del Gauchito 
 de Gobierno y una oficina con tablero eléctrico. Y hay un partido de fútbol en la cancha de Huracán
 (ESPACIO/J patea, X/K pasa, C barre, Q cambia de jugador). Los personajes políticos son inventados.
 
+## Armas y destrucción
+
+Pistola, uzi, escopeta, fusil, granadas, molotov y lanzamisiles: se juntan en las cajas de la calle y se cambian con Q / E. Los datos
+están en `WEAPONS` (`game/game.js`); lo que vuela y explota, en `game/armas.js`.
+
+Hay once tanques de agua que se rompen con física (`game/destruccion.js`, sobre el motor cannon-es, licencia MIT, incluido en
+`game/vendor/`): el de La Unidad, que existe, y diez de chapa en lugares inventados. En la vereda más cómoda cerca de cada uno hay un
+lanzamisiles. Cada tanque está armado con las mismas piezas en las que se parte; el motor corre solo mientras hay escombros, que se van a
+los 45 segundos, y el tanque vuelve a estar en pie cuando te alejás. Para sumar otro objeto rompible: un modelo en `MODELOS` y una
+línea en `SITIOS`. No funciona en el modo plano (`#2d`).
+
 ## Policía
 
 Cada delito suma "calor" y prende estrellas (hasta 5):
