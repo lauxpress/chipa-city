@@ -57,6 +57,16 @@ function solidPx(x, y) {
   }
   return SOLID[tileAtPx(x, y)] === 1;
 }
+// un objeto rompible ocupa celdas y las libera al caer: devuelve la lista de las que estaban libres, para pasarle a solidClear
+function solidDisco(x, y, r) {
+  const l = [];
+  for (let gy = Math.floor((y - r) / SMC); gy <= Math.floor((y + r) / SMC); gy++) for (let gx = Math.floor((x - r) / SMC); gx <= Math.floor((x + r) / SMC); gx++) {
+    const px = (gx + 0.5) * SMC, py = (gy + 0.5) * SMC; if ((px - x) ** 2 + (py - y) ** 2 > (r + 0.5) ** 2 || solidPx(px, py)) continue;
+    solidSet(gx, gy); l.push([gx, gy]);
+  }
+  return l;
+}
+function solidClear(l) { for (const [gx, gy] of l) { const pg = solidPages[(gy >> 7) * SPW + (gx >> 7)], i = (gy & 127) * SPG + (gx & 127); if (pg) pg[i >> 3] &= ~(1 << (i & 7)); } }
 const isBuilding = t => t === T_BLOCK || t === T_OSMB;
 
 // ============================================================ UTIL
@@ -1661,11 +1671,17 @@ const WEAPONS = [
   { id: 'pistola', name: 'PISTOLA', rate: 0.32, dmg: 26, spread: 0.03, pellets: 1, snd: [0.12, 0.25, 3200] },
   { id: 'uzi', name: 'UZI', rate: 0.085, dmg: 14, spread: 0.09, pellets: 1, snd: [0.08, 0.2, 4000] },
   { id: 'escopeta', name: 'ESCOPETA', rate: 0.8, dmg: 22, spread: 0.22, pellets: 6, snd: [0.3, 0.4, 1400] },
+  { id: 'fusil', name: 'FUSIL FAL', rate: 0.15, dmg: 40, spread: 0.02, pellets: 1, life: 0.8, snd: [0.16, 0.38, 2000] },
+  // las que tiran algo que vuela y explota las maneja armas.js
+  { id: 'granada', name: 'GRANADA', rate: 0.9, tira: 'granada', snd: [0.05, 0.1, 900] },
+  { id: 'molotov', name: 'MOLOTOV', rate: 0.9, tira: 'molotov', snd: [0.05, 0.1, 700] },
+  { id: 'misil', name: 'LANZAMISILES', rate: 1.3, tira: 'misil', snd: [0.5, 0.5, 600] },
 ];
+const ammoCero = () => Object.fromEntries(WEAPONS.map((w, i) => [w.id, i ? 0 : Infinity])); // la pistola no se gasta
 const PLAYER_OUTFIT = { shirt: '#30c0e8', pants: '#2a3a6a', skin: '#d8a878', hair: '#1a1a1a' };
 const player = {
   x: 0, y: 0, a: -Math.PI / 2, vx: 0, vy: 0, hp: 100, car: null, dead: false, deadT: 0, anim: 0,
-  spr: pedSprites(PLAYER_OUTFIT, true), busted: false, arrestT: 0, weapon: 0, ammo: { pistola: Infinity, uzi: 0, escopeta: 0 }, cool: 0, score: 0,
+  spr: pedSprites(PLAYER_OUTFIT, true), busted: false, arrestT: 0, weapon: 0, ammo: ammoCero(), cool: 0, score: 0,
 };
 const SPAWN = { x: (MD.spawn[0] + 0.5) * TS, y: (MD.spawn[1] + 0.5) * TS };
 let state = 'title', showBig = false;
@@ -1859,6 +1875,7 @@ function explode(c) {
   }
   for (let i = 0; i < 25; i++) parts.push({ x: c.x + rand(-10, 10), y: c.y + rand(-10, 10), vx: rand(-15, 15), vy: rand(-15, 15), life: rand(1, 2.5), max: 2.5, kind: 'smoke', size: 3 });
   sfxAt(c.x, c.y, v => sfx.burst(1.2, 0.8 * v, 380));
+  if (window.ARMAS) { window.ARMAS.estallido(c.x, c.y, (c.z || 0) + 5, 34); if (window.DESTRUCCION) window.DESTRUCCION.onda(c.x, c.y, (c.z || 0) + 5, 40, 45, 0, 0, simT - (c.culpa ?? -99) < 12); }
   shake = 0.5;
   const mine = simT - (c.culpa ?? -99) < 12; // solo es delito si lo tiroteaste o lo chocaste vos
 
@@ -2430,9 +2447,15 @@ function fire() {
   if (player.ammo[w.id] !== Infinity) player.ammo[w.id]--;
   const fx = Math.cos(player.a), fy = Math.sin(player.a);
   const ox = player.x + fx * 6 - fy * 2, oy = player.y + fy * 6 + fx * 2;
+  if (w.tira) {
+    window.ARMAS.tirar(w.tira, ox, oy, player.a, aimTarget(player.a)); sfx.burst(...w.snd);
+    if (w.tira === 'misil') alertPeds(player.x, player.y, 200);
+    if (player.ammo[w.id] <= 0) cycleWeapon(1);
+    return;
+  }
   for (let i = 0; i < w.pellets; i++) {
     const a = player.a + rand(-w.spread, w.spread);
-    bullets.push({ x: ox, y: oy, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, life: 0.55, dmg: w.dmg, owner: 'player' });
+    bullets.push({ x: ox, y: oy, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, life: w.life || 0.55, dmg: w.dmg, owner: 'player' });
   }
   parts.push({ x: ox + fx * 3, y: oy + fy * 3, vx: 0, vy: 0, life: 0.05, max: 0.05, kind: 'flash', size: 3 });
   sfx.burst(...w.snd);
@@ -2450,6 +2473,7 @@ function aimTarget(a) {
   };
   for (const p of peds) if (!p.dead && !p.mission) tryIt(p, p.cop && p.chase ? 0.45 : 1.3);
   for (const c of cars) if (c.mode === 'cop' && !c.wreck) tryIt(c, 0.7);
+  const t = WEAPONS[player.weapon].tira; if (t === 'misil' && window.ARMAS) best = window.ARMAS.blanco(a, best, bs); // torres y demás cosas rompibles
   return best;
 }
 function cycleWeapon(dir) {
@@ -2503,8 +2527,13 @@ function updateParts(dt) {
 const PICK_TYPES = [
   { id: 'uzi', col: '#3fa0ff', glyph: '101101101101111', give: () => { player.ammo.uzi += 90; return 'UZI +90'; } },
   { id: 'escopeta', col: '#ff9f3f', glyph: '111100110100111', give: () => { player.ammo.escopeta += 14; return 'ESCOPETA +14'; } },
+  { id: 'fusil', col: '#8fd05a', glyph: '111100110100100', give: () => { player.ammo.fusil += 60; return 'FUSIL +60'; } },
+  { id: 'granada', col: '#5a8a4a', glyph: '111100101101111', give: () => { player.ammo.granada += 5; return 'GRANADAS +5'; } },
+  { id: 'molotov', col: '#ff6a2a', glyph: '101111111101101', give: () => { player.ammo.molotov += 5; return 'MOLOTOV +5'; } },
+  { id: 'misil', col: '#c04ae0', glyph: '100100100100111', give: () => { player.ammo.misil += 4; return 'LANZAMISILES +4'; } },
   { id: 'vida', col: '#ff4f6f', glyph: '000010111010000', give: () => { player.hp = Math.min(100, player.hp + 50); return 'VIDA +50'; } },
 ];
+const PICK_ORDEN = ['uzi', 'escopeta', 'vida', 'fusil', 'granada', 'vida', 'uzi', 'molotov', 'vida', 'misil', 'escopeta', 'vida'].map(id => PICK_TYPES.find(t => t.id === id));
 function placePickups() {
   const r = rng(99);
   let n = 0, tries = 0;
@@ -2512,7 +2541,7 @@ function placePickups() {
   while (n < tot && tries++ < 20000) { // 90 en el centro y el resto por toda la zona
     const tx = Math.floor(n < 90 ? Cx + r() * Cw : r() * W), ty = Math.floor(n < 90 ? Cy + r() * Ch : r() * H), t = tileAt(tx, ty);
     if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH ) continue;
-    pickups.push({ x: (tx + 0.5) * TS, y: (ty + 0.5) * TS, type: PICK_TYPES[n % 3], respawn: 0 }); n++;
+    pickups.push({ x: (tx + 0.5) * TS, y: (ty + 0.5) * TS, type: PICK_ORDEN[n % PICK_ORDEN.length], respawn: 0 }); n++;
   }
   // una caja de UZI cerquita del inicio para arrancar con todo
   for (let d = 2; d < 30; d++) {
@@ -2721,8 +2750,8 @@ function reviveSpots() {
 function respawn() {
   const b = player.busted, at = reviveSpots()[b ? 'comisaria' : 'hospital'].reduce((m, q) => !m || dist2(q.x, q.y, player.x, player.y) < dist2(m.x, m.y, player.x, player.y) ? q : m, null);
   player.dead = false; player.hp = 100; player.car = null; player.x = at.x; player.y = at.y; player.z = 0; player.para = null; player.onBridge = player.arriba = false; player.a = Math.PI / 2;
-  if (b) { player.ammo = { pistola: Infinity, uzi: 0, escopeta: 0 }; player.weapon = 0; }  // en la comisaría te sacan las armas
-  else for (const k of ['uzi', 'escopeta']) player.ammo[k] = Math.floor(player.ammo[k] / 2);
+  if (b) { player.ammo = ammoCero(); player.weapon = 0; }  // en la comisaría te sacan las armas
+  else for (const w of WEAPONS.slice(1)) player.ammo[w.id] = Math.floor(player.ammo[w.id] / 2);
   if (player.ammo[WEAPONS[player.weapon].id] <= 0) player.weapon = 0;
   const cost = Math.min(b ? 800 : 300, Math.floor(player.score * (b ? 0.2 : 0.1))); player.score -= cost;
   cam.x = player.x; cam.y = player.y;
@@ -3170,11 +3199,11 @@ function update(dt) {
 }
 const SAVE = 'chipacity.partida.v1'; let savedKey = '', saveT = 5;
 function savePlayer() {
-  const k = JSON.stringify({ plata: player.score, uzi: player.ammo.uzi, escopeta: player.ammo.escopeta }); if (k === savedKey) return;
+  const k = JSON.stringify({ plata: player.score, ...Object.fromEntries(WEAPONS.slice(1).map(w => [w.id, player.ammo[w.id]])) }); if (k === savedKey) return;
   savedKey = k; try { localStorage.setItem(SAVE, k); } catch (e) { /* sin guardado */ }
 }
 function loadPlayer() {
-  try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (o) { player.score = Math.max(0, o.plata | 0); player.ammo.uzi = o.uzi | 0; player.ammo.escopeta = o.escopeta | 0; } } catch (e) { /* guardado roto: de cero */ }
+  try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (o) { player.score = Math.max(0, o.plata | 0); for (const w of WEAPONS.slice(1)) player.ammo[w.id] = Math.max(0, o[w.id] | 0); } } catch (e) { /* guardado roto: de cero */ }
 }
 addEventListener('pagehide', () => { if (state === 'play') savePlayer(); });
 function startGame() {
@@ -3283,6 +3312,10 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     // policía: evade = de 0 a 1, cuánto falta para que baje una estrella; ventaja(s) = tardan s segundos en aparecer
     get evade() { return evadeT / EVADE; }, ventaja(s) { copSpawnT = Math.max(copSpawnT, s); ventajaT = s + 3; },
     get gps() { return GPS; }, set gps(l) { GPS = l; }, // camino al objetivo en el minimapa: [[x, y], …] en px, o null
+    // para armas.js y destruccion.js
+    motor: { toPhys, herir, sfxAt, scorch, parts, pickups, PICK_TYPES, solidDisco, solidClear, polesNear, visible, sameLevel,
+      voltear(p, a) { if (p.down) return; p.down = true; p.fall = 0; p.fa = a; p.t = 45; DOWN.push(p); },
+      temblor(v) { shake = Math.max(shake, v); }, get simT() { return simT; } },
     makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,
     carSprite, busSprite, sportSprite, motoSprite, pedSprites, randomOutfit,
     nearestDriveEdge, nearestNode, findPath, streetName, lanePoint, laneInfo,

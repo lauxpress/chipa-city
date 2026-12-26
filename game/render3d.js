@@ -1184,6 +1184,8 @@ window.createRender3D = function (G) {
     if (window.ZONAS) for (const g of window.ZONAS.build3d({ TS, Geo, rgb, mul, quad4, tri3, obox, prism8, pyramid })) scene.add(toMesh(g, plainMat));
     if (window.COSTANERA) for (const g of window.COSTANERA.build3d({ TS, Geo, rgb, mul, quad4, obox, prism8, pyramid })) scene.add(toMesh(g, plainMat));
     if (gp.pos.length) scene.add(toMesh(gp, plainMat));
+    if (window.DESTRUCCION) window.DESTRUCCION.build3d({ scene, mat: plainMat });
+    if (window.ARMAS) window.ARMAS.build3d({ scene });
   })();
 
   // ------------------------------------------------------------ sprites (autos, peatones) y capa de efectos
@@ -1447,7 +1449,7 @@ window.createRender3D = function (G) {
     if (p.boxer) { const c = colOf(p.boxer); part(0, 0, 4.15, 2.5, 4.8, 1.1, c); limb(0, 1.15, 3.9, 2.1, 2.1, 1.5, sw, c); limb(0, -1.15, 3.9, 2.1, 2.1, 1.5, -sw, c); } // el caminante (secretas.js)
     if (cop) part(0.9, 0, 10.7, 2.2, 3.3, 0.5, hair, 0.8); // visera
     part(1.56, 0.75, 9.45, 0.12, 0.55, 0.7, C_EYE); part(1.56, -0.75, 9.45, 0.12, 0.55, 0.7, C_EYE);
-    if (gun && !p.dead) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
+    if (gun && !p.dead && !(p === G.player && window.ARMAS && window.ARMAS.mano(part, colOf))) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
     if (p.canasto) { // sombrilla a gajos, para encontrarla de lejos
       part(-4, 3, 8, 0.6, 0.6, 16, C_WHITE); for (const [q, w, z] of [[0, 15, 15.6], [1, 11.5, 16.5], [0, 7.5, 17.4], [1, 3, 18.2]]) part(-4, 3, z, w, w, 1, q ? C_WHITE : C_TAIL);
     }
@@ -1575,6 +1577,7 @@ window.createRender3D = function (G) {
     if (window.LUGARES3D) window.LUGARES3D.frame(XF);
     if (window.PUENTE3D) window.PUENTE3D.frame(XF);
     if (window.ZONAS) window.ZONAS.frame(XF);
+    if (window.ARMAS) window.ARMAS.frame(XF);
     haloMesh.count = haloK; haloMesh.instanceMatrix.needsUpdate = true; haloMesh.instanceColor.needsUpdate = true;
     boxMesh.count = boxK; boxMesh.instanceMatrix.needsUpdate = true; boxMesh.instanceColor.needsUpdate = true;
     sprites.finish(); shadows.finish(); casters.finish();
