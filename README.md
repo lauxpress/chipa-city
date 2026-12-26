@@ -190,6 +190,8 @@ código sobre la pared, con molduras, columnas y balcones en volumen por delante
 la glorieta y el templo). La planta está calcada de tomas aéreas: las coordenadas son píxeles de la toma y `marco()` las lleva al mapa.
 Para sumar otra plaza: `L.tiles` para el piso, `L.sembrados` para que solo crezca lo plantado a mano, `cara(a, b)` y
 `lamina()` para un frente.
+`game/distrito.js` abre el **Distrito Boulevard** detrás del Marriott (calle nueva, con tránsito), la explanada de estacionamiento con
+la obra al norte y el **Complejo Costa Sur**, con dos canchitas de fútbol 5 que se juegan entrando a pie (ENTER) o desde el menú.
 
 ## Tránsito
 
@@ -209,6 +211,7 @@ Para sumar otra plaza: `L.tiles` para el piso, `L.sembrados` para que solo crezc
 - `game/render3d.js`: motor 3D (edificios, fachadas, sprites).
 - `game/centro.js`: la Peatonal Junín (piso, locales con nombres inventados y mobiliario), el Poder Judicial y el Museo de Arte Contemporáneo.
 - `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`, `game/plazas_centro.js`, `game/vera-italia-mitre.js`, `game/entradas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano, las plazas, el Parque Mitre y la bajada del puente con la Rotonda Poncho Verde.
+- `game/distrito.js`: el boulevard detrás del Marriott, su estacionamiento y las canchitas de Costa Sur (el partido está en `game/futbol.js`, opción `canchita`).
 - `game/camara.js`: girar e inclinar la cámara.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
