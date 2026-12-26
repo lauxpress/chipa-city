@@ -6,8 +6,8 @@
 (function () {
   'use strict';
   const LANE = 245 / 2, SIDE = 163.5, PIER = 80.5, SHORE = 517; // m; SHORE: del agua (lado Corrientes) al centro del puente
-  const ESTRIBO = 150, MURAL = 60, LUZ = 29; // m desde el final del tablero: dónde termina el viaducto, dónde nacen los murales; luz entre pilas en tierra
-  // murales: lo que entradas.js viste con dibujos (los dos muros de la bajada y las columnas pintadas)
+  const ESTRIBO = ((window.MAPDATA.bridges || []).find(b => b.pylons) || {}).estribo || 35, PIE = 8, LUZ = 19; // m desde el final del tablero: dónde terminan las columnas y empieza el muro (entradas.js); largo del pie en diagonal; luz entre pilas en tierra
+  // murales: lo que entradas.js viste con dibujos (los dos muros, que siguen en rampas.js, y las columnas pintadas)
   const P3 = window.PUENTE3D = Object.assign(window.PUENTE3D || {}, { lamps: [], pylons: [], murales: { largo: 0, lados: [], columnas: [] } }); // rampas.js ya puede haber dejado lo suyo
   // A: { G, T, TT, TS, HPM, VS, Geo, rgb, mul, quad4, tri3, obox, leg3, toMesh, toLines, plainMat, deckMat, group }
   P3.build = function (A) {
@@ -16,7 +16,7 @@
     const isla = rgb('#85554a'), amar = rgb('#e6b422'), negro = rgb('#26262a'), cableC = rgb('#3a3d45');
     // la geometría se parte en tramos: cada malla se descarta sola cuando no está en cuadro
     const parts = new Map(), get = (s, k) => { const id = Math.floor(s / 900) + k; let g = parts.get(id); if (!g) parts.set(id, g = { k, g: Geo() }); return g.g; };
-    const cables = { pos: [], col: [] };
+    const cables = { pos: [], col: [] }, COLS = [0.62, 0, -0.62]; // tres columnas pintadas por apoyo en tierra
     for (const b of G.BRIDGES) {
       if (b.ramp) continue; // rampas.js
       const hw = b.wpx / 2, main = b.pylons;
@@ -72,25 +72,29 @@
       // ---- pilas: dos columnas anchas, viga dintel arriba y zapata a ras del agua
       for (const s of piers) {
         const f = at(s), g = get(s, 'p'), top = f.z - depth(s); if (f.z < 14) continue;
-        for (const sg of [1, -1]) { const q = off(f, sg * hw * 0.46, 0); obox(g, q[0], q[1], f.nx, f.ny, m(1.7), m(1.1), 0, top - z(1), conc, concD); }
+        for (const v of tierra.includes(s) ? COLS : [0.46, -0.46]) { const q = off(f, v * hw, 0); obox(g, q[0], q[1], f.nx, f.ny, m(1.7), m(1.1), 0, top - z(1), conc, concD); }
         obox(g, f.x, f.y, f.nx, f.ny, hw * 0.86, m(1.35), top - z(1.6), top + 0.4, conc, concD);
         if (wet(s)) obox(g, f.x, f.y, f.nx, f.ny, hw * 0.95, m(3.2), 0, z(1.3), mul(brown, 1.1), mul(brown, 0.8));
       }
       // ---- la bajada a Corrientes: muros de contención, talud del estribo, columnas pintadas y guardarraíles
       if (main && shore !== null) {
-        const dir = eastEnd ? 1 : -1, fin = eastEnd ? b.L : 0, S = d => fin - m(d) * dir, M = P3.murales, paso = 4; M.largo = m(ESTRIBO - MURAL); M.alto = at(S(ESTRIBO)).z;
+        const dir = eastEnd ? 1 : -1, fin = eastEnd ? b.L : 0, S = d => fin - m(d) * dir, M = P3.murales, paso = 4; M.largo = m(ESTRIBO + PIE); M.alto = 24;
         for (const sg of [1, -1]) {
           const tramos = [], sur = sg * dir > 0; // yendo hacia el este, el lado sur queda a la derecha
+          for (let k = 0, n = 4; k < n; k++) { // el arranque: el muro sube en diagonal desde el piso hasta meterse bajo el tablero
+            const f = at(S(ESTRIBO + PIE * (1 - k / n))), h = at(S(ESTRIBO + PIE * (1 - (k + 1) / n))), o = sg * (hw + 1), g = get(S(ESTRIBO), 'p'), zt = f.z - depth(S(ESTRIBO)), za = zt * k / n, zb = zt * (k + 1) / n;
+            tramos.push({ a: off(f, o, 0).slice(0, 2), b: off(h, o, 0).slice(0, 2), za, zb, da: m(PIE * k / n), db: m(PIE * (k + 1) / n) }); quad4(g, off(f, o, za), off(h, o, zb), off(h, o - sg * 4, zb), off(f, o - sg * 4, za), mul(conc, 1.05));
+          }
           for (let d = ESTRIBO, piso = b.fin ? 0 : 8; d > piso; d -= paso) {
             const d1 = Math.max(piso / 2, d - paso), f = at(S(d)), h = at(S(d1)), g = get(S(d), 'p'), o = sg * (hw + 0.5), za = f.z + 0.6, zb = h.z + 0.6;
             quad4(g, off(f, o, 0), off(h, o, 0), off(h, o, zb), off(f, o, za), mul(conc, sur ? 0.95 : 0.75)); quad4(g, off(f, o, za), off(h, o, zb), off(h, o - sg * 3, zb), off(f, o - sg * 3, za), mul(conc, 1.12));
-            if (d1 >= MURAL) tramos.push({ a: off(f, o + sg * 0.5, 0).slice(0, 2), b: off(h, o + sg * 0.5, 0).slice(0, 2), za: za - 1, zb: zb - 1, da: m(ESTRIBO - d), db: m(ESTRIBO - d1) });
+            tramos.push({ a: off(f, o + sg * 0.5, 0).slice(0, 2), b: off(h, o + sg * 0.5, 0).slice(0, 2), za: za - 1, zb: zb - 1, da: m(ESTRIBO + PIE - d), db: m(ESTRIBO + PIE - d1) });
             const q = off(f, sg * (hw + 0.4), 0); if (f.z < 9) { quad4(g, off(f, sg * (hw - 0.6), za + 2), off(h, sg * (hw - 0.6), zb + 2), off(h, sg * (hw - 0.6), zb + 3.6), off(f, sg * (hw - 0.6), za + 3.6), steel); obox(g, q[0], q[1], f.ux, f.uy, 0.5, 0.5, za - 1, za + 3.4, steel, mul(steel, 0.8)); }
           }
           M.lados.push({ tramos, inv: !sur });
         }
-        { const f = at(S(ESTRIBO)), h = at(S(ESTRIBO + 7)), g = get(S(ESTRIBO), 'p'), top = f.z - depth(S(ESTRIBO)); quad4(g, off(h, -hw * 0.95, 0), off(h, hw * 0.95, 0), off(f, hw, top), off(f, -hw, top), mul(rgb('#5a8a6c'), 0.8)); }
-        tierra.forEach((s, i) => { const f = at(s), z1 = f.z - depth(s) - z(1.1); if (f.z < 14 || i > 7) return; for (const sg of [1, -1]) { const v = sg * hw * 0.46, a = m(1.7) + 0.3, u = m(1.1) + 0.3, P = (x, y) => [f.x + f.ux * x + f.nx * y, f.y + f.uy * x + f.ny * y];
+        { const f = at(S(ESTRIBO)), h = at(S(ESTRIBO + PIE)), g = get(S(ESTRIBO), 'p'), top = f.z - depth(S(ESTRIBO)); quad4(g, off(h, -hw * 0.95, 0), off(h, hw * 0.95, 0), off(f, hw, top), off(f, -hw, top), mul(conc, 0.72)); }
+        tierra.forEach((s, i) => { const f = at(s), z1 = f.z - depth(s) - z(1.1); if (f.z < 14) return; for (const sg of COLS) { const v = sg * hw, a = m(1.7) + 0.3, u = m(1.1) + 0.3, P = (x, y) => [f.x + f.ux * x + f.nx * y, f.y + f.uy * x + f.ny * y];
           for (const [p, q, k, l] of [[P(-u, v + a), P(u, v + a), 0, 1], [P(u, v + a), P(u, v - a), 1, 0.85], [P(u, v - a), P(-u, v - a), 2, 0.8], [P(-u, v - a), P(-u, v + a), 3, 0.9]]) M.columnas.push([p, q, Math.max(6, z1), (k + i + (sg > 0 ? 1 : 0)) % 4, l]); } });
       }
       // ---- pilonas

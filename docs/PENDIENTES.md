@@ -153,7 +153,11 @@ Sobre las fotos de Lau:
 - **entradas.js** arma la rotonda (proa de piedra con el relieve, el fundador y la columna, cruz del escudo, gradas) y viste la
   bajada del puente: murales (dibujos propios), torres de luz, carteles verdes y la estatua del General Alvear en el cantero de
   la Costanera (es Alvear, no Belgrano). Se cuelga de `PLAZAS.ground` y `PLAZAS.build3d`, sin tocar el motor.
-- **puente.js** deja en `PUENTE3D.murales` los muros y columnas que se pintan. El estribo está a 150 m del final del tablero.
+- **puente.js** y **rampas.js** dejan en `PUENTE3D.murales` los muros y columnas que se pintan. El puente va sobre columnas pintadas hasta
+  la altura del Monumento Fundacional (`B.estribo`, 35 m antes del final del tablero); ahí empieza el muro con murales, que sigue por la curva.
+- **fundacional.js**: el Monumento Fundacional del Paseo Iberá. Paso bajo nivel frente a La Unidad: los que entran al puente van por abajo y
+  el retorno a la Costanera, por arriba (`hueco` y `cruce` en rampas.js; `otroNivel` en game.js mantiene a cada uno en su altura).
+- Las columnas del puente no frenan a nadie: se atraviesan caminando o en auto.
 - **rampas.js** mantiene el puente elevado (22 px, unos 5,5 m) por la curva de Pedro Ferré y lo baja recién al llegar a la 3 de
   Abril. Son cinco "puentes" más en `MAPDATA.bridges` con `ramp` y `perfil` de alturas; el juego los usa para subir autos y peatones.
 - Los faroles del puente van en el borde de afuera y su luz se dibuja en `puente.js`; las luces altas usan un plano que mira a la
