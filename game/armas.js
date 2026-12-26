@@ -48,7 +48,7 @@
       const l = Math.hypot(c.x - x, c.y - y) || 1, k = (1 - d / r) * (c.l > 40 ? 30 : 130); c.vx += (c.x - x) / l * k; c.vy += (c.y - y) / l * k; c.spin = (c.spin || 0) + rnd(-4, 4) * (1 - d / r);
       C.damageCar(c, dano * (1 - 0.7 * d / r)); if (o.directo && d < r * 0.3 && c.burn > 0 && c !== P.car && !c.wreck) C.explode(c);
     }
-    if (!P.car && !P.dead) { const d = Math.hypot(P.x - x, P.y - y); if (d < r && Math.abs((P.z || 0) - z) < r) X.herir(clamp(90 * (1 - d / r), 5, 85)); }
+    if (!P.car && !P.bus && !P.dead) { const d = Math.hypot(P.x - x, P.y - y); if (d < r && Math.abs((P.z || 0) - z) < r) X.herir(clamp(90 * (1 - d / r), 5, 85)); }
     X.polesNear(x, y, r * 0.7, p => { X.voltear(p, Math.atan2(p.y - y, p.x - x)); });
     if (mio && !autos) C.crime(0.8, 'explosion'); // si agarró autos, ya lo cuenta cada auto que explota
     for (const p of C.peds) if (!p.dead && !p.cop && !p.mission && Math.hypot(p.x - x, p.y - y) < 280) { p.state = 'flee'; p.flee = rnd(3, 6); p.fx = x; p.fy = y; p.t = 0; }
@@ -111,7 +111,7 @@
     f.q -= dt; if (f.q > 0) return; f.q = 0.25;
     for (const p of C.peds) if (!p.dead && !p.mission && Math.hypot(p.x - f.x, p.y - f.y) < r && Math.abs((p.z || 0) - f.z) < 10) C.killPed(p, true);
     for (const c of C.cars) if (!c.wreck && Math.hypot(c.x - f.x, c.y - f.y) < r + c.w / 2 && Math.abs((c.z || 0) - f.z) < 10) { c.culpa = X.simT; C.damageCar(c, 6); }
-    if (!P.car && !P.dead && Math.hypot(P.x - f.x, P.y - f.y) < r && Math.abs((P.z || 0) - f.z) < 10) X.herir(5);
+    if (!P.car && !P.bus && !P.dead && Math.hypot(P.x - f.x, P.y - f.y) < r && Math.abs((P.z || 0) - f.z) < 10) X.herir(5);
   }
   function paso(dt) {
     for (let i = tiros.length - 1; i >= 0; i--) { const m = tiros[i]; if (m.tipo === 'misil') misil(m, dt); else lanzada(m, dt); m.vida -= dt; if (m.vida <= 0) tiros.splice(tiros.indexOf(m), 1); }

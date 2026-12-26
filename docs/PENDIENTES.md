@@ -225,6 +225,8 @@ píxel a otro. Ahora sale de un entero por edificio (`aSem`, en `toMesh`). Adem�
   `map.js` se regenera y cambia la red, `colectivos.js` avisa en consola y quedan los recorridos viejos hasta correr `tools/make_recorridos.py`.
 - Lejos del jugador los colectivos no manejan: avanzan por el recorrido (`busLejos`). Cada 30 s se reponen los que se perdieron.
 - No se estaciona donde pasa un colectivo, aunque el auto sea de la colectora o de la calle de al lado: los trababa.
-- Sin confirmar: calles del Aerobus (solo se conocen las cabeceras) y colores de cada línea. Faltan el 106 D y la colectora del 105 A
+- De pasajero (`player.bus`): todo lo que mire `!player.car` para saber si el jugador anda a pie tiene que mirar también `!player.bus`.
+- En avenidas con colectora la parada va en el cantero que separa el carril de la colectora.
+- Sin confirmar: calles del Aerobus (solo se conocen las cabeceras) y colores de las líneas 108, 109, 110 y Aerobus. Faltan el 106 D y la colectora del 105 A
   (sin recorrido publicado) y la del 103 C (casi toda al sur del mapa).
 - El mapa termina al sur en -27,4935: las líneas que siguen (Santa Catalina, Riachuelo, Esperanza, Laguna Brava) dan la vuelta en el borde.

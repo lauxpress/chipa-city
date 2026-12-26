@@ -246,7 +246,7 @@
       b.position.set(c.x, -c.y, 3.8 + (c.z || 0)); b.quaternion.setFromAxisAngle(new Q.Vec3(0, 0, 1), -c.a); b.velocity.set(clamp((c.x - b.ax) / dt, -260, 260), clamp(-(c.y - b.ay) / dt, -260, 260), 0); b.ax = c.x; b.ay = c.y;
     }
     for (const [c, b] of autos) if (!cerca.has(c)) { W.removeBody(b); autos.delete(c); }
-    if (P.car || P.dead || (P.z || 0) > 12) pie.position.set(0, 0, -500); else { pie.position.set(P.x, -P.y, 3.6); pie.velocity.set(P.vx || 0, -(P.vy || 0), 0); }
+    if (P.car || P.bus || P.dead || (P.z || 0) > 12) pie.position.set(0, 0, -500); else { pie.position.set(P.x, -P.y, 3.6); pie.velocity.set(P.vx || 0, -(P.vy || 0), 0); }
     golpes = 0; W.step(1 / 60);
     for (const b of porPartir) partir(b); porPartir.length = 0;
     while (cuerpos.length > MAXC) quitar(cuerpos.find(b => b.ps[0].p.zona === 'chico') || cuerpos[0]);
@@ -262,7 +262,7 @@
       // lo que cae encima de alguien
       if (b.mass > 2 && p.z < 16 && b.velocity.z < -22) {
         const r2 = (3 + b.rad * 0.8) ** 2; for (const q of C.peds) if (!q.dead && (q.x - p.x) ** 2 + (q.y + p.y) ** 2 < r2) C.killPed(q, b.mio);
-        if (!P.car && !P.dead && (P.z || 0) < 8 && (P.x - p.x) ** 2 + (P.y + p.y) ** 2 < r2 && X.simT > (P.golpeT || 0)) { P.golpeT = X.simT + 1; X.herir(clamp(b.mass * 3, 15, 55)); }
+        if (!P.car && !P.bus && !P.dead && (P.z || 0) < 8 && (P.x - p.x) ** 2 + (P.y + p.y) ** 2 < r2 && X.simT > (P.golpeT || 0)) { P.golpeT = X.simT + 1; X.herir(clamp(b.mass * 3, 15, 55)); }
       }
     }
     ruidoT -= dt; if (golpes > 24 && ruidoT <= 0) { ruidoT = 0.07; const g = Math.min(1, golpes / 110), roca = cuerpos.some(b => b.roca); X.sfxAt(cx, cy, v => { C.sfx.burst(0.1 + g * 0.3, g * 0.4 * v, roca ? 340 : 1300); if (!roca) C.sfx.blip(rnd(140, 420), 0.12 + g * 0.2, 0.06 * g * v); }); if (golpes > 70) X.temblor(0.12); }

@@ -51,7 +51,7 @@
     let rafaga = 0, rafagaT = 0, tiroT = 0, controlT = 0, heliT = 0, heli = null, rondaT = 4, autoAntes = null, rastro = 0;
     const visto0 = { x: 0, y: 0 }; // último lugar donde te vieron: ahí van a buscarte
     const llamados = []; // delitos que alguien vio y está por denunciar
-    const blanco = () => player.car || player;
+    const movil = () => player.car || player.bus, blanco = () => movil() || player; // en colectivo, de pasajero, también te siguen
     const objetivo = () => { let n = 0; while (n < 5 && calor >= UMBRAL[n]) n++; return n; };
     const cop = c => c.cop && !c.wreck;
     const libre = (x0, y0, x1, y1) => { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 6); for (let i = 1; i < n; i++) if (solidPx(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false; return true; };
@@ -96,13 +96,13 @@
       if (nivel === 0 && objetivo() > 0) subir();
     }
     function subir() { // de a una estrella, así cada nivel se nota
-      nivel++; subeT = 3.5; bajaT = 0; saleT = Math.min(saleT, nivel === 1 ? 1.2 : 0.4); if (nivel === 1) { visto = true; ventajaT = Math.max(ventajaT, 5); autoAntes = player.car; }
+      nivel++; subeT = 3.5; bajaT = 0; saleT = Math.min(saleT, nivel === 1 ? 1.2 : 0.4); if (nivel === 1) { visto = true; ventajaT = Math.max(ventajaT, 5); autoAntes = movil(); }
       if (nivel === 3) controlT = 8; if (nivel === 4) heliT = 5;
       sfx.blip(660, 0.2, 0.15); showMsg(NIVEL[nivel].aviso, 2.2);
     }
     function buscar(n) {
       n = clamp(n, 0, 5); if (n <= nivel) return;
-      calor = Math.max(calor, UMBRAL[n - 1]); nivel = n; subeT = 3.5; bajaT = 0; visto = true; fijo = true; ventajaT = Math.max(ventajaT, 5); controlT = 14; heliT = 10; autoAntes = player.car;
+      calor = Math.max(calor, UMBRAL[n - 1]); nivel = n; subeT = 3.5; bajaT = 0; visto = true; fijo = true; ventajaT = Math.max(ventajaT, 5); controlT = 14; heliT = 10; autoAntes = movil();
       visto0.x = player.x; visto0.y = player.y; sfx.blip(660, 0.2, 0.15); showMsg(NIVEL[n].aviso, 2.2);
     }
     function limpiar() {
@@ -122,10 +122,10 @@
         if (!v && heli && !heli.cae && dist2(heli.x, heli.y, player.x, player.y) < 330 * 330) v = true; // desde arriba no hay pared que tape
         if (v !== visto) { visto = v; if (v) rastro = 0; }
       }
-      if (visto) { visto0.x = player.x; visto0.y = player.y; bajaT = 0; autoAntes = player.car; return; }
+      if (visto) { visto0.x = player.x; visto0.y = player.y; bajaT = 0; autoAntes = movil(); return; }
       const q = dist2(player.x, player.y, visto0.x, visto0.y); // fuera de la zona donde buscan se enfría antes; quedarse donde te vieron casi no sirve
       bajaT += dt * (q > 650 * 650 ? 1.5 : q < 90 * 90 ? 0.35 : 1);
-      if (player.car && player.car !== autoAntes) { autoAntes = player.car; if (!player.car.cop) { bajaT += NIVEL[nivel].busca * 0.4; showMsg('CAMBIASTE DE AUTO: LES CUESTA MÁS ENCONTRARTE', 2); } }
+      if (movil() && movil() !== autoAntes) { autoAntes = movil(); if (!autoAntes.cop) { bajaT += NIVEL[nivel].busca * 0.4; showMsg((player.bus ? 'TE TOMASTE EL COLECTIVO' : 'CAMBIASTE DE AUTO') + ': LES CUESTA MÁS ENCONTRARTE', 2); } }
       if (bajaT > NIVEL[nivel].busca) {
         nivel--; bajaT = 0; calor = nivel ? UMBRAL[nivel - 1] : 0; if (!nivel) { fijo = false; llamados.length = 0; }
         showMsg(nivel ? 'BAJÓ LA PERSECUCIÓN' : '¡LOS PERDISTE!', 2);
@@ -174,16 +174,16 @@
     }
     function autoPaso(c, dt) { // lo llama game.js para cada auto en modo 'cop'
       if (nivel === 0 || player.dead) { c.mode = 'phys'; c.leaving = true; return; }
-      const T = blanco(), dT = Math.sqrt(dist2(c.x, c.y, T.x, T.y)), v = player.car ? Math.hypot(player.car.vx, player.car.vy) : 0;
+      const T = blanco(), dT = Math.sqrt(dist2(c.x, c.y, T.x, T.y)), v = movil() ? Math.hypot(movil().vx, movil().vy) : 0;
       if (visto) {
         c.zona = null;
         if (c.crew > 0 && dT < 130 && Math.hypot(c.vx, c.vy) < 35 && v < 40) { bajar(c); c.mode = 'phys'; return; }
-        if (!player.car && dT < 110) { G.carPhysics(c, dt, { thr: false, brk: c.vf > 0, steer: 0, hb: false }); return; } // a pie: frenan antes de pisarte
+        if (!movil() && dT < 110) { G.carPhysics(c, dt, { thr: false, brk: c.vf > 0, steer: 0, hb: false }); return; } // a pie: frenan antes de pisarte
       }
-      if (visto && nivel <= 2 && player.car && dT < 75 && c.vf > v + 25) { G.carPhysics(c, dt, { thr: false, brk: true, steer: 0, hb: false }); return; } // con pocas estrellas te siguen de cerca sin embestirte
+      if (visto && nivel <= 2 && movil() && dT < 75 && c.vf > v + 25) { G.carPhysics(c, dt, { thr: false, brk: true, steer: 0, hb: false }); return; } // con pocas estrellas te siguen de cerca sin embestirte
       let mx, my, d = dT;
       if (visto) { // los rápidos te apuntan adelante, para cortarte el paso
-        const k = player.car && nivel >= 4 && dT < 320 ? Math.min(0.7, dT / 320) : 0; mx = T.x + (T.vx || 0) * k; my = T.y + (T.vy || 0) * k;
+        const k = movil() && nivel >= 4 && dT < 320 ? Math.min(0.7, dT / 320) : 0; mx = T.x + (T.vx || 0) * k; my = T.y + (T.vy || 0) * k;
       } else { // van a donde te vieron y después rastrillan alrededor
         if (!c.zona || dist2(c.x, c.y, c.zona[0], c.zona[1]) < 70 * 70 || (c.zonaT -= dt) < 0) {
           const q = c.zona ? G.enCalle(visto0.x + rand(-420, 420), visto0.y + rand(-420, 420)) : [visto0.x, visto0.y]; c.zona = q ? [q[0], q[1]] : [visto0.x, visto0.y]; c.zonaT = 9; c.path = null;
@@ -204,11 +204,11 @@
         if (dist2(p.x, p.y, m.x, m.y) < (m.l / 2 + 12) ** 2) { p.remove = true; m.crew++; m.subenT = m.subenT || G.simT(); return; }
       }
       const dm = Math.hypot(mx - p.x, my - p.y); p.a = Math.atan2(my - p.y, mx - p.x);
-      const alcance = player.car ? player.car.l / 2 + 7 : 9, quieto = visto ? (vel === 62 ? 0 : alcance) : vel === 62 ? 0 : 20;
+      const alcance = movil() ? movil().l / 2 + 7 : 9, quieto = visto ? (vel === 62 ? 0 : alcance) : vel === 62 ? 0 : 20;
       if (dm > quieto) {
         const sx = Math.cos(p.a) * vel * dt, sy = Math.sin(p.a) * vel * dt; if (!solidPx(p.x + sx, p.y)) p.x += sx; if (!solidPx(p.x, p.y + sy)) p.y += sy; p.anim += vel * dt * 0.22;
       }
-      if (d <= alcance && (!player.car || Math.hypot(player.car.vx, player.car.vy) < 15)) preso = true;
+      if (d <= alcance && (!movil() || Math.hypot(movil().vx, movil().vy) < 15)) preso = true;
       p.cool -= dt;
       if (visto && nivel >= 2 && d < R.rango && d > 14 && p.cool <= 0 && tiroT <= 0) { // desde dos estrellas, tiran
         p.cool = rand(...R.cad); tiroT = ENTRE_TIROS[nivel]; p.a = Math.atan2(T.y - p.y, T.x - p.x); tirar(p, p.a + rand(-R.punt, R.punt), R.dmg, 0.5);
@@ -296,7 +296,7 @@
 
     // ---------------------------------------------------------------- un paso
     function paso(dt) {
-      if (preso && !player.dead) { player.arrestT += dt; if (player.arrestT > (player.car ? 2 : 1)) G.bust(); } else player.arrestT = 0;
+      if (preso && !player.dead) { player.arrestT += dt; if (player.arrestT > (movil() ? 2 : 1)) G.bust(); } else player.arrestT = 0;
       rafagaT -= dt; tiroT -= dt; ventajaT -= dt; subeT -= dt; llamadosPaso(dt);
       for (let i = peds.length - 1; i >= 0; i--) if (peds[i].cop && peds[i].remove) peds.splice(i, 1);
       if (nivel > 0 && !player.dead) {

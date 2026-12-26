@@ -415,7 +415,7 @@
     // aviso al pasar por un taller o una picada
     let avisoT = 0;
     function avisos(dt) {
-      avisoT -= dt; if (avisoT <= 0 && !P.car && !busy() && !job && !C.wantedLevel()) { const p = PUERTAS.find(p => d2(P.x, P.y, p.x, p.y) < ((p.r || 34) + 10) ** 2); if (p) { avisoT = 6; C.showMsg('ENTER: ' + p.name, 2.4); } }
+      avisoT -= dt; if (avisoT <= 0 && !P.car && !P.bus && !busy() && !job && !C.wantedLevel()) { const p = PUERTAS.find(p => d2(P.x, P.y, p.x, p.y) < ((p.r || 34) + 10) ** 2); if (p) { avisoT = 6; C.showMsg('ENTER: ' + p.name, 2.4); } }
       if (avisoT > 0 || job || race || busy() || !P.car || Math.hypot(P.car.vx, P.car.vy) > 90) return;
       const t = cercaDe(TALLERES, 60), p = cercaDe(PICADAS, 70);
       if (t && (P.car.hp < 97 || C.wantedLevel())) { avisoT = 6; C.showMsg('ENTER: TALLER · $' + (60 + Math.round((100 - P.car.hp) * 1.2) + C.wantedLevel() * 90), 2.4); }

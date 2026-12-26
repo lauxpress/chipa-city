@@ -12,13 +12,15 @@
 
   // base: chapa; franja: color de la línea; techo; dibujo: cómo va pintado el costado. La familia roja y blanca es la de los
   // colectivos de Corrientes; el color que distingue a cada línea es invención del juego.
+  // 101 a 106 siguen fotos de coches reales (2005; la 102, una pintura de 2016), sin logos de empresa. 108, 109, 110 y AERO son inventados.
+  // frente / cola: color de esa cara si no es el de base; alto: hasta dónde sube el zócalo, medido desde abajo.
   const DISENO = {
-    101: { base: '#f4f3ee', franja: '#2f8fd0', extra: '#c8282a', techo: '#f4f3ee', dibujo: 'ola' },
-    102: { base: '#f4f3ee', franja: '#2c9a58', extra: '#c8282a', techo: '#f4f3ee', dibujo: 'diagonal' },
-    103: { base: '#c8282a', franja: '#1f3f8c', extra: '#f4f3ee', techo: '#f4f3ee', dibujo: 'ola' },
-    104: { base: '#c8282a', franja: '#f4f3ee', extra: '#8c1518', techo: '#f4f3ee', dibujo: 'franjas' },
-    105: { base: '#f4f3ee', franja: '#c8282a', extra: '#8c1518', techo: '#f4f3ee', dibujo: 'diagonal' },
-    106: { base: '#f4f3ee', franja: '#ee7a1c', extra: '#c8282a', techo: '#f4f3ee', dibujo: 'franjas' },
+    101: { base: '#f4f3ee', franja: '#7fbcd6', extra: '#2f7fb8', techo: '#f4f3ee', dibujo: 'zocalo', alto: 104 },
+    102: { base: '#c3c6c8', franja: '#d8202c', extra: '#f4f3ee', techo: '#d8202c', dibujo: 'cenefa', frente: '#d8202c', cola: '#d8202c' },
+    103: { base: '#f4f3ee', franja: '#96223a', extra: '#27356e', techo: '#96223a', dibujo: 'franja', frente: '#96223a', cola: '#96223a' },
+    104: { base: '#f4f3ee', franja: '#b3243c', extra: '#b3243c', techo: '#f4f3ee', dibujo: 'zocalo', alto: 46 },
+    105: { base: '#f4f3ee', franja: '#d42a34', extra: '#2b3170', techo: '#f4f3ee', dibujo: 'tricolor', frente: '#d42a34', cola: '#2b3170' },
+    106: { base: '#f4f3ee', franja: '#cf2a30', extra: '#f2c93a', techo: '#f4f3ee', dibujo: 'zocalo', alto: 104, frente: '#cf2a30' },
     108: { base: '#c8282a', franja: '#f0b428', extra: '#f4f3ee', techo: '#c8282a', dibujo: 'diagonal' },
     109: { base: '#f4f3ee', franja: '#d02a2a', extra: '#3a3f4a', techo: '#e8e8e4', dibujo: 'franjas' },
     110: { base: '#7c1a2c', franja: '#e6c25a', extra: '#f4f3ee', techo: '#f4f3ee', dibujo: 'ola' },
@@ -36,18 +38,19 @@
   // Una cada ~250 m por recorrido. Si otra línea ya tiene parada en la misma cuadra, se comparte. Van pasando la mitad de la
   // cuadra, sobre la vereda de la derecha, donde la vereda alcanza y no hay otra columna.
   const PARADAS = new Map(); // tramo → { e, s, x, y, a, lineas }
-  function paradas({ graph: { nx, ny, ea, edx, edy, elen }, edgeProf, stopDist, esVereda, maneja, ocupado, enPuente, solido, add, hash }) {
+  function paradas({ graph: { nx, ny, ea, edx, edy, elen }, edgeProf, lanePoint, stopDist, esVereda, esCantero, maneja, ocupado, enPuente, solido, add, hash }) {
     const nueva = e => {
       if (PARADAS.has(e)) return PARADAS.get(e);
       PARADAS.set(e, null); if (elen[e] < 150 || enPuente(e)) return null;
       const p = edgeProf(e); if (!p) return null;
       const ux = edx[e], uy = edy[e], rx = -uy, ry = ux, fin = elen[e] - Math.max(30, stopDist(e)) - 36;
-      for (let s = fin; s > 60; s -= 14) {
-        const cx = nx[ea[e]] + ux * s, cy = ny[ea[e]] + uy * s; let d = Math.max(4, p.c + p.h - 8), k = 0;
+      // en las avenidas con colectora no hay vereda al lado del carril: la parada va en el cantero que las separa
+      for (const cantero of [false, true]) for (let s = fin; s > 60; s -= 14) {
+        const cx = nx[ea[e]] + ux * s, cy = ny[ea[e]] + uy * s; let d = cantero ? 16 : Math.max(4, p.c + p.h - 8), k = 0;
         while (k < 30 && maneja(cx + rx * (d + k), cy + ry * (d + k))) k++;
         if (k >= 30) continue; d += k + 4;
-        const x = cx + rx * d, y = cy + ry * d;
-        if (!esVereda(x, y) || solido(x, y) || ocupado(x, y, 15)) continue;
+        const x = cx + rx * d, y = cy + ry * d, [lx, ly] = lanePoint(e, s, 1); if ((x - lx) ** 2 + (y - ly) ** 2 > 46 * 46) continue; // el colectivo quedaría lejos del poste
+        if (!(cantero ? esCantero : esVereda)(x, y) || solido(x, y) || ocupado(x, y, 15)) continue;
         // refugio: hace falta vereda libre a lo largo de los 26 px que mide, y lugar para pasar por atrás
         let refugio = hash(Math.round(x), Math.round(y), 61) < 0.7;
         for (let t = -32; t <= 0 && refugio; t += 4) for (const o of [0, 4, 8]) { const X = x + ux * t + rx * o, Y = y + uy * t + ry * o; if (maneja(X, Y) || solido(X, Y)) refugio = false; }
@@ -94,9 +97,119 @@
         if (q.gente) for (const p of q.gente) if (!C.peds.includes(p)) C.peds.push(p);
       }
     });
-    C.colectivoParado = q => { // ya abrió la puerta: suben todos
+    C.colectivoParado = (q, c) => { // ya abrió la puerta: suben todos
+      if (!C.player.car && !C.player.bus && (q.x - C.player.x) ** 2 + (q.y - C.player.y) ** 2 < 70 * 70) c.stopT = 7; // te espera
       if (!q.gente) return; for (const p of q.gente) { const i = C.peds.indexOf(p); if (i >= 0) C.peds.splice(i, 1); } q.gente = null; q.vuelve = reloj + 25;
     };
+  });
+
+  // ================================================================ viajar de pasajero
+  // En la parada, ENTER elige qué línea esperar; con el colectivo frenado, ENTER del lado de la puerta paga el boleto y sube.
+  // Arriba, ENTER toca el timbre y se baja en la parada siguiente (o en el momento, si está frenado) y ESPACIO adelanta el viaje.
+  // El jugador queda en player.bus; el colectivo lo sigue manejando el tráfico (updateAI).
+  const BOLETO = 20, viaje = { tomar: () => false, paso() {} };
+  addEventListener('chipa-ready', () => {
+    const C = window.Chipa, P = C.player, g = C.graph, ui = document.getElementById('bondi'), d2 = (a, b, c, d) => (a - c) ** 2 + (b - d) ** 2;
+    const destino = (l, r, dir) => cartel[l + r + dir] || 'CENTRO', html = t => String(t).replace(/[<&]/g, ''), cartelito = c => `<span class="ln">${nombre(c.line, c.ramal)} → ${html(destino(c.line, c.ramal, c.dir))}</span>`;
+    let q = null, lineas = [], sel = 0, esperaT = 0, buscoT = 0, pedida = false, linea = null, lineaT = 0, prox = '', clave = '';
+    const mostrar = h => { if (h !== clave) { clave = h; ui.innerHTML = h; ui.style.display = h ? 'block' : 'none'; } };
+
+    // calle de la parada y la que cruza en la esquina que sigue
+    const esquina = p => {
+      const a = C.streetName(p.x, p.y), n = g.eb[p.e];
+      for (const e of g.out[n]) { const b = C.streetName(g.nx[n] + g.edx[e] * Math.min(60, g.elen[e] * 0.6), g.ny[n] + g.edy[e] * Math.min(60, g.elen[e] * 0.6)); if (b && b !== a) return ((a ? a + ' y ' : '') + b).replace(/ \(.*?\)/g, ''); }
+      return a || 'la próxima';
+    };
+    const proxima = c => { for (let i = c.ri; i < c.route.length; i++) { const p = paraEn(c, c.route[i]); if (p && c.enParada !== p.e && (i > c.ri || c.s < p.s + 4)) return p; } return null; };
+
+    // ---- espera: qué líneas paran acá y cuál viene
+    const rutasDe = p => MD.routes.filter((r, i, l) => p.lineas.has(r.line + r.ramal) && r.edges.includes(p.e) && l.findIndex(o => o.line === r.line && o.ramal === r.ramal && o.edges.includes(p.e)) === i);
+    const falta = (c, r) => { // px que le faltan para llegar a la parada, o null si ya pasó
+      let d = -c.s; for (let i = c.ri; i < c.route.length; i++) { if (c.route[i] === q.e) { d += q.s; return d > -4 ? d : null; } d += g.elen[c.route[i]]; if (d > 9000) return null; }
+      return null;
+    };
+    const libres = r => C.cars.filter(c => c.isBus && c.mode === 'ai' && c.route && !c.mission && c.line === r.line && c.ramal === r.ramal);
+    const enCamino = r => { let m = null; for (const c of libres(r)) { const d = falta(c, r); if (d !== null && (!m || d < m.d)) m = { c, d }; } return m; };
+    // si no viene ninguno cerca, el más lejano de esa línea aparece unas cuadras antes, donde no se lo ve
+    const acercar = r => {
+      const l = libres(r).sort((a, b) => d2(b.x, b.y, P.x, P.y) - d2(a.x, a.y, P.x, P.y)), c = l[0]; if (!c) return;
+      const vuelta = MD.routes.find(o => o.line === r.line && o.ramal === r.ramal && o.dir !== r.dir);
+      let i = r.edges.indexOf(q.e), d = q.s, ruta = r;
+      for (let n = 0; n < 80; n++) {
+        if (--i < 0) { if (ruta !== r || !vuelta) return; ruta = vuelta; i = ruta.edges.length - 1; }
+        const e = ruta.edges[i]; d += g.elen[e]; if (d < 700 || g.elen[e] < 60) continue; if (d > 3000) return;
+        if (C.ponerBus(c, ruta, i, g.elen[e] * 0.4)) return;
+      }
+    };
+    const paradaCerca = () => { let m = null, b = 46 * 46; for (const p of C.paradas) { const d = d2(p.x, p.y, P.x, P.y); if (d < b) { b = d; m = p; } } return m; };
+    // colectivo frenado con la puerta (el costado derecho) hacia el jugador
+    const abierto = () => {
+      let m = null, b = 1e9;
+      for (const c of C.cars) {
+        if (!c.isBus || c.mode !== 'ai' || !c.route || c.mission || c.wreck || c.burn > 0 || c.spd > 4 || Math.abs((c.z || 0) - (P.z || 0)) > 8) continue;
+        const dx = P.x - c.x, dy = P.y - c.y, f = Math.cos(c.a), s = Math.sin(c.a), lon = Math.abs(dx * f + dy * s), der = -dx * s + dy * f, lim = c.stopT > 0 ? 44 : 24;
+        if (der > 0 && der < c.w / 2 + lim && lon < c.l / 2 + 12 && der + lon < b) { b = der + lon; m = c; }
+      }
+      return m;
+    };
+
+    // ENTER a pie, cuando no había otra cosa para hacer. auto: el que se robaría
+    viaje.tomar = auto => {
+      const c = abierto();
+      if (c) {
+        if (C.wantedLevel() > 0) { C.showMsg('EL CHOFER NO TE ABRE: TE BUSCA LA CANA', 2.5); return true; }
+        const paga = P.score >= BOLETO; if (paga) P.score -= BOLETO;
+        P.bus = c; P.arriba = false; pedida = false; linea = null; lineaT = 0; prox = ''; c.stopT = Math.min(c.stopT || 0, 1.2);
+        C.showMsg(paga ? `BOLETO: −$${BOLETO}` : 'NO TE ALCANZA: EL CHOFER TE HACE LA GAUCHADA', 2); C.sfx.blip(880, 0.08, 0.1); C.sfx.blip(1180, 0.12, 0.08); return true;
+      }
+      if (auto || !q || lineas.length < 2) return false;
+      sel = (sel + 1) % lineas.length; esperaT = 0; buscoT = 0; C.sfx.blip(520, 0.06, 0.08); return true;
+    };
+    const bajar = (c, msg) => {
+      const f = Math.cos(c.a), s = Math.sin(c.a), alto = C.enAlto(c); let x, y, ok = false;
+      const probar = (lado, d, k) => { const o = lado * (c.w / 2 + d); x = c.x + f * k - s * o; y = c.y + s * k + f * o; return alto ? d < 8 : [[-3, -3], [3, -3], [-3, 3], [3, 3]].every(v => !C.solidPx(x + v[0], y + v[1])); };
+      // primero la vereda de la derecha; si no hay, cualquier lugar libre pegado al colectivo
+      for (let d = 6; d <= 46 && !ok; d += 4) for (const k of [18, 0, -14]) if (probar(1, d, k) && (C.tileAtPx(x, y) === C.T.SIDE || C.tileAtPx(x, y) === C.T.MEDIAN)) { ok = true; break; }
+      for (const l of [1, -1]) for (let d = 6; d <= 30 && !ok; d += 6) for (const k of [18, 0, -18]) if (probar(l, d, k)) { ok = true; break; }
+      if (!ok) return false;
+      P.bus = null; P.x = x; P.y = y; P.vx = P.vy = 0; P.a = c.a + Math.PI / 2; P.onBridge = c.onBridge; P.arriba = false; P.z = c.z || 0;
+      if (C.gps === linea) C.gps = null; linea = null; mostrar(''); C.sfx.engine(false, 0, false); if (msg) C.showMsg(msg, 2.2); return true;
+    };
+    viaje.paso = (dt, enter) => {
+      const c = P.bus;
+      if (P.car || !C.cars.includes(c) || c.mode === 'player') { P.bus = null; if (C.gps === linea) C.gps = null; C.sfx.engine(!!P.car, 0, false); return; }
+      P.x = c.x; P.y = c.y; P.vx = c.vx; P.vy = c.vy; P.z = c.z || 0; P.a = c.a; P.onBridge = c.onBridge; C.sfx.engine(true, c.spd * 0.8, false);
+      const v = Math.hypot(c.vx, c.vy), quieto = v < 4;
+      if (c.burn > 0) { bajar(c, '¡SE PRENDE FUEGO! TODOS ABAJO'); return; }
+      if (c.mode !== 'ai') { if (v < 25 && (enter || c.hp < 25 || !c.npc)) bajar(c, c.hp < 25 ? 'SE ROMPIÓ EL COLECTIVO' : ''); return; } // lo chocaron: enseguida sigue
+      if (C.wantedLevel() > 0) { if (quieto) { bajar(c, 'EL CHOFER TE HIZO BAJAR: TE BUSCA LA CANA'); return; } c.stopT = Math.max(c.stopT || 0, 0.5); }
+      if (enter) { if (quieto && !C.enAlto(c)) { if (bajar(c)) return; } else { pedida = !pedida; if (pedida) { C.sfx.blip(1320, 0.18, 0.12); C.sfx.blip(1060, 0.3, 0.1); } } }
+      if (pedida && c.stopT > 0 && quieto && !C.enAlto(c) && bajar(c)) return;
+      if ((lineaT -= dt) <= 0) {
+        lineaT = 0.5; const p = proxima(c); prox = p ? esquina(p) : 'fin del recorrido';
+        const l = [[c.x, c.y]]; for (let i = c.ri; i < c.route.length; i++) { const n = g.eb[c.route[i]]; l.push([g.nx[n], g.ny[n]]); }
+        if (!C.gps || C.gps === linea) C.gps = l; linea = l; // una misión activa muestra su propio camino
+      } else if (!C.gps) C.gps = linea;
+      mostrar(cartelito(c) + `<small>Próxima parada: ${html(prox)}</small>` + (pedida ? '<b>PARADA SOLICITADA</b>' : quieto ? '<b>ENTER</b> bajar acá' : '<b>ENTER</b> timbre') + ' · <b>ESPACIO</b> adelantar');
+    };
+
+    C.hooks.update.push(dt => {
+      if (P.bus) { if (P.dead) P.bus = null; else return; }
+      if (P.car || P.dead || P.para || P.baile) { q = null; mostrar(''); return; }
+      const c = abierto(), otro = document.getElementById('m-prompt'), tapado = otro && otro.offsetParent !== null && otro.textContent;
+      if ((buscoT -= dt) <= 0) {
+        buscoT = 0.5; const p = paradaCerca();
+        if (p !== q) { q = p; esperaT = 0; sel = 0; lineas = p ? rutasDe(p) : []; if (p) { const d = lineas.map(r => (enCamino(r) || { d: 1e9 }).d); sel = Math.max(0, d.indexOf(Math.min(...d))); } }
+        if (q && lineas.length) { const r = lineas[sel]; r.viene = enCamino(r); if (esperaT > 1 && (!r.viene || r.viene.d > 2600)) acercar(r); }
+      }
+      if (q) esperaT += dt;
+      if (tapado || C.modal) { mostrar(''); return; }
+      if (c) { mostrar(cartelito(c) + `<small><b>ENTER</b> subir por la puerta · boleto $${BOLETO}</small>`); return; }
+      if (!q || !lineas.length) { mostrar(''); return; }
+      const r = lineas[sel], s = r.viene ? Math.max(5, Math.round(r.viene.d / 42 / 5) * 5) : 0;
+      mostrar(cartelito(r) + `<small>${r.viene ? (r.viene.d < 160 ? 'Está llegando' : s < 90 ? `Llega en unos ${s} segundos` : `Llega en unos ${Math.round(s / 60)} minutos`) : 'Esperando que venga'}</small>` + (lineas.length > 1 ? `<b>ENTER</b> esperar otra línea (${sel + 1} de ${lineas.length})` : ''));
+    });
+    viaje.estado = () => ({ q, lineas, sel, pedida, prox });
   });
 
   // ================================================================ modelo 3D
@@ -171,6 +284,10 @@
         if (noche) return; g.save(); g.beginPath(); g.rect(0, y0, S, 250); g.clip(); g.translate(espejo ? S : 0, y0); if (espejo) g.scale(-1, 1);
         if (d.dibujo === 'franjas') { B(d.franja, 0, 150, S, 26); B(d.extra, 0, 182, S, 8); }
         else if (d.dibujo === 'diagonal') { for (const [x, w, k] of [[60, 230, d.franja], [310, 34, d.extra], [362, 16, d.franja]]) { g.fillStyle = k; g.beginPath(); g.moveTo(x, 250); g.lineTo(x + w, 250); g.lineTo(x + w + 150, 0); g.lineTo(x + 150, 0); g.fill(); } B(d.franja, 0, 214, S, 12); }
+        else if (d.dibujo === 'zocalo') { B(d.franja, 0, 250 - d.alto, S, d.alto); B(d.extra, 0, 240 - d.alto, S, 5); }
+        else if (d.dibujo === 'cenefa') { B(d.franja, 0, 0, S, 36); B('#15181d', 0, 128, S, 8); B(d.extra, 0, 136, S, 7); g.fillStyle = d.franja; g.beginPath(); g.moveTo(0, 0); g.lineTo(34, 0); g.lineTo(34, 128); g.lineTo(0, 170); g.fill(); g.beginPath(); g.moveTo(S, 0); g.lineTo(984, 0); g.lineTo(984, 128); g.lineTo(S, 190); g.fill(); }
+        else if (d.dibujo === 'franja') { B(d.franja, 0, 132, S, 66); B(d.extra, 0, 202, S, 6); }
+        else if (d.dibujo === 'tricolor') { g.fillStyle = d.extra; g.beginPath(); g.moveTo(0, 0); g.lineTo(410, 0); g.lineTo(290, 250); g.lineTo(0, 250); g.fill(); g.fillStyle = d.franja; g.beginPath(); g.moveTo(S, 0); g.lineTo(870, 0); g.lineTo(750, 250); g.lineTo(S, 250); g.fill(); }
         else { g.fillStyle = d.extra; g.beginPath(); g.moveTo(0, 96); g.bezierCurveTo(300, 90, 420, 236, S, 186); g.lineTo(S, 250); g.lineTo(0, 250); g.fill(); g.fillStyle = d.franja; g.beginPath(); g.moveTo(0, 116); g.bezierCurveTo(290, 108, 420, 250, S, 206); g.lineTo(S, 250); g.lineTo(0, 250); g.fill(); }
         g.restore(); const s = g.createLinearGradient(0, y0 + 190, 0, y0 + 250); s.addColorStop(0, 'rgba(30,22,16,0)'); s.addColorStop(1, 'rgba(30,22,16,.42)'); g.fillStyle = s; g.fillRect(0, y0 + 190, S, 60); // tierra colorada en los bajos
       };
@@ -193,14 +310,14 @@
       costado(0, true); costado(256, false);
       if (!noche) { // techo: número grande, legible desde la cámara
         B(d.techo, 0, 512, S, 244); for (let x = 40; x < S; x += 62) B('rgba(0,0,0,.09)', x, 512, 3, 244); B(d.franja === d.techo ? d.base : d.franja, 0, 512, S, 16); B(d.franja === d.techo ? d.base : d.franja, 0, 740, S, 16);
-        const tc = d.techo === '#c8282a' ? '#f4f3ee' : '#c8282a'; g.save(); g.translate(735, 634); g.rotate(Math.PI / 2); txt(line === 'AERO' ? 'AERO' : line, 0, ramal ? -30 : 0, 118, line === 'AERO' ? '#1d4e8f' : tc, 'center', 212); if (ramal) txt(ramal, 0, 66, 78, '#22262c'); g.restore();
+        const tc = d.techo === '#f4f3ee' || d.techo === '#e8e8e4' ? '#c8282a' : '#f4f3ee'; g.save(); g.translate(735, 634); g.rotate(Math.PI / 2); txt(line === 'AERO' ? 'AERO' : line, 0, ramal ? -30 : 0, 118, line === 'AERO' ? '#1d4e8f' : tc, 'center', 212); if (ramal) txt(ramal, 0, 66, 78, tc === '#f4f3ee' ? '#f0c23a' : '#22262c'); g.restore();
       }
-      { const [x, y, w, h] = HOJA.frente; if (!noche) { B(d.base, x, y, w, h); B(d.franja === d.base ? d.extra : d.franja, x, y + 158, w, 22); B('#15181d', x + 6, y + 8, w - 12, 136, 16); }
+      { const [x, y, w, h] = HOJA.frente; if (!noche) { B(d.frente || d.base, x, y, w, h); B(d.franja === (d.frente || d.base) ? d.extra : d.franja, x, y + 158, w, 22); B('#15181d', x + 6, y + 8, w - 12, 136, 16); }
         if (!noche) { vidrio(x + 16, y + 46, w - 32, 92, 10); B('#0b0c0e', x + 18, y + 14, w - 36, 32, 4); g.strokeStyle = '#0c0e10'; g.lineWidth = 3; for (const s of [70, 150]) { g.beginPath(); g.moveTo(x + s, y + 138); g.lineTo(x + s + 46, y + 80); g.stroke(); } }
         txt(nom, x + 24, y + 31, 28, LUZ, 'left', 76); txt(a, x + w - 24, y + 31, 20, LUZ, 'right', 128);
         for (const s of [16, w - 66]) { if (!noche) B('#2a2d32', x + s - 4, y + 186, 58, 34, 10); B('#fff6d8', x + s, y + 190, 50, 26, 8); }
         if (!noche) { B('#1b1e22', x + 86, y + 192, w - 172, 20, 5); B('#f4f3ee', x + 100, y + 224, 62, 18, 2); txt('CHP 104', x + 131, y + 234, 14, '#1b1e22'); } }
-      { const [x, y, w, h] = HOJA.cola; if (!noche) { B(d.base, x, y, w, h); B(d.franja === d.base ? d.extra : d.franja, x, y + 120, w, 70); B('#15181d', x + 28, y + 26, w - 56, 78, 10); }
+      { const [x, y, w, h] = HOJA.cola; if (!noche) { B(d.cola || d.base, x, y, w, h); B(d.cola ? d.base : d.franja === d.base ? d.extra : d.franja, x, y + 120, w, 70); B('#15181d', x + 28, y + 26, w - 56, 78, 10); }
         vidrio(x + 34, y + 32, w - 68, 66, 6); if (!noche) { B('#0b0c0e', x + 84, y + 6, w - 168, 24, 4); for (let i = 0; i < 6; i++) B('rgba(0,0,0,.4)', x + 60, y + 134 + i * 9, w - 120, 4); } txt(nom, x + w / 2, y + 19, 22, LUZ, 'center', 88);
         for (const s of [8, w - 30]) { B(noche ? '#a01010' : '#d82020', x + s, y + 126, 22, 44, 5); if (!noche) { B('#ff9a20', x + s, y + 172, 22, 16, 4); B('#f0f0ea', x + s, y + 190, 22, 12, 3); } } }
       if (!noche) { B(d.base, 545, 785, 90, 90); B('#17171b', 636, 785, 70, 90); B('#c4c8cb', 855, 785, 90, 90); B('#17171b', 712, 772, 136, 136); g.translate(780, 840); for (const [r, k] of [[42, '#8e949a'], [36, '#d6dade'], [15, '#6a7076'], [9, '#c8282a']]) { g.fillStyle = k; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); } g.fillStyle = '#2a2d32'; for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(Math.cos(i * 0.785) * 26, Math.sin(i * 0.785) * 26, 4, 0, 7); g.fill(); } }
@@ -243,5 +360,5 @@
     part(-3.6, y - 12.6, 6.6, 5.6, 0.7, 9.2, colOf('#e8c030')); part(-3.6, y - 12.7, 6.6, 4.8, 0.9, 8.2, B, noche > 0.3 ? 1.25 : 1); // chupete con el mapa del recorrido
     if (noche > 0.12) halo(p.x - p.ux * 3.6 + p.uy * y, p.y - p.uy * 3.6 - p.ux * y, 12, 9, colOf('#ffe3b4'), 0.5 * noche);
   }
-  window.COLECTIVOS = { DISENO, diseno, nombre, PARADAS, paradas, paraEn, modelo, dibujarParada, cartel };
+  window.COLECTIVOS = { DISENO, viaje, diseno, nombre, PARADAS, paradas, paraEn, modelo, dibujarParada, cartel };
 })();

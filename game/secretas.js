@@ -83,7 +83,7 @@
       lento -= dt; if (lento > 0) return; lento = 0.3;
       for (const l of L) { if (!l.p) continue; const d = d2(o.x, o.y, l.at[0], l.at[1]); if (d < 850 * 850) { poner(l.p); if (!S.hecha[l.id]) poner(l.sig); else sacar(l.sig); } else { sacar(l.p); sacar(l.sig); continue; }
         if (d < 260 * 260) { l.p.a = Math.atan2(o.y - l.p.y, o.x - l.p.x); l.dice -= 0.3; if (l.dice <= 0) { l.dice = 6 + Math.random() * 4; VI.say(l.p, pick(l.voz), 3.4); } if (!S.vista[l.id] && VI.libre()) ver(l); }
-        if (d < 46 * 46 && !P.car && aviso <= 0 && VI.libre()) { aviso = 5; C.showMsg('ENTER: ' + l.name.toUpperCase(), 2.4); } }
+        if (d < 46 * 46 && !P.car && !P.bus && aviso <= 0 && VI.libre()) { aviso = 5; C.showMsg('ENTER: ' + l.name.toUpperCase(), 2.4); } }
     });
     // ------------------------------------------------------------ cuaderno
     const libro = () => '<h3>SECRETAS · ' + nHechas() + '/' + L.length + '</h3>' + L.map(l => '<div class="l' + (S.hecha[l.id] ? '' : ' no') + '"><b>' + (S.vista[l.id] || (l.play && !l.at) ? l.name : '???') + (S.hecha[l.id] ? ' ✓' : '') + '</b>' + (S.hecha[l.id] ? (l.id === 'caminante' ? 'Lo saludaste ' + S.saludos + (S.saludos === 1 ? ' vez.' : ' veces.') : S.mejor[l.id] ? 'Mejor tiempo: ' + tiempo(S.mejor[l.id]) + '.' : 'Hecha.') : l.pista + (l.play && !l.at ? ' Por ahora se juega desde Minijuegos.' : '')) + '</div>').join('') + (C.pool ? '<h3>POOL EN EL CRASH</h3><div class="l">' + C.pool.RIV.map((r, i) => (VI.S.pool || 0) > i ? '✓ ' + r[0] : i === C.pool.nivel ? 'Ahora: <b style="display:inline">' + r[0] + '</b>' : '???').join(' · ') + '</div>' : '');

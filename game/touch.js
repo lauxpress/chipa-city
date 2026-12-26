@@ -64,7 +64,7 @@
   body.tc-on #credit { left: 8px; transform: none; max-width: 46vw; font-size: 8px; text-align: left; }
   body.tc-on #baresand { left: 10px; bottom: auto; top: 102px; }
   body.tc-on #baresand img { height: 18px; }
-  body.tc-on #m-prompt, body.tc-on #m-sub, body.tc-on #m-dlg { bottom: 222px; left: 10px; right: 10px; }
+  body.tc-on #m-prompt, body.tc-on #bondi, body.tc-on #m-sub, body.tc-on #m-dlg { bottom: 222px; left: 10px; right: 10px; }
   /* escenas 3D: los carteles se corren para no quedar debajo de los controles, y la ayuda de teclado no hace falta */
   body.tc-3d .cs3d-keys { display: none; }
   body.tc-3d .cs3d-mini { top: 76px !important; bottom: auto !important; width: 96px !important; height: 96px !important; }
@@ -83,7 +83,7 @@
     .tc-b.sm { width: 44px; height: 38px; font-size: 9px; }
     body.tc-on #minimap { top: 120px; right: 12px; width: 80px; height: 80px; }
     body.tc-on #m-hud { top: 56px; left: auto; right: 134px; max-width: calc(100vw - 390px); }
-    body.tc-on #m-prompt, body.tc-on #m-sub, body.tc-on #m-dlg { bottom: 104px; left: 170px; right: 230px; }
+    body.tc-on #m-prompt, body.tc-on #bondi, body.tc-on #m-sub, body.tc-on #m-dlg { bottom: 104px; left: 170px; right: 230px; }
     body.tc-on #weapon { left: 12px; transform: none; bottom: 150px; } body.tc-on #speed { left: 130px; transform: none; bottom: 150px; }
     #tc-toggle { left: 104px; top: 101px; }
   }`;
@@ -135,9 +135,10 @@
   // escena 3D abierta (scenes.js): opciones que declaró al registrarse; `touch` cambia los botones y `correr` usa el stick a fondo como SHIFT
   function escena() { const s = window.__scenesCur; return s && !s._closed && window.Chipa && Chipa.modal ? s.def || {} : null; }
   const inCar = () => !!(window.Chipa && Chipa.player && Chipa.player.car);
+  const enBondi = () => !!(window.Chipa && Chipa.player && Chipa.player.bus);
   const vuela = () => !!(inCar() && Chipa.player.car.fly), enAire = () => vuela() && Chipa.player.car.z > 0.5;
   const LAYOUTS = {
-    world: { big: [['Space', () => vuela() ? 'SUBIR' : inCar() ? 'FRENO' : 'TIRO'], ['Enter', () => enAire() ? 'SALTAR' : inCar() ? 'BAJARSE' : 'ENTRAR']],
+    world: { big: [['Space', () => vuela() ? 'SUBIR' : enBondi() ? 'RÁPIDO' : inCar() ? 'FRENO' : 'TIRO'], ['Enter', () => enAire() ? 'SALTAR' : enBondi() ? 'TIMBRE' : inCar() ? 'BAJARSE' : 'ENTRAR']],
              small: [['Tab', 'MISIÓN'], ['KeyM', 'MAPA'], ['KeyQ', () => vuela() ? 'BAJAR' : 'ARMA-'], ['KeyE', 'ARMA+'], ['Escape', 'MENÚ'],
              // vida.js: T empieza/deja una changa, G abre el cuaderno (solo en el modo normal)
              ['KeyT', 'CHANGA', 'vida'], ['KeyG', 'CUADERNO', 'vida'],
