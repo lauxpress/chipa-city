@@ -1254,7 +1254,6 @@ window.createRender3D = function (G) {
   }
   const C_TYRE = colOf('#17171c'), C_GLASS = colOf('#22344e'), C_DARK = colOf('#2a2a30'), C_HEAD = colOf('#fff3b0'), C_TAIL = colOf('#e03030'),
     C_WHITE = colOf('#f2f2ee'), C_BLUE = colOf('#2050c0'), C_RED = colOf('#ff2a2a'), C_SIREN = colOf('#3a70ff'), C_GOLD = colOf('#f0c020'), C_EYE = colOf('#1a1a22'), C_GUN = colOf('#1a1a1a');
-  const BUS_DESIGN = { 104: ['#c8282a', '#f2f2ee'], 105: ['#f2f2ee', '#c8282a'], 108: ['#c8282a', '#c8282a'], 109: ['#f2f2ee', '#d02a2a'] };
   const HELMETS = ['#2a2a2a', '#c83c3c', '#3c6cc8', '#e8e8e8', '#f0c020'].map(colOf);
   const avgCache = new WeakMap();
   function avgColor(cvs) { // color medio de un sprite (para los vehículos de misión que traen su propio dibujo)
@@ -1280,12 +1279,14 @@ window.createRender3D = function (G) {
   function halo(x, y, z, r, col, k) { if (haloK >= HALON || k <= 0.01) return; mH.compose(vP.set(x, -y, z), qCam, vS.set(r * 2, r * 2, 1)); haloMesh.setMatrixAt(haloK, mH); haloMesh.setColorAt(haloK++, cTmp.copy(col).multiplyScalar(k)); }
   const C_POLE = colOf('#5d646e'), C_YEL = colOf('#e0b428'), C_LAMP = colOf('#fff0cc'), C_LAMPOFF = colOf('#c9cbc8'), C_BLACK = colOf('#24262b'),
     C_SODIO = colOf('#ffb45c'), C_LED = colOf('#ffe3b4'), SEMA = [colOf('#30e060'), colOf('#ffb020'), colOf('#ff3020')], qF = new T.Quaternion(), axF = new T.Vector3();
+  const buses = window.COLECTIVOS.modelo(T, scene, { smooth, smoothK: matchMedia('(pointer: coarse)').matches ? 0.5 : 1 }), UTIL_PARADA = { part, colOf, halo, noche: 0 };
   // columnas de alumbrado y semáforos. Local: x = hacia dónde va el brazo. Al voltearlas caen para el lado del golpe.
   function drawPole(p) {
     qE.setFromAxisAngle(AX_Z, -Math.atan2(p.uy, p.ux));
     if (p.down) { const e = 1 - (1 - p.fall) * (1 - p.fall); qF.setFromAxisAngle(axF.set(Math.sin(p.fa), Math.cos(p.fa), 0), Math.min(1, e) * 1.5); qE.premultiply(qF); }
     mE.compose(vP.set(p.x, -p.y, 0), qE, ONE); eDark = 1;
     const on = nightK > 0.12 && !p.down, K = nightK;
+    if (p.kind === 'parada') { UTIL_PARADA.noche = K; window.COLECTIVOS.dibujarParada(p, UTIL_PARADA); return; }
     if (p.kind === 'semaforo') {
       const A = p.arm; part(0, 0, 13.5, 1.5, 1.5, 27, C_YEL); part(A / 2, 0, 26.4, A, 1.1, 1.1, C_YEL, 0.92);
       const st = p.down ? -1 : G.lightState(p.L, p.axis);
@@ -1316,7 +1317,7 @@ window.createRender3D = function (G) {
     part(12.5, 0, 29.3, 5.6, 2.7, 1.1, C_POLE, 1.15); part(12.6, 0, 28.6, 4.4, 2, 0.5, on ? C_LAMP : C_LAMPOFF, on ? 1 + K * 0.7 : 1);
     if (on) { halo(p.x + p.ux * 12.6, p.y + p.uy * 12.6, 28.2, 9, C_LED, 0.55 * K); addLight(p.x + p.ux * 15, p.y + p.uy * 15, 0, 108, 2.15, 1.6, 1.0, 0, p.ux, p.uy, 1, 28); }
   }
-  // devuelve true si arriba del auto hay que pegar el sprite original (colectivos y vehículos de misión)
+  // devuelve true si arriba del auto hay que pegar el sprite original (vehículos de misión)
   function drawCar(c, flash, isPlayer) {
     const L = c.l, W = c.w, z = c.z || 0, t = c.type;
     if (c.fly) { drawAvion(c); return 0; }
@@ -1333,13 +1334,7 @@ window.createRender3D = function (G) {
         part(L * 0.14, 0, 9.3, 0.4, 2.2, 1, C_GLASS);
       }
     } else if (t === 'bus') {
-      const d = BUS_DESIGN[c.line] || BUS_DESIGN[104], b = c.wreck ? body : colOf(d[0]);
-      wheels(L * 1.15, W, 3.6, 5);
-      part(0, 0, 5.6, L, W, 8, b); part(0, 0, 7.2, L * 0.93, W + 0.2, 2.6, C_GLASS);
-      part(L / 2 + 0.05, 0, 6.6, 0.4, W * 0.86, 3.6, C_GLASS); part(0, 0, 2.6, L + 0.4, W + 0.3, 1, colOf(d[1]));
-      part(L / 2 + 0.1, W * 0.32, 2.9, 0.5, 2, 1, C_HEAD); part(L / 2 + 0.1, -W * 0.32, 2.9, 0.5, 2, 1, C_HEAD);
-      part(-L / 2 - 0.1, W * 0.32, 3.2, 0.5, 2, 1, C_TAIL); part(-L / 2 - 0.1, -W * 0.32, 3.2, 0.5, 2, 1, C_TAIL);
-      roofSprite = 9.75;
+      buses.poner(c, nightK);
     } else if (c.custom && t !== 'remis' && t !== 'police') { // camión genérico con el dibujo de la misión en el techo
       const col = c.wreck ? body : avgColor(c.spr), hgt = L > 30 ? 8.5 : 6.5;
       wheels(L, W, 3.2, 4);
@@ -1541,7 +1536,7 @@ window.createRender3D = function (G) {
     order.sort((a, b) => a[2] - b[2]);
     for (const [x, y] of order) getBlock(x, y);
     // autos y peatones
-    sprites.reset(); shadows.reset(); casters.reset(); boxK = 0; haloK = 0; nLights = 0;
+    sprites.reset(); shadows.reset(); casters.reset(); boxK = 0; haloK = 0; nLights = 0; buses.empezar();
     const vis = (x, y) => x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
     const flash = (G.frameNo() >> 3) & 1;
     for (const c of G.cars) {
@@ -1565,7 +1560,7 @@ window.createRender3D = function (G) {
       const o2 = sprites.get(sprMat(img)); o2.position.set(p.x, -p.y, (p.z || 0) + img.height * 0.5 * 0.86 + 0.4);
       o2.quaternion.copy(qParado); o2.scale.set(img.width, img.height, 1);
     }
-    if (!player.car && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para, false);
+    if (!player.car && !player.bus && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para, false);
     if (player.para) drawParacaidas(player);
     for (const m of ESTAND) if (m) m.visible = false;
     if (window.CORSOS && window.CORSOS.dibujar && window.ZONAS && window.ZONAS.corso) window.CORSOS.dibujar(COMP(vis, vcx, vcy, Math.max(gw, gh) / 2));

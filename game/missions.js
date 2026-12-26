@@ -593,6 +593,7 @@ function boot() {
     }
   }
   function nearGiver() {
+    if (C.player.bus) return null; // arriba del colectivo no se habla con nadie
     const p = C.player.car || C.player, lim = C.player.car ? 34 : 24;
     let best = null, bd = lim * lim;
     for (const g of givers.values()) { const dd = d2(g.x, g.y, p.x, p.y); if (dd < bd) { bd = dd; best = g; } }
@@ -925,7 +926,7 @@ function boot() {
     return waitTick(run, () => {
       const P = C.player;
       if (mode === 'vehicle' && !inVehicle(run)) return false;
-      if (mode === 'foot' && P.car) { if (d2(P.x, P.y, x, y) < (r * 3) ** 2) run.override = { hint: 'Bajate del auto (ENTER) y seguí a pie' }; return false; }
+      if (mode === 'foot' && (P.car || P.bus)) { if (d2(P.x, P.y, x, y) < (r * 3) ** 2) run.override = { hint: 'Bajate del auto (ENTER) y seguí a pie' }; return false; }
       return d2(P.x, P.y, x, y) < r * r;
     });
   };
@@ -1197,12 +1198,12 @@ function boot() {
     return waitTick(run, () => {
       const P = C.player;
       if (mode === 'vehicle' && !inVehicle(run)) return false;
-      if (mode === 'foot' && P.car) run.override = { hint: 'Esto se junta a pie: bajate (ENTER)' };
+      if (mode === 'foot' && (P.car || P.bus)) run.override = { hint: 'Esto se junta a pie: bajate (ENTER)' };
       let near = null, bd = Infinity;
       for (const it of items) {
         if (it.got) continue;
         const dd = d2(P.x, P.y, it.x, it.y); if (dd < bd) { bd = dd; near = it; }
-        const okMode = mode === 'any' || (mode === 'foot' ? !P.car : !!P.car);
+        const okMode = mode === 'any' || (mode === 'foot' ? !P.car && !P.bus : !!P.car);
         if (dd < r * r && okMode) {
           it.got = true; rUnprop(run, it.p); rUnmark(run, it.mk);
           C.sfx.blip(760, 0.1, 0.12);

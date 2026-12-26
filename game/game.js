@@ -784,6 +784,7 @@ function buildPoles() {
       }
     }
   });
+  BUS.paradas({ graph: { nx, ny, ea, edx, edy, elen }, edgeProf, lanePoint, stopDist, add, hash, esVereda: (x, y) => tileAtPx(x, y) === T_SIDE, esCantero: (x, y) => tileAtPx(x, y) === T_MEDIAN, maneja: (x, y) => DRIVEABLE[tileAtPx(x, y)], solido: solidPx, ocupado: (x, y, r) => near(x, y, r), enPuente: e => !!EDGE_BRIDGE[e] });
 }
 // árboles de cada chunk [x, y, radio, tipo, azar, cazuela] (ver arbolDuro para cuáles frenan al auto): no crecen sobre el puente, dentro de un edificio ni encima de un farol
 // Solo frenan al auto los árboles de tronco grueso y las palmeras; a los chicos se los pasa por encima (render3d.js les dibuja el tronco fino)
@@ -1500,7 +1501,7 @@ function carSprite(type, color, wreck = false, flash = false) {
 const GLYPH = { // letras y números de 3x5 para pintar en los techos
   0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001',
   5: '111100111001111', 6: '111100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001111',
-  A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', Z: '111001010100111',
+  A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', P: '110101110100100', Z: '111001010100111',
 };
 function paintText(g, text, x, y, col) {
   g.fillStyle = col;
@@ -1530,31 +1531,26 @@ function motoSprite(color, wreck) {
     g.fillStyle = pick(['#2a2a2a', '#c83c3c', '#3c6cc8', '#e8e8e8']); g.fillRect(1, 5, 3, 3); g.fillStyle = '#5a7090'; g.fillRect(2, 5, 1, 1); } // casco
   return c;
 }
-// colectivos rojos y blancos, un diseño por línea, con número y ramal en el techo
-const BUS_DESIGN = {
-  104: { body: '#c8282a', roof: '#f2f2ee', accent: '#f2f2ee' },
-  105: { body: '#f2f2ee', roof: '#f2f2ee', accent: '#c8282a' },
-  108: { body: '#c8282a', roof: '#c8282a', accent: '#f2f2ee' },
-  109: { body: '#f2f2ee', roof: '#e8e8e4', accent: '#d02a2a' },
-};
+// colectivos: un diseño por línea (colectivos.js), con número y ramal en el techo; este dibujo es el del modo plano
+const BUS = window.COLECTIVOS;
 function busSprite(line, ramal, wreck) {
   const key = 'bus' + line + ramal + wreck; if (sprCache.has(key)) return sprCache.get(key);
-  const w = 14, l = 58, [c, g] = canvas(w, l), d = BUS_DESIGN[line] || BUS_DESIGN[104];
+  const w = 14, l = 58, [c, g] = canvas(w, l), D = BUS.diseno(line), d = { body: D.base, roof: D.techo, accent: D.franja };
   const body = wreck ? '#34302e' : d.body;
   g.fillStyle = shade(body, -0.45); g.fillRect(0, 1, w, l - 2); g.fillRect(1, 0, w - 2, l);
   g.fillStyle = body; g.fillRect(1, 1, w - 2, l - 2);
   if (!wreck) {
     g.fillStyle = d.roof; g.fillRect(2, 4, w - 4, l - 8);                             // techo
     g.fillStyle = d.accent;
-    if (line == 105) { g.fillRect(1, 1, w - 2, 5); g.fillRect(1, l - 6, w - 2, 5); g.fillRect(1, 20, w - 2, 2); }
-    else if (line == 108) { for (let y = 0; y < 14; y++) g.fillRect(1, l - 18 + y, Math.min(w - 2, y + 1), 1); }
-    else if (line == 109) { g.fillRect(3, 4, 2, l - 8); g.fillRect(w - 5, 4, 2, l - 8); }
+    if (D.dibujo === 'ola') { g.fillRect(1, 1, w - 2, 5); g.fillRect(1, l - 6, w - 2, 5); g.fillRect(1, 20, w - 2, 2); }
+    else if (D.dibujo === 'diagonal') { for (let y = 0; y < 14; y++) g.fillRect(1, l - 18 + y, Math.min(w - 2, y + 1), 1); }
+    else if (d.body === '#f4f3ee') { g.fillRect(3, 4, 2, l - 8); g.fillRect(w - 5, 4, 2, l - 8); }
     else { g.fillRect(1, l - 10, w - 2, 2); g.fillRect(1, 9, w - 2, 1); }
     g.fillStyle = '#24304a'; g.fillRect(2, 1, w - 4, 3);                              // parabrisas
     for (let y = 8; y < l - 6; y += 5) { g.fillRect(0, y, 1, 3); g.fillRect(w - 1, y, 1, 3); } // ventanillas
     g.fillStyle = '#9aa0a8'; g.fillRect(4, l - 16, 6, 6); g.fillStyle = '#7a8088'; g.fillRect(5, l - 15, 4, 4); // aire acondicionado
     g.fillStyle = '#ffffff'; g.fillRect(1, 24, w - 2, 15);                             // cartel del techo
-    paintText(g, line, 1, 26, '#c8282a'); paintText(g, ramal, 5, 32, '#1a1a1a');
+    paintText(g, line === 'AERO' ? 'AE' : line, line === 'AERO' ? 3 : 1, 26, '#c8282a'); paintText(g, ramal, 5, 32, '#1a1a1a');
     g.fillStyle = '#fff3b0'; g.fillRect(1, 0, 2, 1); g.fillRect(w - 3, 0, 2, 1);
     g.fillStyle = '#e03030'; g.fillRect(1, l - 1, 2, 1); g.fillRect(w - 3, l - 1, 2, 1);
   }
@@ -1873,7 +1869,7 @@ function explode(c) {
       damageCar(o, 65);
     }
   }
-  if (player.car === c) killPlayer();
+  if (player.car === c || player.bus === c) killPlayer();
   else if (!player.car && !player.dead && dist2(player.x, player.y, c.x, c.y) < 44 * 44) herir(85 * (1 - Math.sqrt(dist2(player.x, player.y, c.x, c.y)) / 60));
   alertPeds(c.x, c.y, 260);
 }
@@ -2154,7 +2150,7 @@ function lookAhead(c) {
     }
   }
   const who = (p, r) => { const dx = p.x - c.x, dy = p.y - c.y, lon = dx * fx + dy * fy; if (lon > 0 && lon < reach && Math.abs(-dx * fy + dy * fx) < hw + r && sameLevel(p, c)) put(lon - hl - 4, 0, p); };
-  if (!player.car && !player.dead) who(player, 5);
+  if (!player.car && !player.bus && !player.dead) who(player, 5);
   for (const p of peds) if (!p.dead && Math.abs(p.x - c.x) < reach && Math.abs(p.y - c.y) < reach) who(p, 4);
 }
 function honk(c) { if ((c.honkT || 0) > simT) return; c.honkT = simT + rand(3, 7); sfxAt(c.x, c.y, v => { sfx.blip(390, 0.16, 0.1 * v); sfx.blip(490, 0.16, 0.08 * v); }); }
@@ -2181,12 +2177,17 @@ function updateAI(c, dt) {
   const remain = elen[c.e] - c.s, v = eb[c.e];
   // frena antes de doblar
   if (c.nextE >= 0 && remain < 60) { const d = Math.abs(angDiff(Math.atan2(edy[c.nextE], edx[c.nextE]), Math.atan2(edy[c.e], edx[c.e]))); if (d > 0.5) vmax = Math.min(vmax, d > 1.2 ? 32 : 42); }
-  // los colectivos paran cada tanto
+  // los colectivos frenan en las paradas de su línea
   if (c.isBus) {
     // la dársena del Puerto es parada obligada
     if (LUG && !(c.stopT > 0) && simT > (c.termT || 0) && Math.abs(c.x - LUG.terminal.x) < 150 && dist2(c.x, c.y, LUG.terminal.x, LUG.terminal.y) < 130 * 130) { c.termT = simT + 60; c.stopT = 5; }
+    if (c.enParada !== undefined && c.enParada !== c.e) c.enParada = undefined;
+    const q = c.mission || c.enParada === c.e ? null : BUS.paraEn(c, c.e);
     if (c.stopT > 0) { c.stopT -= dt; vmax = 0; }
-    else if ((c.stopIn -= dt) <= 0 && remain > 90) { c.stopIn = rand(18, 32); c.stopT = rand(2.5, 4); }
+    else if (q && c.s < q.s + 4 && q.s - c.s < 90) {
+      const d = q.s - c.s; vmax = Math.min(vmax, 7 + Math.sqrt(Math.max(0, d) * 105));
+      if (d < 3) { c.enParada = c.e; c.stopT = rand(2.5, 4.5); vmax = 0; if (window.Chipa.colectivoParado) window.Chipa.colectivoParado(q, c); }
+    }
   }
   // cruce: semáforo o primero que llega; no se mete si del otro lado está tapado
   let hold = 1e9; const sd = stopDist(c.e);
@@ -2259,18 +2260,38 @@ function busNextLeg(c) {
   c.dir = other.dir; c.route = [...link, ...other.edges]; c.ri = 0; c.e = c.route[0]; c.nextE = pickNext(c);
   return true;
 }
-function spawnBuses() {
-  for (const r of ROUTES) {
-    const n = r.edges.length > 60 ? 2 : 1;
-    for (let k = 0; k < n; k++) {
-      let ri, e, c, x, y, tries = 0;
-      do { ri = Math.floor(rand(r.edges.length)); e = r.edges[ri]; laneInfo(e); c = { e, s: rand(elen[e]), lane: 1 }; [x, y] = lanePoint(e, c.s, 1); }
-      while (++tries < 30 && cars.some(o => dist2(o.x, o.y, x, y) < (o.isBus ? 110 * 110 : 48 * 48)));
-      const bus = makeCar(x, y, Math.atan2(edy[e], edx[e]), { type: 'bus', color: '#c8282a', mode: 'ai', npc: true, spr: busSprite(r.line, r.ramal, false) });
-      Object.assign(bus, { e, s: c.s, lane: 1, spd: 30, maxSpd: rand(50, 62), isBus: true, line: r.line, ramal: r.ramal, dir: r.dir,
-        route: r.edges, ri, stopIn: rand(5, 25), stopT: 0 });
-    }
+function spawnBus(r) {
+  let ri, e, s, x, y, tries = 0;
+  do { ri = Math.floor(rand(r.edges.length)); e = r.edges[ri]; laneInfo(e); s = rand(elen[e]); [x, y] = lanePoint(e, s, 1); }
+  while (++tries < 30 && (cars.some(o => dist2(o.x, o.y, x, y) < (o.isBus ? 110 * 110 : 48 * 48)) || state === 'play' && dist2(x, y, cam.x, cam.y) < 1500 * 1500));
+  const bus = makeCar(x, y, Math.atan2(edy[e], edx[e]), { type: 'bus', color: BUS.diseno(r.line).base, mode: 'ai', npc: true, spr: busSprite(r.line, r.ramal, false) });
+  Object.assign(bus, { e, s, lane: 1, spd: 30, maxSpd: rand(50, 62), isBus: true, line: r.line, ramal: r.ramal, dir: r.dir, route: r.edges, ri, stopT: 0 });
+  nivelar(bus, e);
+}
+// uno cada ~6 km de recorrido
+const busesDe = r => { let L = 0; for (const e of r.edges) L += elen[e]; return Math.max(1, Math.round(L * (MD.tileMeters || 2.25) / TS / 6000)); };
+function spawnBuses() { for (const r of ROUTES) for (let k = busesDe(r); k > 0; k--) spawnBus(r); }
+// repone, lejos de la vista, los que el jugador se llevó o destruyó
+function reponerBuses() {
+  const hay = new Map(); for (const c of cars) if (c.isBus && c.mode === 'ai' && c.route) { const k = c.line + c.ramal; hay.set(k, (hay.get(k) || 0) + 1); }
+  for (const r of ROUTES) if (r.dir === 'IDA') { const v = ROUTES.find(q => q.line === r.line && q.ramal === r.ramal && q.dir !== 'IDA'), n = busesDe(r) + (v ? busesDe(v) : 0); if ((hay.get(r.line + r.ramal) || 0) < n) spawnBus(r); }
+}
+// lejos del jugador no hace falta manejar: avanza por el recorrido a velocidad de paseo
+function busLejos(c, dt) {
+  c.s += 38 * dt; c.spd = 38; c.stopT = 0; c.res = -1; c.dodge = 0; c.stuck = 0;
+  while (c.s >= elen[c.e]) {
+    c.s -= elen[c.e];
+    if (c.nextE === undefined) c.nextE = pickNext(c);
+    if (c.nextE < 0) { if (!busNextLeg(c)) { c.remove = true; return; } } else { c.e = c.nextE; c.ri++; c.nextE = pickNext(c); }
   }
+  [c.x, c.y] = lanePoint(c.e, c.s, c.lane); c.a = Math.atan2(edy[c.e], edx[c.e]); c.vx = edx[c.e] * c.spd; c.vy = edy[c.e] * c.spd;
+}
+// acomoda un colectivo en un punto de su recorrido, si nadie lo ve y el carril está libre
+function ponerBus(c, r, ri, s) {
+  const e = r.edges[ri], [x, y] = lanePoint(e, s, 1);
+  if (c === player.bus || c.mission || visible(c.x, c.y, 90) || visible(x, y, 90) || cars.some(o => o !== c && dist2(o.x, o.y, x, y) < 80 * 80)) return false;
+  Object.assign(c, { x, y, a: Math.atan2(edy[e], edx[e]), e, s, lane: 1, ri, route: r.edges, dir: r.dir, spd: 38, vx: 0, vy: 0, stopT: 0, dodge: 0, stuck: 0, res: -1, enParada: undefined, orbE: -1 });
+  c.nextE = pickNext(c); nivelar(c, e); return true;
 }
 function visible(x, y, m = 40) {
   if (view.gw) return Math.abs(x - view.cx) < view.gw / 2 + m && Math.abs(y - view.cy) < view.gh / 2 + m; // 3D: rectángulo que ve la cámara inclinada
@@ -2301,7 +2322,10 @@ function spawnAI() {
 const PARKED = new Map(), PKC = 768;
 function parkCars() {
   const r = rng(1234), busy = new Set(); for (const q of ROUTES) for (const e of q.edges) busy.add(e); // no se estaciona sobre el recorrido de un colectivo
-  const put = (x, y, a) => { const k = Math.floor(y / PKC) * 4096 + Math.floor(x / PKC); let l = PARKED.get(k); if (!l) PARKED.set(k, l = []); l.push({ x, y, a, type: randomType(false), color: pick(CAR_COLORS), car: null, gone: false }); };
+  // ni pisando el carril por el que pasa, aunque sea desde la colectora o la calle de al lado
+  const carril = new Set(), CEL = 8; for (const e of busy) { laneInfo(e); for (let t = 0; t < elen[e]; t += 7) { const [x, y] = lanePoint(e, t, 1); carril.add(Math.floor(y / CEL) * 65536 * 4 + Math.floor(x / CEL)); } }
+  const pisa = (x, y) => { for (let j = -14; j <= 14; j += 7) for (let i = -14; i <= 14; i += 7) if (i * i + j * j <= 200 && carril.has(Math.floor((y + j) / CEL) * 65536 * 4 + Math.floor((x + i) / CEL))) return true; return false; };
+  const put = (x, y, a) => { if (pisa(x, y)) return; const k = Math.floor(y / PKC) * 4096 + Math.floor(x / PKC); let l = PARKED.get(k); if (!l) PARKED.set(k, l = []); l.push({ x, y, a, type: randomType(false), color: pick(CAR_COLORS), car: null, gone: false }); };
   for (const e of DRIVE_EDGES) {
     const av = AVE.get(e);
     if (av && av[1] > av[0] * 1.3) { // colectora: se estaciona en fila del lado de las casas
@@ -2416,7 +2440,7 @@ function carHitsPeople(c) {
   const fx = Math.cos(c.a), fy = Math.sin(c.a);
   const inside = (x, y) => { const dx = x - c.x, dy = y - c.y, lx = dx * fx + dy * fy, ly = -dx * fy + dy * fx; return Math.abs(lx) < c.l / 2 + 2 && Math.abs(ly) < c.w / 2 + 2; };
   for (const p of peds) if (!p.dead && lvl(p) && dist2(p.x, p.y, c.x, c.y) < 400 && inside(p.x, p.y)) { killPed(p, c === player.car); alertPeds(p.x, p.y, 120); }
-  if (!player.car && !player.dead && lvl(player) && sp > 60 && dist2(player.x, player.y, c.x, c.y) < 400 && inside(player.x, player.y) && simT > (player.golpeT || 0)) { player.golpeT = simT + 1.2; herir(clamp(sp * 0.4, 25, 60)); }
+  if (!player.car && !player.bus && !player.dead && lvl(player) && sp > 60 && dist2(player.x, player.y, c.x, c.y) < 400 && inside(player.x, player.y) && simT > (player.golpeT || 0)) { player.golpeT = simT + 1.2; herir(clamp(sp * 0.4, 25, 60)); }
 }
 
 // ============================================================ ARMAS Y PARTÍCULAS
@@ -2472,7 +2496,7 @@ function updateBullets(dt) {
       if (solidPx(b.x, b.y) && !enAlto(b.owner === 'player' ? player : b.owner)) { sparks(b.x - b.vx * 0.005, b.y - b.vy * 0.005, 3); b.life = 0; break; }
       for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < 25) { killPed(p, b.owner === 'player'); b.life = 0; break; }
       if (b.life <= 0) break;
-      if (b.owner !== 'player' && !player.car && !player.dead && dist2(player.x, player.y, b.x, b.y) < 25) {
+      if (b.owner !== 'player' && !player.car && !player.bus && !player.dead && dist2(player.x, player.y, b.x, b.y) < 25) {
         b.life = 0; herir(b.dmg);
         break;
       }
@@ -2662,7 +2686,7 @@ function spawnCop(lv) {
 function bust() {
   if (player.dead) return;
   if (player.car) { const c = player.car; c.mode = 'phys'; player.x = c.x + Math.sin(c.a) * 12; player.y = c.y - Math.cos(c.a) * 12; player.car = null; }
-  player.dead = true; player.busted = true; player.deadT = 3;
+  player.bus = null; player.dead = true; player.busted = true; player.deadT = 3;
   showMsg('¡TE AGARRÓ LA CANA!', 3, true);
   sfx.engine(false, 0, false); sfx.blip(180, 0.5, 0.2);
 }
@@ -2700,7 +2724,7 @@ function updatePolice(dt) {
 // ============================================================ JUGADOR
 function killPlayer() {
   if (player.dead) return;
-  player.dead = true; player.deadT = 3.5;
+  player.bus = null; player.dead = true; player.deadT = 3.5;
   if (player.car) { const c = player.car; player.x = c.x; player.y = c.y; player.car = null; }
   splat(player.x, player.y, 26);
   player.busted = false;
@@ -2720,7 +2744,7 @@ function reviveSpots() {
 }
 function respawn() {
   const b = player.busted, at = reviveSpots()[b ? 'comisaria' : 'hospital'].reduce((m, q) => !m || dist2(q.x, q.y, player.x, player.y) < dist2(m.x, m.y, player.x, player.y) ? q : m, null);
-  player.dead = false; player.hp = 100; player.car = null; player.x = at.x; player.y = at.y; player.z = 0; player.para = null; player.onBridge = player.arriba = false; player.a = Math.PI / 2;
+  player.dead = false; player.hp = 100; player.car = player.bus = null; player.x = at.x; player.y = at.y; player.z = 0; player.para = null; player.onBridge = player.arriba = false; player.a = Math.PI / 2;
   if (b) { player.ammo = { pistola: Infinity, uzi: 0, escopeta: 0 }; player.weapon = 0; }  // en la comisaría te sacan las armas
   else for (const k of ['uzi', 'escopeta']) player.ammo[k] = Math.floor(player.ammo[k] / 2);
   if (player.ammo[WEAPONS[player.weapon].id] <= 0) player.weapon = 0;
@@ -2753,6 +2777,7 @@ function tryEnterExit() {
     const fx = Math.cos(c.a), fy = Math.sin(c.a), dx = player.x - c.x, dy = player.y - c.y;
     const d = Math.hypot(Math.max(0, Math.abs(dx * fx + dy * fy) - c.l / 2), Math.max(0, Math.abs(-dx * fy + dy * fx) - c.w / 2)); if (d < bd) { bd = d; best = c; }
   }
+  if (BUS.viaje.tomar(best)) return; // del lado de la puerta se viaja; del lado del chofer se roba
   if (!best) return;
   if (best.mode === 'ai') toPhys(best);
   if (best.npc) { crime(best.cop ? 3 : 0.5); ejectDriver(best); player.score += 5; }
@@ -2764,6 +2789,7 @@ function updatePlayer(dt) {
   if (player.dead) { player.deadT -= dt; if (player.deadT <= 0) respawn(); return; }
   const L = down('ArrowLeft', 'KeyA'), R = down('ArrowRight', 'KeyD'), U = down('ArrowUp', 'KeyW'), D = down('ArrowDown', 'KeyS');
   if (player.para) { const S = STICK.on ? STICK : null; window.AVION.caer(dt, ...alMundo(S ? S.x : (R ? 1 : 0) - (L ? 1 : 0), S ? S.y : (D ? 1 : 0) - (U ? 1 : 0))); return; }
+  if (player.bus) { BUS.viaje.paso(dt, hit('Enter', 'KeyF', 'NumpadEnter')); return; }
   if (hit('Enter', 'KeyF', 'NumpadEnter')) tryEnterExit();
   // joystick táctil (touch.js): se va hacia donde apunta el stick, en vez de girar como tanque
   const S = STICK.on && Math.hypot(STICK.x, STICK.y) > 0.3 ? STICK : null;
@@ -2922,6 +2948,7 @@ function drawMini() {
   g.save(); g.translate(S / 2, S / 2); g.rotate(-cam.giro); g.drawImage(miniImg, miniX - tx, miniY - ty); g.restore();
   const at = (x, y) => { const dx = x / TS - tx, dy = y / TS - ty; return [dx * cg + dy * sg + S / 2, dy * cg - dx * sg + S / 2]; }, inn = p => p[0] > -3 && p[1] > -3 && p[0] < S + 3 && p[1] < S + 3;
   g.fillStyle = '#f0e8c8'; for (const c of NEARC) if (c.mode === 'ai') { const p = at(c.x, c.y); if (inn(p)) g.fillRect(p[0] - 0.75, p[1] - 0.75, 1.5, 1.5); }
+  for (const q of BUS.PARADAS.values()) if (Math.abs(q.x - player.x) < 1100 && Math.abs(q.y - player.y) < 1100) { const p = at(q.x, q.y); g.fillStyle = '#10131c'; g.fillRect(p[0] - 1.6, p[1] - 1.6, 3.2, 3.2); g.fillStyle = '#5aa8ff'; g.fillRect(p[0] - 1, p[1] - 1, 2, 2); }
   const blink = (performance.now() / 250 | 0) % 2;
   g.font = '700 6px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const i of ICONS) { const p = at(i.x, i.y); if (!inn(p)) continue; g.fillStyle = '#10131c'; g.beginPath(); g.arc(p[0], p[1], 4.4, 0, 7); g.fill(); g.fillStyle = i.color; g.beginPath(); g.arc(p[0], p[1], 3.6, 0, 7); g.fill(); g.fillStyle = '#10131c'; g.fillText(i.ch, p[0], p[1] + 0.4); }
@@ -3025,7 +3052,7 @@ function render() {
   // peatones caídos, después los vivos
   for (const p of peds) if (p.dead && vis(p.x, p.y)) drawRot(p.spr.dead, p.x, p.y, p.a, ox, oy);
   for (const p of peds) if (!p.dead && vis(p.x, p.y)) drawRot(p.spr.frames[Math.floor(p.anim) % 4], p.x, p.y, p.a, ox, oy);
-  if (!player.car) {
+  if (!player.car && !player.bus) {
     if (player.dead && !player.busted) drawRot(player.spr.dead, player.x, player.y, player.a, ox, oy);
     else drawRot(player.spr.frames[Math.floor(player.anim) % 4], player.x, player.y, player.a, ox, oy);
   }
@@ -3091,19 +3118,19 @@ function drawFX(ox, oy, bw, bh, clear) {
 }
 
 // ============================================================ LOOP
-let manageT = 0;
+let manageT = 0, repBusT = 60;
 const AI_TARGET = 34, PED_TARGET = 70;
 function update(dt) {
   simT += dt;
   NEARC = cars.filter(c => dist2(c.x, c.y, cam.x, cam.y) < 1500 * 1500);
   for (const f of HOOKS.update) f(dt);
   updatePlayer(dt);
-  if (!player.car && !player.para) updateZ(player);
+  if (!player.car && !player.bus && !player.para) updateZ(player);
   for (const p of peds) updateZ(p);
   for (const c of cars) {
     const near = dist2(c.x, c.y, cam.x, cam.y) < 1400 * 1400;
     if (near && !c.fly) updateZ(c);
-    if (c.mode === 'ai') updateAI(c, dt);
+    if (c.mode === 'ai') { if (c.isBus && c.route && !near && !c.mission) busLejos(c, dt); else updateAI(c, dt); }
     else if (c.mode === 'cop') updateCopCar(c, dt);
     else if (c.mode === 'phys' && near) {
       if (Math.abs(c.vx) + Math.abs(c.vy) + Math.abs(c.spin) > 0.5 || c.fly && c.z > 0) carPhysics(c, dt, null);
@@ -3138,11 +3165,11 @@ function update(dt) {
   updateParts(dt);
   for (const pk of pickups) if (pk.respawn > 0) pk.respawn -= dt;
   // cámara: sigue con anticipación y se aleja con la velocidad (como los clásicos)
-  const sp = player.car ? Math.hypot(player.car.vx, player.car.vy) : 0;
-  const tx = player.x + (player.car ? player.car.vx * 0.5 : 0), ty = player.y + (player.car ? player.car.vy * 0.5 : 0);
+  const pc = player.car || player.bus, sp = pc ? Math.hypot(pc.vx, pc.vy) : 0;
+  const tx = player.x + (pc ? pc.vx * 0.5 : 0), ty = player.y + (pc ? pc.vy * 0.5 : 0);
   cam.x += (tx - cam.x) * Math.min(1, dt * 4); cam.y += (ty - cam.y) * Math.min(1, dt * 4);
   // se aleja recién desde ~50 px/s, con curva suave y un tope: las motos casi no alejan (se veían diminutas)
-  const pc = player.car, zFar = !pc ? 1 : pc.fly ? (pc.z > 8 ? 0.62 : pc.type === 'jet' ? 0.62 : 0.78) : pc.type === 'moto' ? 0.88 : pc.l > 40 ? 0.74 : 0.8;
+  const zFar = !pc ? 1 : pc.fly ? (pc.z > 8 ? 0.62 : pc.type === 'jet' ? 0.62 : 0.78) : pc.type === 'moto' ? 0.88 : pc.l > 40 ? 0.74 : 0.8;
   const zu = clamp((sp - 50) / 130, 0, 1), zt = (player.baile || window.Chipa && Chipa.near && Chipa.near() ? 1.3 : 1) - (1 - zFar) * zu * zu * (3 - 2 * zu);
   cam.zoom += (zt - cam.zoom) * Math.min(1, dt * (zt < cam.zoom ? 1.2 : 0.7));
   if (shake > 0) shake -= dt;
@@ -3160,6 +3187,7 @@ function update(dt) {
       if (dist2(q.x, q.y, cam.x, cam.y) > 950 * 950 || (q.cop && !q.chase && !visible(q.x, q.y, 60))) peds.splice(i, 1);
     }
     streamParked();
+    if (simT > repBusT) { repBusT = simT + 30; reponerBuses(); }
     let ai = 0; for (const c of cars) if (c.mode === 'ai' && !c.isBus) ai++;
     for (let k = 0; k < 4 && ai < AI_TARGET; k++, ai++) spawnAI();
     let alive = 0; for (const p of peds) if (!p.dead) alive++;
@@ -3252,7 +3280,7 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (MODAL) { for (const k in keys) keys[k] = false; for (const k in pressed) pressed[k] = false; requestAnimationFrame(loop); return; }
   if (state === 'play' && !showBig && !PAUSED && !window.__freeze) { // __freeze: pausa para depurar desde la consola
-    acc += dt;
+    acc += dt * (player.bus && down('Space') ? 3 : 1); // de pasajero, ESPACIO adelanta el viaje
     while (acc >= STEP) { update(STEP); acc -= STEP; for (const k in pressed) pressed[k] = false; }
   } else {
     for (const k in pressed) pressed[k] = false;
@@ -3283,7 +3311,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     // policía: evade = de 0 a 1, cuánto falta para que baje una estrella; ventaja(s) = tardan s segundos en aparecer
     get evade() { return evadeT / EVADE; }, ventaja(s) { copSpawnT = Math.max(copSpawnT, s); ventajaT = s + 3; },
     get gps() { return GPS; }, set gps(l) { GPS = l; }, // camino al objetivo en el minimapa: [[x, y], …] en px, o null
-    makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,
+    enAlto, ponerBus, makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,
     carSprite, busSprite, sportSprite, motoSprite, pedSprites, randomOutfit,
     nearestDriveEdge, nearestNode, findPath, streetName, lanePoint, laneInfo,
     // coordenadas: lat/lon <-> px del mundo
@@ -3291,7 +3319,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     px2ll: (x, y) => [N0 - (y / TS - 0.5) * TM / MY0, W0 + (x / TS - 0.5) * TM / MX0],
     metersToPx: m => m * TS / TM,
     isDown: (...c) => c.some(k => keys[k]), wasHit: (...c) => c.some(k => pressed[k]),
-    teleport(x, y) { const o = player.car || player; o.x = x; o.y = y; player.x = x; player.y = y; cam.x = x; cam.y = y; },
+    teleport(x, y) { player.bus = null; const o = player.car || player; o.x = x; o.y = y; player.x = x; player.y = y; cam.x = x; cam.y = y; },
   };
   dispatchEvent(new Event('chipa-ready'));
 }
