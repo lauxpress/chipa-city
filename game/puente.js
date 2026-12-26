@@ -8,7 +8,7 @@
   const LANE = 245 / 2, SIDE = 163.5, PIER = 80.5, SHORE = 517; // m; SHORE: del agua (lado Corrientes) al centro del puente
   const ESTRIBO = ((window.MAPDATA.bridges || []).find(b => b.pylons) || {}).estribo || 35, PIE = 8, LUZ = 19; // m desde el final del tablero: dónde terminan las columnas y empieza el muro (entradas.js); largo del pie en diagonal; luz entre pilas en tierra
   // murales: lo que entradas.js viste con dibujos (los dos muros, que siguen en rampas.js, y las columnas pintadas)
-  const P3 = window.PUENTE3D = Object.assign(window.PUENTE3D || {}, { lamps: [], pylons: [], murales: { largo: 0, lados: [], columnas: [] } }); // rampas.js ya puede haber dejado lo suyo
+  const P3 = window.PUENTE3D = Object.assign(window.PUENTE3D || {}, { lamps: [], pylons: [], pies: [], murales: { largo: 0, lados: [], columnas: [] } }); // rampas.js ya puede haber dejado lo suyo
   // A: { G, T, TT, TS, HPM, VS, Geo, rgb, mul, quad4, tri3, obox, leg3, toMesh, toLines, plainMat, deckMat, group }
   P3.build = function (A) {
     const { G, TT, TS, HPM, VS, Geo, rgb, mul, quad4, tri3, obox, leg3 } = A, m = v => v * HPM, z = v => v * VS;
@@ -16,7 +16,7 @@
     const isla = rgb('#85554a'), amar = rgb('#e6b422'), negro = rgb('#26262a'), cableC = rgb('#3a3d45');
     // la geometría se parte en tramos: cada malla se descarta sola cuando no está en cuadro
     const parts = new Map(), get = (s, k) => { const id = Math.floor(s / 900) + k; let g = parts.get(id); if (!g) parts.set(id, g = { k, g: Geo() }); return g.g; };
-    const cables = { pos: [], col: [] }, COLS = [0.62, 0, -0.62]; // tres columnas pintadas por apoyo en tierra
+    const cables = { pos: [], col: [] }, COLS = [0.46, -0.46]; // dos columnas por apoyo
     for (const b of G.BRIDGES) {
       if (b.ramp) continue; // rampas.js
       const hw = b.wpx / 2, main = b.pylons;
@@ -72,7 +72,7 @@
       // ---- pilas: dos columnas anchas, viga dintel arriba y zapata a ras del agua
       for (const s of piers) {
         const f = at(s), g = get(s, 'p'), top = f.z - depth(s); if (f.z < 14) continue;
-        for (const v of tierra.includes(s) ? COLS : [0.46, -0.46]) { const q = off(f, v * hw, 0); obox(g, q[0], q[1], f.nx, f.ny, m(1.7), m(1.1), 0, top - z(1), conc, concD); }
+        for (const v of COLS) { const q = off(f, v * hw, 0); if (!wet(s)) P3.pies.push([q[0], q[1], f.nx, f.ny, m(1.7), m(1.1)]); obox(g, q[0], q[1], f.nx, f.ny, m(1.7), m(1.1), 0, top - z(1), conc, concD); }
         obox(g, f.x, f.y, f.nx, f.ny, hw * 0.86, m(1.35), top - z(1.6), top + 0.4, conc, concD);
         if (wet(s)) obox(g, f.x, f.y, f.nx, f.ny, hw * 0.95, m(3.2), 0, z(1.3), mul(brown, 1.1), mul(brown, 0.8));
       }

@@ -47,6 +47,7 @@ function solidSet(gx, gy) {
   const k = (gy >> 7) * SPW + (gx >> 7); let pg = solidPages[k]; if (!pg) pg = solidPages[k] = new Uint8Array(SPG * SPG / 8);
   const i = (gy & 127) * SPG + (gx & 127); pg[i >> 3] |= 1 << (i & 7);
 }
+const enAlto = e => !!e && !!e.onBridge && e.z > 6; // va arriba del puente: lo sólido de abajo no lo frena
 function solidPx(x, y) {
   if (x < 0 || y < 0 || x >= W * TS || y >= H * TS) return true;
   if (solidPages) {
@@ -1695,11 +1696,10 @@ function bridgeAxis(b, x, y) { // distancia al eje del puente y posición a lo l
   return { d: Math.sqrt(bd), s };
 }
 // con e (quien pregunta), en un paso bajo nivel cada uno sigue en su altura: el de abajo no sube a la rampa que le pasa por encima, ni al revés
-function otroNivel(b, s, dx, dy, e) {
+function otroNivel(b, s, e) {
   if (!e || !b.cruce) return false;
   if (e.onBridge) return Math.abs(bridgeZ(b, s) - (e.z || 0)) > 12;
-  if (!b.hueco || s < b.hueco[0] || s > b.hueco[1]) return false;
-  return !(e.mode === 'ai' && e.e >= 0 && Math.abs(edx[e.e] * dx + edy[e.e] * dy) > 0.75 * Math.hypot(dx, dy)); // el tránsito que aparece acá va arriba solo si su calle es la de la rampa
+  return !!b.hueco && s > b.hueco[0] && s < b.hueco[1];
 }
 function bridgeAt(x, y, e) {
   let best = null, bd = Infinity;
@@ -1708,14 +1708,31 @@ function bridgeAt(x, y, e) {
     for (let i = 0; i + 3 < b.px.length; i += 2) {
       const ax = b.px[i], ay = b.px[i + 1], dx = b.px[i + 2] - ax, dy = b.px[i + 3] - ay, l2 = dx * dx + dy * dy || 1;
       const t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1), d = dist2(x, y, ax + dx * t, ay + dy * t);
-      if (d < lim) { const k = Math.sqrt(d) - b.wpx / 2; if (k < bd && !otroNivel(b, b.cum[i / 2] + t * Math.sqrt(l2), dx, dy, e)) { bd = k; best = { b, d: Math.sqrt(d), s: b.cum[i / 2] + t * Math.sqrt(l2), px: ax + dx * t, py: ay + dy * t }; } } // manda la calzada en la que está más adentro
+      if (d < lim) { const k = Math.sqrt(d) - b.wpx / 2; if (k < bd && !otroNivel(b, b.cum[i / 2] + t * Math.sqrt(l2), e)) { bd = k; best = { b, d: Math.sqrt(d), s: b.cum[i / 2] + t * Math.sqrt(l2), px: ax + dx * t, py: ay + dy * t }; } } // manda la calzada en la que está más adentro
     }
   }
   if (best) best.z = bridgeZ(best.b, best.s);
   return best;
 }
+// Qué puente o rampa lleva cada calle: el tránsito toma su altura de la calle por la que va, no del piso que tiene abajo. Así, el auto
+// que aparece a mitad del puente ya está arriba, y el que cruza por abajo se queda abajo.
+const EDGE_BRIDGE = (() => {
+  const r = new Array(EC).fill(null), cajas = BRIDGES.map(b => { const xs = b.px.filter((_, i) => !(i & 1)), ys = b.px.filter((_, i) => i & 1), m = b.wpx; return [Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) + m, Math.max(...ys) + m]; });
+  for (let e = 0; e < EC; e++) {
+    const ax = nx[ea[e]], ay = ny[ea[e]], n = Math.max(3, Math.ceil(elen[e] / 24)); let best = 0.6;
+    BRIDGES.forEach((b, k) => {
+      const c = cajas[k]; if (Math.max(ax, nx[eb[e]]) < c[0] || Math.min(ax, nx[eb[e]]) > c[2] || Math.max(ay, ny[eb[e]]) < c[1] || Math.min(ay, ny[eb[e]]) > c[3]) return;
+      let p = 0; for (let i = 0; i < n; i++) { const s = elen[e] * (i + 0.5) / n, q = bridgeAxis(b, ax + edx[e] * s, ay + edy[e] * s); if (q.d > b.wpx / 2) continue; const f = bridgePoint(b, Math.max(0, q.s - 4)), h = bridgePoint(b, Math.min(b.L, q.s + 4)), l = Math.hypot(h.x - f.x, h.y - f.y) || 1; if (Math.abs((h.x - f.x) * edx[e] + (h.y - f.y) * edy[e]) / l > 0.85) p += 1 - q.d / b.wpx * 0.2; }
+      if (p / n > best) { best = p / n; r[e] = b; }
+    });
+  }
+  return r;
+})();
+const edgeZ = (e, x, y) => EDGE_BRIDGE[e] ? bridgeZ(EDGE_BRIDGE[e], bridgeAxis(EDGE_BRIDGE[e], x, y).s) : 0;
+function nivelar(c, e) { c.onBridge = !!EDGE_BRIDGE[e]; c.z = edgeZ(e, c.x, c.y); } // pone un auto en la altura de su calle
 // Sube a quien entra al puente por la rampa; los que pasan por abajo (la Costanera) siguen en el piso.
 function updateZ(e) {
+  if (e.mode === 'ai' && e.e >= 0) { nivelar(e, e.e); return; }
   const t = tileAtPx(e.x, e.y);
   // arriba del viaducto se sigue el tablero aunque abajo haya pasto o una calle (el tramo elevado sobre tierra)
   const q = (e.onBridge || t === T_BRIDGE || t === T_BRIDGEW || t === T_ROAD) ? bridgeAt(e.x, e.y, e) : null, firme = q && macizo(q);
@@ -2271,7 +2288,7 @@ function spawnAI() {
     { let q = 0; for (const o of cars) if (o.mode === 'ai' && dist2(o.x, o.y, x, y) < 230 * 230) q++; if (q >= 6) continue; } // que no se amontonen en una zona
     const type = randomType(true);
     const car = makeCar(x, y, Math.atan2(edy[e], edx[e]), { mode: 'ai', npc: true, type });
-    car.e = e; car.s = s; car.lane = c.lane; car.spd = 50;
+    car.e = e; car.s = s; car.lane = c.lane; car.spd = 50; nivelar(car, e);
     car.maxSpd = type === 'moto' ? rand(70, 100) : type === 'sport' || type === 'zcar' ? rand(80, 110) : rand(55, 85);
     if (carHits(x, y, car.a, car)) { cars.pop(); continue; }
     return;
@@ -2353,7 +2370,7 @@ function updatePed(p, dt) {
     p.t = fleeing ? rand(0.5, 1.5) : rand(2, 7);
   }
   const mx = p.x + Math.cos(p.a) * spd * dt, my = p.y + Math.sin(p.a) * spd * dt;
-  if (!solidPx(mx, my)) { p.x = mx; p.y = my; } else p.t = 0;
+  if (enAlto(p) || !solidPx(mx, my)) { p.x = mx; p.y = my; } else p.t = 0;
   p.anim += spd * dt * 0.22;
 }
 function spawnPed() {
@@ -2387,7 +2404,7 @@ function resumeAI(c, dt) {
   c.calm = (c.calm || 0) + dt; if (c.calm < 1.6) return;
   c.calm = 0;
   const near = e => { const s = clamp((c.x - nx[ea[e]]) * edx[e] + (c.y - ny[ea[e]]) * edy[e], 0, elen[e]), q = lanePoint(e, s, c.lane); return [dist2(q[0], q[1], c.x, c.y), s, e]; };
-  let best = near(c.e); if (!c.route) for (const e of driveGrid.get(Math.floor(c.y / DCELL) * 4096 + Math.floor(c.x / DCELL)) || []) { const q = near(e); if (q[0] < best[0]) best = q; }
+  let best = near(c.e); if (!c.route) for (const e of driveGrid.get(Math.floor(c.y / DCELL) * 4096 + Math.floor(c.x / DCELL)) || []) { if (Math.abs(edgeZ(e, c.x, c.y) - c.z) > 12) continue; const q = near(e); if (q[0] < best[0]) best = q; } // solo calles de su mismo nivel
   if (best[0] > 60 * 60) return;
   c.mode = 'ai'; c.e = best[2]; c.s = best[1]; c.spd = 0; c.res = -1; c.dodge = 0; if (!c.route) c.nextE = pickNext(c);
 }
@@ -2424,7 +2441,7 @@ function fire() {
 // blanco para la puntería asistida: lo que esté más al frente y a la vista (primero los policías que te corren)
 function aimTarget(a) {
   let best = null, bs = Infinity; const R = 190;
-  const see = o => { const d = Math.hypot(o.x - player.x, o.y - player.y), n = Math.ceil(d / 6); for (let i = 1; i < n; i++) if (solidPx(player.x + (o.x - player.x) * i / n, player.y + (o.y - player.y) * i / n)) return false; return true; };
+  const see = o => { if (enAlto(player)) return true; const d = Math.hypot(o.x - player.x, o.y - player.y), n = Math.ceil(d / 6); for (let i = 1; i < n; i++) if (solidPx(player.x + (o.x - player.x) * i / n, player.y + (o.y - player.y) * i / n)) return false; return true; };
   const tryIt = (o, w) => {
     const dx = o.x - player.x, dy = o.y - player.y, d = Math.hypot(dx, dy); if (d > R || d < 2 || !sameLevel(o, player)) return;
     const off = Math.abs(angDiff(Math.atan2(dy, dx), a)); if (off > (w < 1 ? 1.1 : 0.5)) return;
@@ -2451,7 +2468,7 @@ function updateBullets(dt) {
     const steps = Math.ceil(Math.hypot(b.vx, b.vy) * dt / 4);
     for (let i = 0; i < steps && b.life > 0; i++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
-      if (solidPx(b.x, b.y)) { sparks(b.x - b.vx * 0.005, b.y - b.vy * 0.005, 3); b.life = 0; break; }
+      if (solidPx(b.x, b.y) && !enAlto(b.owner === 'player' ? player : b.owner)) { sparks(b.x - b.vx * 0.005, b.y - b.vy * 0.005, 3); b.life = 0; break; }
       for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < 25) { killPed(p, b.owner === 'player'); b.life = 0; break; }
       if (b.life <= 0) break;
       if (b.owner !== 'player' && !player.car && !player.dead && dist2(player.x, player.y, b.x, b.y) < 25) {
@@ -2634,7 +2651,7 @@ function spawnCop(lv) {
     if (visible(x, y, 60) || cars.some(o => dist2(o.x, o.y, x, y) < 34 * 34)) continue;
     let a = Math.atan2(edy[e], edx[e]);
     if (edx[e] * (player.x - x) + edy[e] * (player.y - y) < 0) a += Math.PI;
-    const c = makeCar(x, y, a, { type: 'police', color: '#ececec', mode: 'cop', npc: true });
+    const c = makeCar(x, y, a, { type: 'police', color: '#ececec', mode: 'cop', npc: true }); nivelar(c, e);
     if (carHits(x, y, a, c)) { cars.pop(); continue; }
     c.cop = true; c.crew = 2; c.maxv = 165 + lv * 9; c.sprB = carSprite('police', '#ececec', false, true);
     c.vx = Math.cos(a) * 60; c.vy = Math.sin(a) * 60;
@@ -2722,7 +2739,7 @@ function tryEnterExit() {
     for (const [s, f] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const px = c.x + lx * s * (c.w / 2 + 6) + Math.cos(c.a) * f * (c.l / 2 + 6);
       const py = c.y + ly * s * (c.w / 2 + 6) + Math.sin(c.a) * f * (c.l / 2 + 6);
-      if (!solidPx(px, py)) {
+      if (enAlto(c) || !solidPx(px, py)) {
         player.x = px; player.y = py; player.a = c.a; player.car = null; c.mode = 'phys';
         sfx.engine(false, 0, false); return;
       }
@@ -2778,7 +2795,7 @@ function updatePlayer(dt) {
   const wantA = tgt ? Math.atan2(tgt.y - player.y, tgt.x - player.x) : ml > 0 ? Math.atan2(myv, mxv) : player.a;
   player.a += clamp(angDiff(wantA, player.a), -14 * dt, 14 * dt);
   const fx = mxv, fy = myv;
-  const r = 3, free = (x, y) => (player.onBridge && player.z > 6) || !solidPx(x - r, y - r) && !solidPx(x + r, y - r) && !solidPx(x - r, y + r) && !solidPx(x + r, y + r);
+  const r = 3, free = (x, y) => enAlto(player) || !solidPx(x - r, y - r) && !solidPx(x + r, y - r) && !solidPx(x - r, y + r) && !solidPx(x + r, y + r);
   const mx = player.x + fx * spd * dt, my = player.y + fy * spd * dt;
   treesNear(player.x, player.y, 12, t => { const dx = player.x - t[0], dy = player.y - t[1], d = Math.hypot(dx, dy), q = arbolDuro(t) ? 4.6 : 2.6;
     if (d >= q || d < 0.01) return;
@@ -3220,6 +3237,9 @@ function setup() {
       shake: () => shake, frameNo: () => frameNo, get baseScale() { return baseScale; },
     });
     if (R3) { c3.style.display = 'block'; screen.style.display = 'none'; }
+    // las columnas del puente frenan a los que andan por abajo (se ubican al armar el puente en 3D)
+    if (R3 && window.PUENTE3D) for (const [x, y, ux, uy, a, b] of PUENTE3D.pies)
+      for (let i = -a; i <= a; i += 1.5) for (let j = -b; j <= b; j += 1.5) solidSet(Math.floor((x + ux * i - uy * j) / SMC), Math.floor((y + uy * i + ux * j) / SMC));
   }
   resize();
   for (let i = 0; i < 40; i++) spawnPed();
