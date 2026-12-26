@@ -163,3 +163,8 @@ Bajada del puente y Rotonda Poncho Verde (26/12/2026), sobre las fotos de Lau:
   la Costanera (es Alvear, no Belgrano). Se cuelga de `PLAZAS.ground` y `PLAZAS.build3d`, sin tocar el motor.
 - **puente.js** deja en `PUENTE3D.murales` los muros y columnas que se pintan. El estribo está a 150 m del final del tablero.
 - El puente real sigue en rampas con terraplén hasta Av. 3 de Abril; en el juego la bajada termina antes y esas calles son planas.
+
+## Centro: Junín, Poder Judicial y Museo de Arte Contemporáneo
+
+Hecho en `centro.js` con las fotos de Lau. Falta: probarlo en un celular real, y ajustar la medianera oeste del museo y el fondo
+del Poder Judicial si aparecen fotos de esos lados.
