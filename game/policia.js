@@ -180,6 +180,7 @@
         if (c.crew > 0 && dT < 130 && Math.hypot(c.vx, c.vy) < 35 && v < 40) { bajar(c); c.mode = 'phys'; return; }
         if (!player.car && dT < 110) { G.carPhysics(c, dt, { thr: false, brk: c.vf > 0, steer: 0, hb: false }); return; } // a pie: frenan antes de pisarte
       }
+      if (visto && nivel <= 2 && player.car && dT < 75 && c.vf > v + 25) { G.carPhysics(c, dt, { thr: false, brk: true, steer: 0, hb: false }); return; } // con pocas estrellas te siguen de cerca sin embestirte
       let mx, my, d = dT;
       if (visto) { // los rápidos te apuntan adelante, para cortarte el paso
         const k = player.car && nivel >= 4 && dT < 320 ? Math.min(0.7, dT / 320) : 0; mx = T.x + (T.vx || 0) * k; my = T.y + (T.vy || 0) * k;

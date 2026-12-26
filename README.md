@@ -228,6 +228,7 @@ la obra al norte y el **Complejo Costa Sur**, con dos canchitas de fútbol 5 que
 - `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`, `game/plazas_centro.js`, `game/vera-italia-mitre.js`, `game/entradas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano, las plazas, el Parque Mitre y la bajada del puente con la Rotonda Poncho Verde.
 - `game/distrito.js`: el boulevard detrás del Marriott, su estacionamiento y las canchitas de Costa Sur (el partido está en `game/futbol.js`, opción `canchita`).
 - `game/policia.js`: delitos, testigos, estrellas, unidades por nivel, controles y helicóptero.
+- `game/vehiculos_policia.js`: modelos de la moto, camioneta, interceptor, furgón, camioneta de Gendarmería, blindado y helicóptero.
 - `game/camara.js`: girar e inclinar la cámara.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
