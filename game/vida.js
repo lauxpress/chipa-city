@@ -402,7 +402,8 @@
       if (L3 && L3.playon) PUERTAS.push({ name: 'BÁSQUET EN EL PLAYÓN', ch: 'B', x: (L3.playon[0] + 0.5) * TS, y: (L3.playon[1] + 0.5) * TS, r: 60, play: () => C.basquet.play() });
       const pt = poi2('patagonia'), hu = poi2('huracan'), paso = (tipo, id) => { for (const m of window.MISSIONS || []) for (const s of m.steps || []) if (s.type === tipo && (!id || s.id === id)) return Object.assign({}, s.opts); return {}; };
       if (pt) PUERTAS.push({ name: 'TRUCO EN LA CERVECERÍA', ch: 'C', x: pt[0], y: pt[1], play: () => C.scenes.play('patagonia', paso('scene', 'patagonia')) });
-      if (hu) PUERTAS.push({ name: 'PICADO EN HURACÁN', ch: 'F', x: hu[0], y: hu[1], play: () => C.futbol.play(paso('futbol')) }); }
+      if (hu) PUERTAS.push({ name: 'PICADO EN HURACÁN', ch: 'F', x: hu[0], y: hu[1], play: () => C.futbol.play(paso('futbol')) });
+      if (L3 && L3.canchitas) L3.canchitas.forEach(([x, y], i) => PUERTAS.push({ name: i ? 'CANCHITA 2 · A TRES GOLES' : 'CANCHITA 1 · FÚTBOL 5', ch: 'F', x: (x + 0.5) * TS, y: (y + 0.5) * TS, r: 54, play: () => L3.jugarCanchita(i) })); }
     for (const p of PUERTAS) C.icons.push({ x: p.x, y: p.y, color: '#7ad0f0', ch: p.ch, name: p.name });
     C.hooks.interact.push(car => {
       if (car || busy() || job || race || C.wantedLevel()) return false;

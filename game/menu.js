@@ -31,6 +31,7 @@
     const opt = (tipo, id) => { for (const m of window.MISSIONS || []) for (const s of m.steps || []) if (s.type === tipo && (tipo === 'futbol' || s.id === id)) return Object.assign({}, s.opts); return {}; };
     const jugar = f => () => { cerrar(); Promise.resolve(f()).then(r => { if (C.modal) C.closeModal(); C.showMsg(r && r.ok ? '¡GANASTE!' : 'OTRA VEZ SERÁ', 2); }).catch(e => { console.error(e); if (C.modal) C.closeModal(); }); };
     const MINI = [['Fútbol 5', 'cancha de barrio', () => C.futbol.play(opt('futbol'))], ['Pool en el Crash', 'bola 8', () => C.pool.play()], ['Básquet en Regatas', 'un minuto', () => C.basquet.play()], ['Truco en la Costanera', 'a 15 puntos', () => C.scenes.play('patagonia', opt('scene', 'patagonia'))],
+      ...(window.LUGARES3D && window.LUGARES3D.jugarCanchita ? [['Canchita Costa Sur 1', 'fútbol 5 · 2 minutos', () => window.LUGARES3D.jugarCanchita(0)], ['Canchita Costa Sur 2', 'a tres goles', () => window.LUGARES3D.jugarCanchita(1)]] : []),
       ['Los túneles', 'laberinto', () => C.scenes.play('tunel', opt('scene', 'tunel'))], ['Las cuevas de la Higuera', 'tesoro', () => C.scenes.play('higuera', opt('scene', 'higuera'))],
       ['El archivo de Gobierno', 'sigilo', () => C.scenes.play('casa_gobierno', opt('scene', 'casa_gobierno'))], ['Tablero eléctrico', 'puzzle', () => C.scenes.play('trabajo', opt('scene', 'trabajo'))],
       ['El altar del Gauchito', 'acertijo', () => C.scenes.play('santuario', opt('scene', 'santuario'))]];
