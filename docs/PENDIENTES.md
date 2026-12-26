@@ -154,7 +154,10 @@ Sobre las fotos de Lau:
   bajada del puente: murales (dibujos propios), torres de luz, carteles verdes y la estatua del General Alvear en el cantero de
   la Costanera (es Alvear, no Belgrano). Se cuelga de `PLAZAS.ground` y `PLAZAS.build3d`, sin tocar el motor.
 - **puente.js** deja en `PUENTE3D.murales` los muros y columnas que se pintan. El estribo está a 150 m del final del tablero.
-- El puente real sigue en rampas con terraplén hasta Av. 3 de Abril; en el juego la bajada termina antes y esas calles son planas.
+- **rampas.js** mantiene el puente elevado (22 px, unos 5,5 m) por la curva de Pedro Ferré y lo baja recién al llegar a la 3 de
+  Abril. Son cinco "puentes" más en `MAPDATA.bridges` con `ramp` y `perfil` de alturas; el juego los usa para subir autos y peatones.
+- Los faroles del puente van en el borde de afuera y su luz se dibuja en `puente.js`; las luces altas usan un plano que mira a la
+  cámara (render3d.js), para que no se corten en línea recta.
 
 ## Centro: Junín, Poder Judicial y Museo de Arte Contemporáneo
 
