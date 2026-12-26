@@ -185,6 +185,9 @@ vidrio, el edificio del CIT y la torre "vela" con el techo en diagonal).
 edificios que la rodean (Casa de Gobierno, Legislatura, Jefatura de Policía, Escuela N° 2 Sarmiento y La Merced) y el
 **Teatro Vera** con el balcón de la esquina de San Juan y 25 de Mayo. Los frentes son "láminas": dibujos en alta hechos por
 código sobre la pared, con molduras, columnas y balcones en volumen por delante. No se usan las fotos de referencia en el juego.
+`game/plazas_centro.js` suma la **Plaza Cabral** (el sargento, las letras CORRIENTES, la Catedral y la Escuela Belgrano), la
+**Plaza Libertad** (el monumento con su fuente y la vieja Estación) y la **Plaza de la Cruz** (la cruz de piedra, el escenario y el
+templo). La planta está calcada de tomas aéreas: las coordenadas son píxeles de la toma y `marco()` las lleva al mapa.
 Para sumar otra plaza: `L.tiles` para el piso, `L.sembrados` para que solo crezca lo plantado a mano, `cara(a, b)` y
 `lamina()` para un frente.
 
@@ -206,6 +209,7 @@ Para sumar otra plaza: `L.tiles` para el piso, `L.sembrados` para que solo crezc
 - `game/render3d.js`: motor 3D (edificios, fachadas, sprites).
 - `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano y las plazas.
 - `game/centro.js`: la Peatonal Junín (piso, locales con nombres inventados y mobiliario), el Poder Judicial y el Museo de Arte Contemporáneo.
+- `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`, `game/plazas_centro.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano y las plazas.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
 Mapa © OpenStreetMap contributors (ODbL). Edificios © Microsoft, Global ML Building Footprints (ODbL).
