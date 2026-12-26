@@ -125,7 +125,7 @@
       if (visto) { visto0.x = player.x; visto0.y = player.y; bajaT = 0; autoAntes = movil(); return; }
       const q = dist2(player.x, player.y, visto0.x, visto0.y); // fuera de la zona donde buscan se enfría antes; quedarse donde te vieron casi no sirve
       bajaT += dt * (q > 650 * 650 ? 1.5 : q < 90 * 90 ? 0.35 : 1);
-      if (movil() && movil() !== autoAntes) { autoAntes = movil(); if (!autoAntes.cop) { bajaT += NIVEL[nivel].busca * 0.4; showMsg((player.bus ? 'TE TOMASTE EL COLECTIVO' : 'CAMBIASTE DE AUTO') + ': LES CUESTA MÁS ENCONTRARTE', 2); } }
+      if (movil() && movil() !== autoAntes) { autoAntes = movil(); if (!autoAntes.cop) { bajaT += NIVEL[nivel].busca * 0.4; showMsg('CAMBIASTE DE AUTO: LES CUESTA MÁS ENCONTRARTE', 2); } }
       if (bajaT > NIVEL[nivel].busca) {
         nivel--; bajaT = 0; calor = nivel ? UMBRAL[nivel - 1] : 0; if (!nivel) { fijo = false; llamados.length = 0; }
         showMsg(nivel ? 'BAJÓ LA PERSECUCIÓN' : '¡LOS PERDISTE!', 2);
