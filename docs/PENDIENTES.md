@@ -146,3 +146,13 @@ del mapa, así que la de la Escuela Nacional lo corría; ahora solo cuenta las r
 
 A confirmar: el frente del Teatro Vera, la Casa de Gobierno y la Escuela Sarmiento miran al oeste o al este, y la cámara del juego
 mira desde el sur, así que se ven de costado. El convento de al lado de La Merced y la Legislatura están hechos solo con la toma aérea.
+
+## Plazas Cabral, Libertad y de la Cruz (26/12/2026)
+
+Hecho en `plazas_centro.js` con las 21 fotos de Lau: las tres plazas, la Catedral, la Escuela N° 1 Belgrano, la vieja Estación y el
+templo de la Cruz de los Milagros. Los cuatro frentes miran al norte, hacia su plaza.
+
+A confirmar con Lau:
+- Plaza de la Cruz: a quién representa la estatua del pedestal rojo y dónde está hoy. Se puso al este de la cruz de piedra, en el cruce de senderos.
+- El escenario rojo con almenas está ubicado por la toma aérea (sobre Buenos Aires); no se ve con claridad entre los árboles.
+- Plaza Cabral: en la toma aérea el jardín del este estaba en obra; se dibujó terminado, con césped y senderos.

@@ -144,6 +144,7 @@
     pinta(d); return { c, n };
   }
 
+  Z.lienzo = lienzo;
   // Jefatura: dos plantas en piedra beige, ventanas dobles en arco abajo, balcones arriba y el cuerpo central con frontis curvo
   function jefatura(d) {
     const { W, H } = d, p = '#cbbb9c', cl = '#ddd0b4', os = '#a6977a', c = W / 2, m = '#5b4a3c'; d.R(0, W, 0, H, p); d.R(0, W, 0, 3.2, '#6d5148'); d.R(0, W, 3.2, 6, cl); d.R(0, W, 6, 6.4, os);
@@ -342,6 +343,7 @@
         for (let s = 22; s < b1.W - 10; s += 24) { b1.caja(m, s - 7, s + 7, -5.4, -2, tz, tz + 3.4, pi); for (let k = 0; k < 5; k++) { const [x, y] = b1.P(s - 5.4 + k * 2.7, 0, -3.6); bola(m, x, y, tz + 4.2, 1.9, rgb(k % 2 ? '#4a8a38' : '#5f9f42')); } for (let k = 0; k < 4; k++) { const a = b1.P(s - 4 + k * 2.6, tz + 4.4, -0.6), b = b1.P(s - 4.6 + k * 2.8, tz - 1 + (k % 2) * 2, 1.4); tubo(m, a, b, 1.1, 0.4, rgb('#6aa83e'), 5); } } }
       for (const [s, o] of [[-11.4, 3], [-9.4, 3.2], [-8.8, 0.9], [-6.4, 2.4], [-4.6, 2.6], [-2.8, 2.2]]) { const [x, y] = px(F(s, o)), neg = rgb('#3a3632'); cil(m, x, y, 0.5, 0.5, tz, tz + 3.4, neg, 5); cil(m, x, y, 3, 3, tz + 3.4, tz + 4, rgb('#8a5f3c'), 10); for (const [a, b] of [[4.6, 0], [-4.6, 0], [0, 4.6], [0, -4.6]]) { obox(m, x + a, y + b, 1, 0, 1.2, 1.2, tz + 1.6, tz + 2.2, neg, neg); obox(m, x + a * 1.25, y + b * 1.25, b ? 1 : 0, b ? 0 : 1, 1.2, 0.3, tz + 2.2, tz + 5, neg, neg); } }
       for (const k of Z.faroles) { const [x, y] = px(k); cil(m, x, y, 0.7, 0.5, tz, tz + 11, hierro, 6); bola(m, x, y, tz + 13, 2.2, rgb('#fbf6e6')); } }
+    Z.util = { nueva, tubo, cil, bola, torneado, cara, col3, baranda, timpano, figura }; // para los otros archivos de plazas
     return sale;
   };
 })();
