@@ -135,9 +135,9 @@
     add('Terminal del Puerto (techo)', 1, q([[1479.6, 461.9], [1504.2, 462.2], [1504.2, 464.7], [1479.6, 464.4]]));
     const c0 = Q(1492, 463.3); L.terminal = { x: (c0[0] + 0.5) * 12, y: (c0[1] + 0.5) * 12, cols: [] }; for (let k = 0; k < 8; k++) { const c = Q(1481 + k * 3.15, 463.3); L.terminal.cols.push(c); L.round.push([c[0], c[1], 0.35]); }
     L.carteles.push({ x: Q(1492, 465)[0], y: Q(1492, 465)[1], a: 0.1, w: 104, z: 18, h: 13, t: 'PUERTO DE CORRIENTES', bg: '#1f7a4c', fg: '#ffffff' });
-    // (II) el paseo: una planta con locales y la gastronomía arriba, con pérgolas en la azotea
-    LM['Paseo del Puerto'] = { height: 4.8, storey: 4.8, wall: '#e9e3d6', trim: '#5a6a72', style: 'vidrio', roof: { shape: 'flat', color: '#8f8474' }, parapet: '#d8d2c4' };
-    add('Paseo del Puerto', 1, q([[1470.6, 449.6], [1491.4, 448.6], [1491.6, 456], [1470.6, 456.4]])); L.terraza = [Q(1481, 452.6), 0.075, 20, 6.4];
+    // (II) el paseo: una planta con locales y la gastronomía arriba (la terraza y su escalera, en terraza.js)
+    LM['Paseo del Puerto'] = { height: 4.8, storey: 4.8, wall: '#f1f0ea', trim: '#5a6a72', style: 'vidrio', roof: { shape: 'flat', color: '#8f8474' } };
+    add('Paseo del Puerto', 1, q([[1470.6, 449.6], [1491.4, 448.6], [1491.6, 456], [1470.6, 456.4]]));
     // (III) flotantes: el restaurante con su cubierta y el teatro, amarrados al espigón de piedra
     LM['Flotante gastronómico'] = { height: 4.4, storey: 4.4, wall: '#e8e2d2', trim: '#3a6a5a', style: 'vidrio', roof: { shape: 'flat', color: '#cfc9bd' }, parapet: '#e8e2d2' };
     LM['Centro Cultural Flotante "Siete Corrientes"'] = { height: 6, storey: 3, wall: '#dfe4ea', trim: '#46578f', style: 'paneles', roof: { shape: 'gable', color: '#4d5d92', rise: 7, tex: 'chapa' } }; LM['Flotante (salón)'] = { height: 5, storey: 2.5, wall: '#e4e6e6', trim: '#6a7a8a', style: 'paneles', roof: { shape: 'flat', color: '#b4b6b6' }, parapet: '#d0d2d2' };
@@ -217,7 +217,7 @@
   if (DX || DY) {
     const hechos = new Set(), pt = p => { if (!hechos.has(p)) { hechos.add(p); p[0] += DX; p[1] += DY; } }, pares = p => { if (!hechos.has(p)) { hechos.add(p); for (let i = 0; i + 1 < p.length; i += 2) { p[i] += DX; p[i + 1] += DY; } } }, linea = p => { if (!hechos.has(p)) { hechos.add(p); p.forEach(pt); } }, obj = o => { o.x += DX; o.y += DY; };
     for (const t of L.tiles) linea(t[0]); for (const l of [L.walls, L.zonas, L.cascos]) l.forEach(linea); for (const d of L.defensas) { linea(d.R); pt(d.dentro); } for (const d of L.decks) linea(d.p); linea(L.subest); linea(L.vela);
-    for (const l of [L.remove, L.names, L.clear, L.round, L.globos, L.lights, L.bulbs, L.trafos, L.piletas, L.paja, L.terminal.cols, L.terrazaU]) l.forEach(pt); for (const l of [L.courts, L.carteles]) l.forEach(obj); pt(L.playon); pt(L.tanque); pt(L.terraza[0]);
+    for (const l of [L.remove, L.names, L.clear, L.round, L.globos, L.lights, L.bulbs, L.trafos, L.piletas, L.paja, L.terminal.cols, L.terrazaU]) l.forEach(pt); for (const l of [L.courts, L.carteles]) l.forEach(obj); pt(L.playon); pt(L.tanque);
     for (const a of L.arboles) { a[1] += DX; a[2] += DY; } for (const p of L.pergolas) for (const i of [0, 2]) { p[i] += DX; p[i + 1] += DY; } for (const l of [L.claustro, L.linternas, L.porticos]) l.forEach(pares); pares(L.muelle.eje); pt(L.muelle.cabezal); pt(L.muelle.medio); pares(L.espigon);
     L.terminal.x += DX * 12; L.terminal.y += DY * 12; N.docks.forEach(pares); N.fences.forEach(f => { f[0] += DX; f[1] += DY; f[2] += DX; f[3] += DY; }); for (const l of [N.boats, N.parasols, N.flags, N.turrets]) l.forEach(pt); pt(L.tanqueU); L.caras.forEach(obj); obj(L.nac); obj(L.quincho); L.donBosco.forEach(pt); obj(L.porton); pt(M.poi.patagonia);
   }
@@ -300,11 +300,9 @@
     { const S = [...L.subest, L.subest[0]].map(([x, y]) => [X(x), X(y)]), cer = rgb('#8a4a34'); rail(S, rgb('#9aa0a6'), 8);
       for (const [tx, ty] of L.trafos) { const x = X(tx), y = X(ty); obox(g, x, y, 1, 0.1, 9, 6, 0, 9, rgb('#8f9a94'), rgb('#75807a')); for (const s of [-1, 1]) obox(g, x, y + s * 8, 1, 0, 7, 1.2, 1, 8, rgb('#6f7a74'), rgb('#5f6a64')); for (let k = -1; k <= 1; k++) prism8(g, x + k * 5, y, 1.1, 9, 15, cer, cer); }
       for (const q of L.porticos) { const [a, b, c, d] = q.map(X), l = Math.hypot(c - a, d - b), n = Math.round(l / 46); bar(a, b, c, d, 1, 28, 30, iron); for (let k = 0; k <= n; k++) post(a + (c - a) * k / n, b + (d - b) * k / n, 1.1, 32, iron); for (let k = 0; k < n * 3; k++) { const t = (k + 0.5) / (n * 3); prism8(g, a + (c - a) * t, b + (d - b) * t, 0.9, 23, 28, cer, cer); } } }
-    // puerto: columnas de la terminal, pérgolas de la terraza, cascos de los flotantes y el espigón de piedra
+    // puerto: columnas de la terminal, terraza del paseo (terraza.js), cascos de los flotantes y el espigón de piedra
     for (const [x, y] of L.terminal.cols) post(X(x), X(y), 1.2, 14.8, white);
-    { const [c, a, W, D] = L.terraza, cx = X(c[0]), cy = X(c[1]), ux = Math.cos(a), uy = Math.sin(a), z = 21, e = (s, t) => [cx + ux * s - uy * t, cy + uy * s + ux * t];
-      for (const [s, col] of [[-80, '#d8cdb8'], [-4, '#e9e4d8'], [72, '#d8cdb8']]) { const p = e(s, 0); for (const i of [-24, 24]) for (const j of [-22, 22]) { const q = e(s + i, j); obox(g, q[0], q[1], ux, uy, 0.7, 0.7, 16, z + 9, wood, mul(wood, 0.8)); } obox(g, p[0], p[1], ux, uy, 27, 25, z + 9, z + 10.4, rgb(col), mul(rgb(col), 0.8)); }
-      for (const s of [-42, 34]) for (const t of [-20, 0, 20]) { const p = e(s, t); prism8(g, p[0], p[1], 3, 18.4, 19.2, wood, wood); prism8(g, p[0], p[1], 6, 23, 24.4, rgb(t ? '#c8402e' : '#f0eadc'), rgb('#a8362a')); } }
+    if (window.TERRAZA) window.TERRAZA.build3d({ ...A, bar, rail });
     for (const H of L.cascos) { const q = H.map(([x, y]) => [X(x), X(y)]), steel = rgb('#34506a'); quad4(g, [...q[0], 2.6], [...q[1], 2.6], [...q[2], 2.6], [...q[3], 2.6], rgb('#846c54')); for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; bar(a[0], a[1], b[0], b[1], 1.6, -1, 3.2, steel); rail([a, b], white, 5, 3); } }
     { const E = L.espigon.map(X), c = [rgb('#8a8276'), rgb('#9c9486'), rgb('#746c62')]; let n = 0; for (let i = 0; i + 3 < E.length; i += 2) { const [a, b, d, f] = E.slice(i, i + 4), l = Math.hypot(d - a, f - b), ux = (d - a) / l, uy = (f - b) / l; for (let k = 0; k < l; k += 7) for (const s of [-1, 1]) for (const o of [27, 34]) { const h = Math.abs(Math.sin(n++ * 12.9898) * 43758.5453) % 1, r = 3.4 + h * 2.6, k2 = k + h * 4; obox(g, a + ux * k2 - uy * s * (o + h * 3), b + uy * k2 + ux * s * (o + h * 3), Math.cos(h * 6), Math.sin(h * 6), r, r * 0.75, -1, o === 27 ? 4 : 2.2, c[n % 3], mul(c[n % 3], 0.7)); } } }
     // Regatas: piletas flotantes y sombrillas de paja de la playa

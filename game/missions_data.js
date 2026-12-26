@@ -125,7 +125,7 @@ window.MISSIONS = [
     n: 2,
     title: 'La 108 no espera',
     tagline: 'Rulo se descompuso. Hacé su recorrido antes de que el chipá se enfríe.',
-    giver: { name: 'Rulo', at: [-27.46139, -58.83826], look: LOOK.rulo },
+    giver: { name: 'Rulo', at: [-27.461487, -58.838133], look: LOOK.rulo }, // en la vereda, al pie del Paseo del Puerto (arriba está Ña Cata)
     unlock: ['m01_remis'],
     reward: { money: 800 },
     steps: [
