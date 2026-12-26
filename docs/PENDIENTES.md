@@ -156,3 +156,10 @@ gira e inclina; X / C giran; V o la brújula vuelven a la vista normal. Caminar,
 - Las casas comunes tenían lisas muchas paredes al norte y al oeste (la muestra caía en su propio tile): ya llevan ventanas y toldos.
 
 Falta: probarlo en un celular real.
+
+Bajada del puente y Rotonda Poncho Verde (26/12/2026), sobre las fotos de Lau:
+- **entradas.js** arma la rotonda (proa de piedra con el relieve, el fundador y la columna, cruz del escudo, gradas) y viste la
+  bajada del puente: murales (dibujos propios), torres de luz, carteles verdes y la estatua del General Alvear en el cantero de
+  la Costanera (es Alvear, no Belgrano). Se cuelga de `PLAZAS.ground` y `PLAZAS.build3d`, sin tocar el motor.
+- **puente.js** deja en `PUENTE3D.murales` los muros y columnas que se pintan. El estribo está a 150 m del final del tablero.
+- El puente real sigue en rampas con terraplén hasta Av. 3 de Abril; en el juego la bajada termina antes y esas calles son planas.
