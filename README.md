@@ -73,7 +73,9 @@ están en `WEAPONS` (`game/game.js`); lo que vuela y explota, en `game/armas.js`
 Hay once tanques de agua que se rompen con física (`game/destruccion.js`, sobre el motor cannon-es, licencia MIT, incluido en
 `game/vendor/`): el de La Unidad, que existe, y diez de chapa en lugares inventados. En la vereda más cómoda cerca de cada uno hay un
 lanzamisiles. Cada tanque está armado con las mismas piezas en las que se parte; el motor corre solo mientras hay escombros, que se van a
-los 45 segundos, y el tanque vuelve a estar en pie cuando te alejás. Para sumar otro objeto rompible: un modelo en `MODELOS` y una
+los 45 segundos, y el tanque vuelve a estar en pie cuando te alejás. También se rompen, a
+explosiones, a tiros o chocándolos con el auto, carteles de publicidad, kioscos de diarios, antenas, jaulas de garrafas, puestos de
+sandías y los surtidores de 3 de Abril (`game/rompibles.js`). Las marcas son inventadas. Para sumar otro: un modelo en ese archivo y una
 línea en `SITIOS`. No funciona en el modo plano (`#2d`).
 
 ## Policía

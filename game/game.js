@@ -2462,7 +2462,7 @@ function updateBullets(dt) {
     const steps = Math.ceil(Math.hypot(b.vx, b.vy) * dt / 4);
     for (let i = 0; i < steps && b.life > 0; i++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
-      if (solidPx(b.x, b.y) && !enAlto(b.owner === 'player' ? player : b.owner)) { sparks(b.x - b.vx * 0.005, b.y - b.vy * 0.005, 3); b.life = 0; break; }
+      if (solidPx(b.x, b.y) && !enAlto(b.owner === 'player' ? player : b.owner)) { sparks(b.x - b.vx * 0.005, b.y - b.vy * 0.005, 3); b.life = 0; if (b.owner === 'player' && window.DESTRUCCION) window.DESTRUCCION.bala(b.x, b.y, b.dmg); break; }
       for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < 25) { if (!POL.frena(p, b)) killPed(p, b.owner === 'player'); b.life = 0; break; }
       if (b.life > 0 && POL.balaHeli(b)) b.life = 0;
       if (b.life <= 0) break;
