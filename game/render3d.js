@@ -1922,12 +1922,12 @@ window.createRender3D = function (G) {
       if (!mk || !isFinite(mk.x) || !isFinite(mk.y)) continue;
       const o = MKS[k] || (MKS[k] = markerObj()); k++;
       o.col.set(mk.color || '#ffd040');
-      const r = Math.max(14, (mk.r || 10) * 1.3), x = mk.x, y = -mk.y, ph = k * 1.7;
-      o.beam.position.set(x, y, 0); o.beam.scale.set(r * 0.55, r * 0.55, 420);
-      o.ring.position.set(x, y, 0.8); o.ring.scale.set(r, r, 1);
-      o.glow.position.set(x, y, 0.7); o.glow.scale.set(r * 3, r * 3, 1);
+      const r = Math.max(14, (mk.r || 10) * 1.3), x = mk.x, y = -mk.y, ph = k * 1.7, z = window.TERRAZA ? window.TERRAZA.alto(mk.x, mk.y) : 0; // la marca se apoya donde está parado el que espera
+      o.beam.position.set(x, y, z); o.beam.scale.set(r * 0.55, r * 0.55, 420);
+      o.ring.position.set(x, y, z + 0.8); o.ring.scale.set(r, r, 1);
+      o.glow.position.set(x, y, z + 0.7); o.glow.scale.set(r * 3, r * 3, 1);
       for (const m of [o.beam, o.ring, o.glow]) { m.material.uniforms.uCol.value.copy(o.col).multiplyScalar(m === o.beam ? 1.3 : 0.9); m.material.uniforms.uTime.value = tNow + ph; m.visible = true; }
-      o.icon.position.set(x, y, 30 + Math.sin(tNow * 2.2 + ph) * 4); o.icon.rotation.set(0, 0, tNow * 1.8 + ph); o.icon.scale.setScalar(5.5);
+      o.icon.position.set(x, y, z + 30 + Math.sin(tNow * 2.2 + ph) * 4); o.icon.rotation.set(0, 0, tNow * 1.8 + ph); o.icon.scale.setScalar(5.5);
       o.icon.material.color.copy(o.col).multiplyScalar(1.5); o.icon.visible = true;
     }
     for (let i = k; i < MKS.length; i++) { const o = MKS[i]; o.beam.visible = o.ring.visible = o.glow.visible = o.icon.visible = false; }

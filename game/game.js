@@ -47,7 +47,7 @@ function solidSet(gx, gy) {
   const k = (gy >> 7) * SPW + (gx >> 7); let pg = solidPages[k]; if (!pg) pg = solidPages[k] = new Uint8Array(SPG * SPG / 8);
   const i = (gy & 127) * SPG + (gx & 127); pg[i >> 3] |= 1 << (i & 7);
 }
-const enAlto = e => !!e && !!e.onBridge && e.z > 6; // va arriba del puente: lo sólido de abajo no lo frena
+const enAlto = e => !!e && (!!e.arriba || !!e.onBridge && e.z > 6); // va arriba del puente o de la terraza del Puerto: lo sólido de abajo no lo frena
 function solidPx(x, y) {
   if (x < 0 || y < 0 || x >= W * TS || y >= H * TS) return true;
   if (solidPages) {
@@ -1733,6 +1733,7 @@ function nivelar(c, e) { c.onBridge = !!EDGE_BRIDGE[e]; c.z = edgeZ(e, c.x, c.y)
 // Sube a quien entra al puente por la rampa; los que pasan por abajo (la Costanera) siguen en el piso.
 function updateZ(e) {
   if (e.mode === 'ai' && e.e >= 0) { nivelar(e, e.e); return; }
+  if (window.TERRAZA && !e.l) { const z = TERRAZA.nivel(e); if (z !== null) { e.onBridge = false; e.z = z; return; } } // a pie, por la escalera del Puerto
   const t = tileAtPx(e.x, e.y);
   // arriba del viaducto se sigue el tablero aunque abajo haya pasto o una calle (el tramo elevado sobre tierra)
   const q = (e.onBridge || t === T_BRIDGE || t === T_BRIDGEW || t === T_ROAD) ? bridgeAt(e.x, e.y, e) : null, firme = q && macizo(q);
@@ -2719,7 +2720,7 @@ function reviveSpots() {
 }
 function respawn() {
   const b = player.busted, at = reviveSpots()[b ? 'comisaria' : 'hospital'].reduce((m, q) => !m || dist2(q.x, q.y, player.x, player.y) < dist2(m.x, m.y, player.x, player.y) ? q : m, null);
-  player.dead = false; player.hp = 100; player.car = null; player.x = at.x; player.y = at.y; player.z = 0; player.para = null; player.onBridge = false; player.a = Math.PI / 2;
+  player.dead = false; player.hp = 100; player.car = null; player.x = at.x; player.y = at.y; player.z = 0; player.para = null; player.onBridge = player.arriba = false; player.a = Math.PI / 2;
   if (b) { player.ammo = { pistola: Infinity, uzi: 0, escopeta: 0 }; player.weapon = 0; }  // en la comisaría te sacan las armas
   else for (const k of ['uzi', 'escopeta']) player.ammo[k] = Math.floor(player.ammo[k] / 2);
   if (player.ammo[WEAPONS[player.weapon].id] <= 0) player.weapon = 0;
@@ -2756,7 +2757,7 @@ function tryEnterExit() {
   if (best.mode === 'ai') toPhys(best);
   if (best.npc) { crime(best.cop ? 3 : 0.5); ejectDriver(best); player.score += 5; }
   else if (best.cop) crime(2);
-  best.mode = 'player'; player.car = best;
+  best.mode = 'player'; player.car = best; player.arriba = false;
   sfx.blip(330, 0.08);
 }
 function updatePlayer(dt) {

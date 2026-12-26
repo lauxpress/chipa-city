@@ -11,6 +11,7 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 - `game/render3d.js` — render 3D con Three.js (cámara perspectiva inclinada 31° desde el sur, FOV 32): piso = canvases de chunk como textura, edificios extruidos, landmarks, puente, faroles, props. Escala vertical: `FLOOR = 10` px por 3 m (`MPX = 10/3` px por metro en altura).
 - `game/vida.js` — vida de ciudad: reloj (un día = 24 min) con siesta y noche, 28 lugares con historia, 40 chipás de oro, vendedoras de chipá, changas libres (T) y cuaderno (G). Se carga después de game.js y usa solo `window.Chipa`.
 - `game/zonas.js` — lo que se arma con datos del mapa: medias sombras, pista y plataforma del aeropuerto, tribunas y portales del corsódromo. `ZONAS.ocupa(x, y)` dice dónde no crecen árboles.
+- `game/terraza.js` — terraza y escalera del Paseo del Puerto. `TERRAZA.nivel(e)` da la altura de quien anda a pie (`e.arriba`). Ojo al poner a alguien de una misión: `snapWalk` mira el tile, no si hay un edificio encima.
 - `game/avion.js` — aviones (`C.cars` con `c.fly`): física, paracaídas, vuelo de bautismo. `game/corsos.js` — público, comparsas, batucada y baile (`player.baile`).
 - `game/landmarks.js` — fichas de edificios emblemáticos (por nombre de OSM o puestos a mano en build_map.py).
 - `game/index.html` — canvases `#screen` (2D) y `#screen3d` (WebGL), HUD en DOM, título.
