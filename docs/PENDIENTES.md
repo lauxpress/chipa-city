@@ -138,3 +138,11 @@ Pool: efecto (↑ ↓ o la bola del costado), bola en mano después de una falta
 En el celular los controles quedaban tapados por todas las escenas 3D; ahora se ven y cada escena puede elegir sus botones.
 
 Falta: que el mapa llegue al cementerio y al Centenario para encontrar esas dos en la calle, y probar en un celular real.
+
+## Plaza 25 de Mayo y Teatro Vera (26/12/2026)
+
+Hecho en `plazas.js` con las 15 fotos de Lau. De paso: el altar del Gauchito Gil se ubicaba en el promedio de todas las banderas
+del mapa, así que la de la Escuela Nacional lo corría; ahora solo cuenta las rojas.
+
+A confirmar: el frente del Teatro Vera, la Casa de Gobierno y la Escuela Sarmiento miran al oeste o al este, y la cámara del juego
+mira desde el sur, así que se ven de costado. El convento de al lado de La Merced y la Legislatura están hechos solo con la toma aérea.

@@ -1129,6 +1129,10 @@ window.createRender3D = function (G) {
       pyramid(gp, x, y, 1, 0, r * 0.9, H + 4 * MPXp, H + 5.5 * MPXp, mul(w, 0.9));
     }
     if (window.LUGARES3D) window.LUGARES3D.build3d({ obox, prism8, quad4, tri3, rgb, mul, g: gp, cartel });
+    if (window.PLAZAS) for (const { g, dibujo, noche } of window.PLAZAS.build3d({ Geo, rgb, mul, quad4, tri3, obox, prism8 })) { // con dibujo: un frente pintado
+      const m = !dibujo ? plainMat : seeThrough(new T.MeshLambertMaterial({ map: smooth(dibujo), emissive: 0xffd694, emissiveMap: smooth(noche), emissiveIntensity: 0, vertexColors: true, side: T.DoubleSide }));
+      if (dibujo) NIGHTMATS.push(m); if (g.pos.length) scene.add(toMesh(g, m));
+    }
     if (window.ZONAS) for (const g of window.ZONAS.build3d({ TS, Geo, rgb, mul, quad4, tri3, obox, prism8, pyramid })) scene.add(toMesh(g, plainMat));
     if (window.COSTANERA) for (const g of window.COSTANERA.build3d({ TS, Geo, rgb, mul, quad4, obox, prism8, pyramid })) scene.add(toMesh(g, plainMat));
     if (gp.pos.length) scene.add(toMesh(gp, plainMat));
@@ -2024,8 +2028,8 @@ window.createRender3D = function (G) {
       // bancos alrededor
       for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; obox(gp, x + Math.cos(a) * (R + 4), y + Math.sin(a) * (R + 4), -Math.sin(a), Math.cos(a), 1.6 * HPM / 2, 0.4 * HPM, 1.2, 1.8, rgb('#8a6444'), rgb('#6a4a30')); }
     }
-    // --- altar del Gauchito Gil: casita roja en el centro de las banderas, banderines, velas y cintas
-    const fl = (PRX.flags || []).map(([xt, yt, hm]) => [tpx(xt), tpx(yt), hm * MPX]);
+    // --- altar del Gauchito Gil: casita roja en el centro de las banderas rojas (las celestes son de otros lugares), banderines, velas y cintas
+    const fl = (PRX.flags || []).filter(q => q[3] === '#d8201c').map(([xt, yt, hm]) => [tpx(xt), tpx(yt), hm * MPX]);
     if (fl.length) {
       const ax0 = fl.reduce((s, f) => s + f[0], 0) / fl.length, ay0 = fl.reduce((s, f) => s + f[1], 0) / fl.length;
       const hasBld = G.BLD.some(b => b.name === 'Altar del Gauchito Gil');

@@ -788,6 +788,7 @@ function buildPoles() {
 // Solo frenan al auto los árboles de tronco grueso y las palmeras; a los chicos se los pasa por encima (render3d.js les dibuja el tronco fino)
 const arbolDuro = t => t[3] === 2 || t[2] >= 8;
 const treeCache = new Map();
+const inTiles = (z, x, y) => { let d = false; for (let k = 0, j = z.length - 1; k < z.length; j = k++) if ((z[j][1] > y) !== (z[k][1] > y) && x < z[j][0] + (y - z[j][1]) / (z[k][1] - z[j][1]) * (z[k][0] - z[j][0])) d = !d; return d; };
 let plantG = null; // árboles puestos a mano y palmeras de cantero, por chunk
 function treesFor(cx, cy) {
   const key = cy * 4096 + cx; let trees = treeCache.get(key); if (trees) return trees;
@@ -806,9 +807,9 @@ function treesFor(cx, cy) {
     for (const q of PROP_TREES) put((q[0] + 0.5) * TS, (q[1] + 0.5) * TS, q); for (const q of MPALMS) put(q[0], q[1], q);
   }
   const plants = plantG.get(key) || [[], []];
-  for (const [tx, ty, r, kind] of plants[0]) {
+  for (const [tx, ty, r, kind, fijo] of plants[0]) { // kind: 0 copa, 1 palmera, 3 lapacho; fijo: va aunque el piso sea sólido (una terraza)
     const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
-    if (mine(x, y) && free(x, y, r)) trees.push([x, y, kind === 1 ? 5 : r * 3, kind === 1 ? 2 : 0, hash(Math.round(tx), Math.round(ty), 42), 0]);
+    if (mine(x, y) && (fijo || free(x, y, r))) trees.push([x, y, kind === 1 ? 5 : r * 3, kind === 1 ? 2 : kind === 3 ? 1 : 0, hash(Math.round(tx), Math.round(ty), 42), 0]);
   }
   for (const [x, y] of plants[1]) if (mine(x, y) && free(x, y, 5)) trees.push([x, y, 5, 2, hash(Math.round(x), Math.round(y), 42), 0]);
   for (let ly = 0; ly < CH; ly++) for (let lx = 0; lx < CH; lx++) {
@@ -820,6 +821,7 @@ function treesFor(cx, cy) {
       if (ROADLIKE[tileAt(tx, ty - 1)]) y -= 3; else if (ROADLIKE[tileAt(tx, ty + 1)]) y += 3;
       if (ROADLIKE[tileAt(tx - 1, ty)]) x -= 3; else if (ROADLIKE[tileAt(tx + 1, ty)]) x += 3;
     }
+    if (LUG && LUG.sembrados.some(q => inTiles(q, tx, ty))) continue;
     const big = t === T_GRASS || t === T_YARD, r = big ? 5 + Math.floor(hash(tx, ty, 13) * 4) : 6;
     if (!free(x, y, r)) continue;
     trees.push([x, y, r, hash(tx, ty, 12) < (t === T_YARD ? 0.12 : 0.22) ? 1 : 0, hash(tx, ty, 14), t === T_SIDE ? 1 : 0]);
@@ -1271,6 +1273,7 @@ function buildChunkHD(cx, cy) {
     g.fillStyle = '#5e4a34'; g.fillRect(lx2 - 2.4, ly2 - 2.4, 4.8, 1);
   }
   if (LUG) { g.setTransform(GS, 0, 0, GS, 0, 0); LUG.ground(g, cxp, cyp, CPX); }
+  if (window.PLAZAS) { g.setTransform(GS, 0, 0, GS, 0, 0); window.PLAZAS.ground(g, cxp, cyp, CPX); }
   if (window.ZONAS) { g.setTransform(GS, 0, 0, GS, 0, 0); window.ZONAS.ground(g, cxp, cyp, CPX); }
   lastTrees = treesFor(cx, cy);
   g.setTransform(GS, 0, 0, GS, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';

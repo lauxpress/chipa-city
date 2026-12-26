@@ -176,6 +176,15 @@ con sus dos láminas y la corona, y la torre de vidrio con voladizo más al sur,
 La Unidad (la ex cárcel: muralla de ladrillo con almenas y torreones, el portón, el panóptico en cruz con la pirámide de
 vidrio, el edificio del CIT y la torre "vela" con el techo en diagonal).
 
+### Plazas y sitios históricos
+
+`game/plazas.js` arma la **Plaza 25 de Mayo** (monumento a San Martín, fuente, glorieta sin techo, senderos y arboleda), los
+edificios que la rodean (Casa de Gobierno, Legislatura, Jefatura de Policía, Escuela N° 2 Sarmiento y La Merced) y el
+**Teatro Vera** con el balcón de la esquina de San Juan y 25 de Mayo. Los frentes son "láminas": dibujos en alta hechos por
+código sobre la pared, con molduras, columnas y balcones en volumen por delante. No se usan las fotos de referencia en el juego.
+Para sumar otra plaza: `L.tiles` para el piso, `L.sembrados` para que solo crezca lo plantado a mano, `cara(a, b)` y
+`lamina()` para un frente.
+
 ## Tránsito
 
 - **Colectivos** rojos y blancos (un diseño por línea, con número y ramal en el techo) que recorren las líneas
@@ -192,7 +201,7 @@ vidrio, el edificio del CIT y la torre "vela" con el techo en diagonal).
 - `tools/fetch_buildings.py`: descarga las siluetas de edificios de Microsoft para el área.
 - `tools/build_map.py`: rasteriza todo a una grilla de tiles, más la red vial (con mano única/doble) para el tráfico.
 - `game/render3d.js`: motor 3D (edificios, fachadas, sprites).
-- `game/costanera.js`, `game/puente.js`, `game/lugares.js`: la defensa costera, el Puente Belgrano y los lugares armados a mano.
+- `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano y las plazas.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
 Mapa © OpenStreetMap contributors (ODbL). Edificios © Microsoft, Global ML Building Footprints (ODbL).
