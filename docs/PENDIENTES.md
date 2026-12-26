@@ -188,6 +188,8 @@ Falta: probarlo en un celular real.
   mallas en la original y, si se copia, los volúmenes desaparecen sin ningún error en consola.
 - Los frentes dibujados (`lienzo`) van al 60 % de tamaño en celulares, y la máscara de noche a la mitad, para no gastar tanta memoria.
 
-Club de Regatas del lado del río (26/12/2026), sobre la foto de Lau: **regatas.js** arma la bajada de botes, la sede celeste con la
-terraza, el edificio blanco de la torre, el puentecito y la gente en la playa. Reemplaza cuatro casas genéricas. El estadio sigue en
-lugares.js.
+Club de Regatas (26/12/2026), sobre las fotos de Lau: **regatas.js** arma la bajada de botes, la sede celeste con la terraza, el
+edificio blanco de cinco niveles con la punta redonda y la torre, el estadio con bóveda gris y franja celeste, la bajada techada con
+lonas azules, las canchas del río con alambrado y grada, el galpón de los arcos y el muelle de los veleros. El quincho, las piletas y
+la playa siguen en lugares.js. El techo del estadio real se derrumbó y en la satelital la cancha se ve abierta: en el juego va techado,
+como en las fotos.
