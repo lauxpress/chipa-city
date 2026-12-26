@@ -56,18 +56,18 @@ window.MISSION_PLACES = {
 
 // Retratos (look) de los personajes recurrentes
 const LOOK = {
-  cata:     { skin: '#b07a52', hair: '#d8d8d8', shirt: '#c8282a', pants: '#2a2a4a' },
-  profe:    { skin: '#d0a07a', hair: '#9a9a9a', shirt: '#8a7a5a', pants: '#4a3a2a' },
-  rulo:     { skin: '#a8724a', hair: '#1a1a1a', shirt: '#e8e8e8', pants: '#2a3a6a' },
-  abundio:  { skin: '#8a5a3a', hair: '#e0e0e0', shirt: '#d8282a', pants: '#3a3a3a' },
-  gladys:   { skin: '#c08a60', hair: '#4a2a1a', shirt: '#f0a020', pants: '#2a4a2a' },
-  inge:     { skin: '#d8a880', hair: '#5a4a3a', shirt: '#3a6ab8', pants: '#5a5a5a' },
-  yanina:   { skin: '#c89a70', hair: '#2a1a0a', shirt: '#1a1a1a', pants: '#2a2a2a' },
-  noquetti: { skin: '#e0b090', hair: '#c8a050', shirt: '#f4f4f4', pants: '#1a1a3a' },
-  chiquito: { skin: '#9a6a44', hair: '#1a1a1a', shirt: '#4a8a3a', pants: '#3a2a1a' },
-  tadeo:    { skin: '#b8865a', hair: '#2a1a0a', shirt: '#f4f4f4', pants: '#c8282a' },
-  eulogio:  { skin: '#d0a888', hair: '#f0f0f0', shirt: '#2a2a2a', pants: '#2a2a2a' },
-  ministro: { skin: '#e8b898', hair: '#e8e8e8', shirt: '#2a2a3a', pants: '#2a2a3a' },
+  cata:     { skin: '#b07a52', hair: '#d8d8d8', shirt: '#c8282a', pants: '#2a2a4a', figura: 'f', cuerpo: 'bajo', pelo: 'rodete', arriba: 'delantal', tela2: '#f4ecd8', abajo: 'pollera', extras: ['anteojos'], aros: '#f0c030' },
+  profe:    { skin: '#d0a07a', hair: '#9a9a9a', shirt: '#8a7a5a', pants: '#4a3a2a', pelo: 'calva', arriba: 'traje', corbata: '#7a2a2a', extras: ['anteojos', 'bigote', 'maletin'] },
+  rulo:     { skin: '#a8724a', hair: '#1a1a1a', shirt: '#e8e8e8', pants: '#2a3a6a', cuerpo: 'flaco', pelo: 'rulos', arriba: 'remera', vivo: '#c83a3a', abajo: 'short', zapatos: '#e8e6e0' },
+  abundio:  { skin: '#8a5a3a', hair: '#e0e0e0', shirt: '#d8282a', pants: '#3a3a3a', cuerpo: 'medio', arriba: 'camisa', abajo: 'bombacha', gorro: 'sombrero', colGorro: '#d8c8a0', cinta: '#c8282a', zapatos: '#3a2418', extras: ['panuelito', 'bigote'] },
+  gladys:   { skin: '#c08a60', hair: '#4a2a1a', shirt: '#f0a020', pants: '#2a4a2a', figura: 'f', cuerpo: 'grande', pelo: 'melena', arriba: 'chaleco', gorro: 'gorra', colGorro: '#2a7a4a', botas: true },
+  inge:     { skin: '#d8a880', hair: '#5a4a3a', shirt: '#3a6ab8', pants: '#5a5a5a', arriba: 'camisa', gorro: 'casco', colGorro: '#f2f2ee', extras: ['mate', 'barba'] },
+  yanina:   { skin: '#c89a70', hair: '#2a1a0a', shirt: '#1a1a1a', pants: '#2a2a2a', figura: 'f', pelo: 'colita', arriba: 'delantal', tela2: '#8a5a2a', aros: '#f0c030' },
+  noquetti: { skin: '#e0b090', hair: '#c8a050', shirt: '#f4f4f4', pants: '#1a1a3a', cuerpo: 'grande', jopo: true, arriba: 'camisa', corbata: '#d8a020', extras: ['negros', 'maletin'], zapatos: '#f2f2ee' },
+  chiquito: { skin: '#9a6a44', hair: '#1a1a1a', shirt: '#4a8a3a', pants: '#3a2a1a', cuerpo: 'grande', pelo: 'rapado', arriba: 'musculosa', extras: ['barba'] },
+  tadeo:    { skin: '#b8865a', hair: '#2a1a0a', shirt: '#f4f4f4', pants: '#c8282a', cuerpo: 'flaco', pelo: 'corto', jopo: true, arriba: 'rayas', tela2: '#c8282a', abajo: 'short', medias: '#f2f2ee', zapatos: '#1a1a1a' },
+  eulogio:  { skin: '#d0a888', hair: '#f0f0f0', shirt: '#2a2a2a', pants: '#2a2a2a', cuerpo: 'flaco', pelo: 'calva', arriba: 'guardapolvo', extras: ['baston', 'barba'] },
+  ministro: { skin: '#e8b898', hair: '#e8e8e8', shirt: '#2a2a3a', pants: '#2a2a3a', cuerpo: 'grande', pelo: 'corto', jopo: true, arriba: 'traje', corbata: '#c8a030', extras: ['maletin'] },
 };
 
 // Retrato por nombre de hablante (opcional para el motor: en un talk con varias voces, buscar `who` acá)

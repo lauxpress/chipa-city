@@ -3,7 +3,7 @@
   'use strict';
   function boot() {
     const C = window.Chipa; if (!C || C.menu) return;
-    const KEYS = ['chipacity.partida.v1', 'chipacity.misiones.v1', 'chipa_vida_v1'], OPT = 'chipacity.opciones.v1';
+    const KEYS = ['chipacity.partida.v1', 'chipacity.misiones.v1', 'chipa_vida_v1', 'chipacity.personaje.v1'], OPT = 'chipacity.opciones.v1';
     let O = { sonido: true, calidad: window.matchMedia && matchMedia('(pointer: coarse)').matches ? 'media' : 'alta', cerca: false, futbol: 'tranquilo' };
     const RITMO = { lento: 0.5, tranquilo: 0.65, rápido: 1 };
     try { Object.assign(O, JSON.parse(localStorage.getItem(OPT) || '{}')); } catch (e) { /* de fábrica */ }
@@ -15,6 +15,7 @@
       #menu h2 { margin: 0 0 12px; font-size: 26px; color: #f0c030; }
       #menu button { display: flex; justify-content: space-between; gap: 12px; width: 100%; margin: 6px 0; padding: 11px 16px; font: inherit; color: #fff; text-align: left; background: #2a3148; border: 2px solid transparent; border-radius: 12px; cursor: pointer; }
       #menu button.sel, #menu button:hover { background: #3a4468; border-color: #f0c030; } #menu button small { opacity: .7; font-weight: 500; }
+      #menu .foto { position: sticky; top: -20px; z-index: 1; text-align: center; background: #1b2030; padding: 4px 0 8px; } #menu .foto canvas { height: min(34vh, 260px); border-radius: 14px; }
       #menu p { margin: 6px 0; font-weight: 500; font-size: 15px; } #menu p b { color: #f0c030; }`;
     document.head.appendChild(css);
     const root = document.createElement('div'); root.id = 'menu'; document.body.appendChild(root);
@@ -50,9 +51,10 @@
     // al salir de la página el juego guarda lo que tiene en memoria: se escribe después de ese guardado
     function recargar(f) { addEventListener('pagehide', f, { once: true }); location.reload(); }
     const PAGES = {
-      main: () => ['Pausa', [['Seguir jugando', '', cerrar], ['Minijuegos', 'cuando quieras', () => ir('mini')], ['Misiones', 'TAB', () => { cerrar(); tecla('Tab'); }], ['Cuaderno', 'G', () => { cerrar(); tecla('KeyG'); }],
+      main: () => ['Pausa', [['Seguir jugando', '', cerrar], ['Minijuegos', 'cuando quieras', () => ir('mini')], ['Personaje', GENTE.elegido.n, () => { ir('pers'); sel = GENTE.JUGADORES.indexOf(GENTE.elegido); dibujar(); }], ['Misiones', 'TAB', () => { cerrar(); tecla('Tab'); }], ['Cuaderno', 'G', () => { cerrar(); tecla('KeyG'); }],
         ['Mapa de la ciudad', 'M', () => { cerrar(); tecla('KeyM'); }], ['Opciones', '', () => ir('opc')], ['Partida', 'guardar / cargar', () => ir('part')], ['Controles', '', () => ir('ctrl')], ['Créditos', '', () => ir('cred')]]],
       mini: () => ['Minijuegos', [...(C.missions && C.missions.active ? [] : MINI.map(([n, d, f]) => [n, d, jugar(f)])), ['Volver', '', () => ir('main')]], C.missions && C.missions.active ? '<p>Terminá la misión primero.</p>' : ''],
+      pers: () => ['Con quién jugás', [...GENTE.JUGADORES.map(j => [j.n, j === GENTE.elegido ? '✓ ' + j.d : j.d, () => { GENTE.elegir(j.id); dibujar(); }]), ['Volver', '', () => ir('main')]], '<div class="foto"></div>'],
       opc: () => ['Opciones', [['Sonido', O.sonido ? 'sí' : 'no', () => { O.sonido = !O.sonido; C.sfx.toggle(); saveO(); dibujar(); }],
         ...(C.radio ? [['Radio del auto', C.radio.nombre, () => { C.radio.siguiente(); dibujar(); }], ['Volumen de la radio', C.radio.volumen, () => { C.radio.subir(); dibujar(); }]] : []),
         ['Calidad gráfica', O.calidad, () => { O.calidad = { alta: 'media', media: 'baja', baja: 'alta' }[O.calidad]; saveO(); apply(); dibujar(); }],
@@ -69,6 +71,7 @@
     function dibujar() {
       const [t, its, extra] = PAGES[page](); items = its; sel = Math.min(sel, its.length - 1);
       root.innerHTML = '<div class="caja"><h2>' + t + '</h2>' + (extra || '') + its.map((i, k) => '<button data-k="' + k + '"' + (k === sel ? ' class="sel"' : '') + '><span>' + i[0] + '</span><small>' + i[1] + '</small></button>').join('') + '</div>';
+      if (page === 'pers') { const j = GENTE.JUGADORES[sel] || GENTE.elegido, f = GENTE.foto(j.o, true, 360), v = root.querySelector('.foto'); if (f) v.appendChild(f); else v.remove(); }
     }
     function abrir() { if (open) return; open = true; C.paused = true; root.style.display = 'flex'; ir('main'); }
     function cerrar() { if (!open) return; open = false; C.paused = false; root.style.display = 'none'; }

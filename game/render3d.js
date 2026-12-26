@@ -1228,6 +1228,7 @@ window.createRender3D = function (G) {
   boxMesh.castShadow = true; boxMesh.receiveShadow = true; boxMesh.frustumCulled = false; boxMesh.count = 0;
   boxMesh.setColorAt(0, new T.Color(1, 1, 1)); boxMesh.instanceMatrix.setUsage(T.DynamicDrawUsage); boxMesh.instanceColor.setUsage(T.DynamicDrawUsage);
   scene.add(boxMesh);
+  const GENTE = window.GENTE; GENTE.iniciar(scene);
   let boxK = 0, eDark = 1;
   const mE = new T.Matrix4(), mL = new T.Matrix4(), mW = new T.Matrix4(), mT2 = new T.Matrix4();
   const qE = new T.Quaternion(), qL = new T.Quaternion(), qI = new T.Quaternion(), qT = new T.Quaternion();
@@ -1431,22 +1432,11 @@ window.createRender3D = function (G) {
     for (let i = -3; i <= 3; i++) { const u = i / 3.4; part(0, u * 19 * k, z - u * u * 9, 15 * k, 6.2 * k, 1.4, cs[(i + 4) % 4]); part(0, u * 19 * k, z + 1.4 - u * u * 9, 9 * k, 6 * k, 1.4, cs[(i + 4) % 4]); }
     for (const s of [1, -1]) for (const q of [1, -1]) for (let j = 1; j < 8; j++) part(q * j * 0.8 * k, s * (2 + j * 2 * k), 8 + j * 2.4, 0.4, 0.4, 2.6, C_DARK);
   }
-  function drawPed(p, o, gun, cop) {
+  function drawPed(p, o, gun) {
     const z = p.z || 0;
     if (p.dead && !p.stand) { ent(p.x, p.y, z + 1.3, p.a, true); eDark = 0.8; }
     else ent(p.x, p.y, z, p.a);
-    const moving = p._la !== undefined && p._la !== p.anim; p._la = p.anim;
-    const sw = p.dead && !p.camina ? 0 : moving ? Math.sin(p.anim * Math.PI / 2) * 0.75 : 0;
-    const skin = colOf(o.skin), shirt = colOf(o.shirt), pants = colOf(o.pants), hair = colOf(o.hair);
-    limb(0, 1.15, 3.9, 1.9, 1.9, 3.9, sw, pants); limb(0, -1.15, 3.9, 1.9, 1.9, 3.9, -sw, pants);
-    part(0, 0, 5.75, 2.3, 4.6, 3.7, shirt);
-    limb(0, 3.05, 7.5, 1.5, 1.5, 3.6, gun ? -1.45 : -sw, skin); limb(0, -3.05, 7.5, 1.5, 1.5, 3.6, sw, skin);
-    limb(0, 3.05, 7.6, 1.6, 1.6, 1.5, gun ? -1.45 : -sw, shirt); limb(0, -3.05, 7.6, 1.6, 1.6, 1.5, sw, shirt); // mangas
-    part(0, 0, 9.2, 3.1, 3.1, 3.1, skin);
-    part(-0.25, 0, 10.55, 3.3, 3.3, 0.9, hair); part(-1.45, 0, 9.5, 0.5, 3.3, 2.2, hair);
-    if (p.boxer) { const c = colOf(p.boxer); part(0, 0, 4.15, 2.5, 4.8, 1.1, c); limb(0, 1.15, 3.9, 2.1, 2.1, 1.5, sw, c); limb(0, -1.15, 3.9, 2.1, 2.1, 1.5, -sw, c); } // el caminante (secretas.js)
-    if (cop) part(0.9, 0, 10.7, 2.2, 3.3, 0.5, hair, 0.8); // visera
-    part(1.56, 0.75, 9.45, 0.12, 0.55, 0.7, C_EYE); part(1.56, -0.75, 9.45, 0.12, 0.55, 0.7, C_EYE);
+    GENTE.dibujar(p, o, gun && !p.dead); // el cuerpo, la ropa y lo que lleva (gente.js)
     if (gun && !p.dead) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
     if (p.canasto) { // sombrilla a gajos, para encontrarla de lejos
       part(-4, 3, 8, 0.6, 0.6, 16, C_WHITE); for (const [q, w, z] of [[0, 15, 15.6], [1, 11.5, 16.5], [0, 7.5, 17.4], [1, 3, 18.2]]) part(-4, 3, z, w, w, 1, q ? C_WHITE : C_TAIL);
@@ -1541,7 +1531,7 @@ window.createRender3D = function (G) {
     order.sort((a, b) => a[2] - b[2]);
     for (const [x, y] of order) getBlock(x, y);
     // autos y peatones
-    sprites.reset(); shadows.reset(); casters.reset(); boxK = 0; haloK = 0; nLights = 0;
+    sprites.reset(); shadows.reset(); casters.reset(); boxK = 0; haloK = 0; nLights = 0; GENTE.cuadro(tNow);
     const vis = (x, y) => x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
     const flash = (G.frameNo() >> 3) & 1;
     for (const c of G.cars) {
@@ -1559,13 +1549,13 @@ window.createRender3D = function (G) {
     for (const p of G.peds) {
       if (!vis(p.x, p.y)) continue;
       const o = p.spr && p.spr.o;
-      if (o && !p.mission) { drawPed(p, o, p.cop && !p.dead, p.cop); continue; }
+      if (o && !p.mission) { drawPed(p, o, p.cop && !p.dead); continue; }
       const img = p.dead ? p.spr.dead : p.spr.frames[Math.floor(p.anim) % 4];
       // objetos de misión (bolsas, íconos, dadores): cartelitos parados mirando a la cámara
       const o2 = sprites.get(sprMat(img)); o2.position.set(p.x, -p.y, (p.z || 0) + img.height * 0.5 * 0.86 + 0.4);
       o2.quaternion.copy(qParado); o2.scale.set(img.width, img.height, 1);
     }
-    if (!player.car && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para, false);
+    if (!player.car && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para);
     if (player.para) drawParacaidas(player);
     for (const m of ESTAND) if (m) m.visible = false;
     if (window.CORSOS && window.CORSOS.dibujar && window.ZONAS && window.ZONAS.corso) window.CORSOS.dibujar(COMP(vis, vcx, vcy, Math.max(gw, gh) / 2));
@@ -1576,6 +1566,7 @@ window.createRender3D = function (G) {
     if (window.PUENTE3D) window.PUENTE3D.frame(XF);
     if (window.ZONAS) window.ZONAS.frame(XF);
     haloMesh.count = haloK; haloMesh.instanceMatrix.needsUpdate = true; haloMesh.instanceColor.needsUpdate = true;
+    GENTE.fin();
     boxMesh.count = boxK; boxMesh.instanceMatrix.needsUpdate = true; boxMesh.instanceColor.needsUpdate = true;
     sprites.finish(); shadows.finish(); casters.finish();
     // efectos (balas, partículas, pickups) en una capa 2D a la altura del jugador
@@ -1926,7 +1917,8 @@ window.createRender3D = function (G) {
       o.beam.position.set(x, y, z); o.beam.scale.set(r * 0.55, r * 0.55, 420);
       o.ring.position.set(x, y, z + 0.8); o.ring.scale.set(r, r, 1);
       o.glow.position.set(x, y, z + 0.7); o.glow.scale.set(r * 3, r * 3, 1);
-      for (const m of [o.beam, o.ring, o.glow]) { m.material.uniforms.uCol.value.copy(o.col).multiplyScalar(m === o.beam ? 1.3 : 0.9); m.material.uniforms.uTime.value = tNow + ph; m.visible = true; }
+      // si adentro hay alguien parado (persona) la luz va más tenue, para que se lo vea
+      for (const m of [o.beam, o.ring, o.glow]) { m.material.uniforms.uCol.value.copy(o.col).multiplyScalar((m === o.beam ? 1.3 : 0.9) * (mk.persona ? 0.3 : 1)); m.material.uniforms.uTime.value = tNow + ph; m.visible = true; }
       o.icon.position.set(x, y, z + 30 + Math.sin(tNow * 2.2 + ph) * 4); o.icon.rotation.set(0, 0, tNow * 1.8 + ph); o.icon.scale.setScalar(5.5);
       o.icon.material.color.copy(o.col).multiplyScalar(1.5); o.icon.visible = true;
     }

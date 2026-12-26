@@ -1565,10 +1565,6 @@ function shadowSprite(w, l) {
   const [c, g] = canvas(w, l); g.fillStyle = 'rgba(0,0,16,0.38)'; g.fillRect(0, 1, w, l - 2); g.fillRect(1, 0, w - 2, l);
   sprCache.set(key, c); return c;
 }
-const SHIRTS = ['#d84040', '#4070d8', '#e8e8e8', '#40a860', '#e8c040', '#8848c0', '#e07830', '#40b8c8', '#303030', '#e86aa0'];
-const PANTS = ['#2a3a6a', '#3a3a3a', '#6a5a4a', '#4a4a7a', '#2a4a3a'];
-const SKIN = ['#f0c8a0', '#d8a878', '#a87850', '#7a5030'];
-const HAIR = ['#2a1a10', '#5a3a20', '#1a1a1a', '#a87830', '#8a8a8a'];
 function pedSprites(o, gun = false) {
   const frame = f => {
     const [c, g] = canvas(11, 11), leg = [0, 1, -1][f];
@@ -1587,9 +1583,10 @@ function pedSprites(o, gun = false) {
   g.fillStyle = o.hair; g.fillRect(4, 0, 3, 3);
   return { frames: [frame(0), frame(1), frame(0), frame(2)], dead: d, o }; // o: los colores, para el muñeco 3D
 }
-const randomOutfit = () => ({ shirt: pick(SHIRTS), pants: pick(PANTS), skin: pick(SKIN), hair: pick(HAIR) });
-const OUTFIT_SPRITES = [];
-const outfitSprites = () => { if (OUTFIT_SPRITES.length < 28) OUTFIT_SPRITES.push(pedSprites(randomOutfit())); return pick(OUTFIT_SPRITES); };
+// quién anda por ahí (gente.js) según el lugar y la hora: cerca del agua, corredores y materos; de noche, los que salen
+const cercaDelAgua = (x, y) => { for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, d = k % 2 ? 9 : 18; if (tileAtPx(x + Math.cos(a) * d * TS, y + Math.sin(a) * d * TS) === T_WATER) return true; } return false; };
+const zonaDe = (x, y) => { const V = window.Chipa && window.Chipa.vida, h = V && V.S ? V.S.hora : 12; return h >= 21 || h < 5 ? 'noche' : cercaDelAgua(x, y) ? 'costa' : 'dia'; };
+const randomOutfit = () => GENTE.alguien('dia');
 
 // ============================================================ SONIDO (WebAudio, todo sintetizado)
 const sfx = (() => {
@@ -1662,7 +1659,7 @@ const WEAPONS = [
   { id: 'uzi', name: 'UZI', rate: 0.085, dmg: 14, spread: 0.09, pellets: 1, snd: [0.08, 0.2, 4000] },
   { id: 'escopeta', name: 'ESCOPETA', rate: 0.8, dmg: 22, spread: 0.22, pellets: 6, snd: [0.3, 0.4, 1400] },
 ];
-const PLAYER_OUTFIT = { shirt: '#30c0e8', pants: '#2a3a6a', skin: '#d8a878', hair: '#1a1a1a' };
+const PLAYER_OUTFIT = GENTE.elegido.o; // se elige en el menú
 const player = {
   x: 0, y: 0, a: -Math.PI / 2, vx: 0, vy: 0, hp: 100, car: null, dead: false, deadT: 0, anim: 0,
   spr: pedSprites(PLAYER_OUTFIT, true), busted: false, arrestT: 0, weapon: 0, ammo: { pistola: Infinity, uzi: 0, escopeta: 0 }, cool: 0, score: 0,
@@ -2337,7 +2334,7 @@ function streamParked() {
 // ============================================================ PEATONES
 function makePed(x, y, o) {
   const p = { x, y, a: Math.floor(rand(4)) * Math.PI / 2, state: 'walk', t: rand(2, 6), flee: 0, anim: rand(4), dead: false,
-    spr: o ? pedSprites(o) : outfitSprites(), fx: 0, fy: 0, z: 0 };
+    spr: o ? pedSprites(o) : GENTE.vecino(zonaDe(x, y), pedSprites), fx: 0, fy: 0, z: 0 };
   peds.push(p); return p;
 }
 function scare(p, x, y, t = 4) { if (p.dead || p.cop) return; p.state = 'flee'; p.flee = t; p.fx = x; p.fy = y; p.t = 0; }
@@ -2353,7 +2350,7 @@ function updatePed(p, dt) {
   p.t -= dt;
   const fleeing = p.state === 'flee';
   if (fleeing) { p.flee -= dt; if (p.flee <= 0) p.state = 'walk'; }
-  const spd = fleeing ? 46 : 14;
+  const spd = fleeing ? 46 : 14 * (p.spr.o && p.spr.o.paso || 1);
   const here = tileAtPx(p.x, p.y);
   const set = (fleeing || !WALK_CALM[here]) ? WALK_FLEE : WALK_CALM;
   const fx = Math.cos(p.a), fy = Math.sin(p.a);

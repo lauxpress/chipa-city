@@ -261,7 +261,7 @@ ChipaScenes.register('casa_gobierno', {
     st.particles({ mode: 'dust', count: 80, center: [18.8, 1.4, 7], box: [14, 2.8, 11], size: 0.022, color: 0xffe0b0, bright: 0.45, far: 30, speed: 0.4 });
 
     // ============================================================ jugador y ordenanzas
-    const player = U.person({ skin: '#c8956a', hair: '#2a1a10', shirt: '#4a9a6a', pants: '#3a3a5a', shoes: '#1a1410' });
+    const player = U.jugador({ skin: '#c8956a', hair: '#2a1a10', shirt: '#4a9a6a', pants: '#3a3a5a', shoes: '#1a1410' });
     scene.add(player);
     const pLight = new T.PointLight(U.C(0xffe0b0), 0.7, 4, 2); scene.add(pLight);
     const Pl = { x: 18.5, z: 29.6, yaw: Math.PI, hidden: null, speed: 0 };

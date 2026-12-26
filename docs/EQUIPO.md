@@ -46,6 +46,8 @@ Vehículos nuevos: agregá la entrada a `Chipa.VTYPE` (`{w, l, maxv, acc, grip}`
 
 ### Convenciones nuevas del render
 
+- **La gente la dibuja `game/gente.js`** (`window.GENTE`). Un aspecto (`look`) es `{ skin, hair, shirt, pants }` más lo que se quiera: `cuerpo`, `figura`, `pelo`, `arriba`, `abajo`, `gorro`, `extras`… (la lista está al principio del archivo). El mismo aspecto sirve en la ciudad, en las escenas (`U.person`; para quien juega, `U.jugador(ropaDeLaEscena)`) y en los retratos (`GENTE.foto`). Vecinos al azar: `GENTE.TIPOS` y las mezclas por zona y hora en `MEZCLA`. Personajes jugables: `GENTE.JUGADORES`. Policías a pie: `GENTE.policia(rol)`.
+- `p.aro = color` le dibuja a un peatón el aro giratorio y el signo de quien da una misión.
 - Un peatón se dibuja como muñeco 3D si su `spr` tiene el campo `o` (colores: `shirt`, `pants`, `skin`, `hair`) y no tiene `mission: true`.
 - Los peatones con `mission: true` se dibujan como cartelito parado, mirando a la cámara.
 - `stand: true` en un peatón `dead` lo dibuja de pie (así están hechas las vendedoras de chipá).

@@ -358,10 +358,12 @@ function boot() {
     if (!p) return; PROPS.delete(p);
     const i = C.peds.indexOf(p); if (i >= 0) C.peds.splice(i, 1);
   }
+  // que se dibuje como persona y no como cartelito
+  function enCuerpo(p, o) { p.spr.o = o; p.mission = false; p.stand = p.camina = p.vida = true; }
   // un peatón de misión (pasajero, dador) que camina: frames de pedSprites
   function addPerson(x, y, look, o = {}) {
     const s = C.pedSprites(normLook(look));
-    const p = addProp(x, y, s.frames, o); p.person = s; p.spr.dead = s.frames[0]; return p;
+    const p = addProp(x, y, s.frames, o); p.person = s; p.spr.dead = s.frames[0]; enCuerpo(p, s.o); return p;
   }
   // camina hacia (tx, ty); devuelve true al llegar
   function walkTo(p, tx, ty, dt, spd = 30) {
@@ -401,12 +403,13 @@ function boot() {
   function normLook(l) {
     const b = lookFromName(l && l.name);
     l = l || {};
-    return { skin: l.skin || b.skin, hair: l.hair || b.hair, shirt: l.shirt || b.shirt, pants: l.pants || b.pants, hat: l.hat, beard: l.beard, glasses: l.glasses, style: l.style };
+    return Object.assign({}, l, { skin: l.skin || b.skin, hair: l.hair || b.hair, shirt: l.shirt || b.shirt, pants: l.pants || b.pants, hat: l.hat, beard: l.beard, glasses: l.glasses, style: l.style });
   }
   const isPlayerName = n => /^(vos|yo|jugador|player|el pibe|vos:)$/i.test(String(n || '').trim());
   // retrato de 32x32 a partir del look
   function portrait(look, name) {
-    const L = normLook(look), h = strHash(name || ''), style = L.style !== undefined ? L.style : h % 4;
+    const L = normLook(look), foto = window.GENTE && GENTE.foto(L, false, 192); if (foto) return foto; // el mismo modelo que anda por la calle
+    const h = strHash(name || ''), style = L.style !== undefined ? L.style : h % 4;
     const [c, g] = canvas(32, 32);
     R(g, '#18243a', 0, 0, 32, 32); R(g, '#22324e', 0, 0, 32, 16);
     for (let y = 0; y < 32; y += 4) R(g, '#1c2a44', 0, y, 32, 1);
@@ -457,7 +460,7 @@ function boot() {
   };
   ui.hud.innerHTML = '<div class="m-title"></div><div class="m-obj"></div><div class="m-row"><span class="m-arrow">▲</span><span class="m-dist"></span><span class="m-time"></span></div><div class="m-extra"></div>';
   ui.bar.innerHTML = '<div class="m-bar-label"></div><div class="m-bar-out"><div class="m-bar-in"></div></div>';
-  ui.dlg.innerHTML = '<canvas class="m-face" width="32" height="32"></canvas><div class="m-body"><div class="m-name"></div><div class="m-text"></div><div class="m-opts"></div></div><div class="m-next">▼</div>';
+  ui.dlg.innerHTML = '<canvas class="m-face" width="192" height="192"></canvas><div class="m-body"><div class="m-name"></div><div class="m-text"></div><div class="m-opts"></div></div><div class="m-next">▼</div>';
   const H = {
     title: ui.hud.querySelector('.m-title'), obj: ui.hud.querySelector('.m-obj'), arrow: ui.hud.querySelector('.m-arrow'), dist: ui.hud.querySelector('.m-dist'),
     time: ui.hud.querySelector('.m-time'), extra: ui.hud.querySelector('.m-extra'), row: ui.hud.querySelector('.m-row'),
@@ -514,8 +517,8 @@ function boot() {
     const l = dlg.lines[dlg.i];
     H.name.textContent = isPlayerName(l.who) ? 'VOS' : (l.who || '');
     show(H.name, !!l.who);
-    const g = H.face.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 32, 32);
-    g.drawImage(portrait(l.look, l.who), 0, 0);
+    const g = H.face.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 192, 192);
+    g.drawImage(portrait(l.look, l.who), 0, 0, 192, 192);
     show(H.face, !!l.who);
     H.text.textContent = ''; H.opts.innerHTML = ''; dlg.shown = 0;
   }
@@ -580,15 +583,16 @@ function boot() {
         [x, y] = snapWalk(x + 22, y + 10);
       }
       const color = st === 'completada' ? '#9aa0a8' : '#ff9f3f';
-      const prop = addProp(x, y, giverFrames(m.giver && m.giver.look, color), { fps: 4 });
+      const prop = addProp(x, y, giverFrames(m.giver && m.giver.look, color), { fps: 4, a: Math.PI / 2 });
+      enCuerpo(prop, normLook(m.giver && m.giver.look)); prop.aro = color;
       const g = { m, x, y, prop, marker: null, status: st };
-      if (st === 'disponible' && !active) g.marker = addMarker(x, y, '#ff9f3f', (m.giver && m.giver.name) || m.title, 10);
+      if (st === 'disponible' && !active) { g.marker = addMarker(x, y, '#ff9f3f', (m.giver && m.giver.name) || m.title, 10); g.marker.persona = true; }
       givers.set(m.id, g);
     }
   }
   function giverMarkers(on) {
     for (const g of givers.values()) {
-      if (on && g.status === 'disponible' && !g.marker) g.marker = addMarker(g.x, g.y, '#ff9f3f', (g.m.giver && g.m.giver.name) || g.m.title, 10);
+      if (on && g.status === 'disponible' && !g.marker) { g.marker = addMarker(g.x, g.y, '#ff9f3f', (g.m.giver && g.m.giver.name) || g.m.title, 10); g.marker.persona = true; }
       if (!on && g.marker) { removeMarker(g.marker); g.marker = null; }
     }
   }
