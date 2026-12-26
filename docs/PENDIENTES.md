@@ -154,7 +154,10 @@ Sobre las fotos de Lau:
   bajada del puente: murales (dibujos propios), torres de luz, carteles verdes y la estatua del General Alvear en el cantero de
   la Costanera (es Alvear, no Belgrano). Se cuelga de `PLAZAS.ground` y `PLAZAS.build3d`, sin tocar el motor.
 - **puente.js** deja en `PUENTE3D.murales` los muros y columnas que se pintan. El estribo está a 150 m del final del tablero.
-- El puente real sigue en rampas con terraplén hasta Av. 3 de Abril; en el juego la bajada termina antes y esas calles son planas.
+- **rampas.js** mantiene el puente elevado (22 px, unos 5,5 m) por la curva de Pedro Ferré y lo baja recién al llegar a la 3 de
+  Abril. Son cinco "puentes" más en `MAPDATA.bridges` con `ramp` y `perfil` de alturas; el juego los usa para subir autos y peatones.
+- Los faroles del puente van en el borde de afuera y su luz se dibuja en `puente.js`; las luces altas usan un plano que mira a la
+  cámara (render3d.js), para que no se corten en línea recta.
 
 ## Centro: Junín, Poder Judicial y Museo de Arte Contemporáneo
 
@@ -188,6 +191,8 @@ Falta: probarlo en un celular real.
   mallas en la original y, si se copia, los volúmenes desaparecen sin ningún error en consola.
 - Los frentes dibujados (`lienzo`) van al 60 % de tamaño en celulares, y la máscara de noche a la mitad, para no gastar tanta memoria.
 
-Club de Regatas del lado del río (26/12/2026), sobre la foto de Lau: **regatas.js** arma la bajada de botes, la sede celeste con la
-terraza, el edificio blanco de la torre, el puentecito y la gente en la playa. Reemplaza cuatro casas genéricas. El estadio sigue en
-lugares.js.
+Club de Regatas (26/12/2026), sobre las fotos de Lau: **regatas.js** arma la bajada de botes, la sede celeste con la terraza, el
+edificio blanco de cinco niveles con la punta redonda y la torre, el estadio con bóveda gris y franja celeste, la bajada techada con
+lonas azules, las canchas del río con alambrado y grada, el galpón de los arcos y el muelle de los veleros. El quincho, las piletas y
+la playa siguen en lugares.js. El techo del estadio real se derrumbó y en la satelital la cancha se ve abierta: en el juego va techado,
+como en las fotos.

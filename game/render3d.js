@@ -208,7 +208,10 @@ window.createRender3D = function (G) {
     // aA: posición y alcance · aB: color e intensidad ya multiplicados, y tipo (0 farol, 1 faro de auto) · aC: dirección, ancho relativo y altura
     vertexShader: `attribute vec4 aA, aB, aC; varying vec4 vA, vB, vC;
       void main() { vA = aA; vB = aB; vC = aC; vec2 c = aA.xy + (aB.w > 0.5 ? aC.xy * aA.w * 0.5 : vec2(0.0));
-        gl_Position = projectionMatrix * viewMatrix * vec4(c + position.xy * aA.w * (aB.w > 0.5 ? 0.75 : 1.12) + vec2(0.0, 10.0), aA.z + 6.0, 1.0); }`,
+        gl_Position = projectionMatrix * viewMatrix * vec4(c + position.xy * aA.w * (aB.w > 0.5 ? 0.75 : 1.12) + vec2(0.0, 10.0), aA.z + 6.0, 1.0);
+        if (aB.w < 0.5 && aC.w > 60.0) { // luz alta (pilonas): el cuadro mira a la cámara y abarca toda la columna; acostado en el piso cortaba la luz con un borde recto
+          vec4 p = viewMatrix * vec4(aA.xy, aA.z + aC.w * 0.5, 1.0); float R = length(vec2(aA.w, aC.w * 0.5)) * 1.1, D = max(1.0, -p.z); R *= D / max(D - R, D * 0.35);
+          gl_Position = projectionMatrix * vec4(p.xy + position.xy * R, p.z, 1.0); } }`,
     fragmentShader: `#include <packing>
       ${GLSL_WPOS} uniform vec2 uRes; varying vec4 vA, vB, vC;
       void main() {
@@ -221,6 +224,7 @@ window.createRender3D = function (G) {
           vec2 q = vec2(dot(d, vC.xy), d.x * vC.y - d.y * vC.x); q.x *= vC.z;
           float r = clamp(1.0 - length(q) / vA.w, 0.0, 1.0); f = r * r * (3.0 - 2.0 * r); f = f * 0.75 + r * r * r * 0.25;
           f *= 1.0 - smoothstep(vC.w - 7.0, vC.w + 3.0, w.z - vA.z); // por encima del farol no alumbra
+          f *= smoothstep(-26.0, -9.0, w.z - vA.z); // ni atraviesa el tablero hacia lo que pasa por abajo
         }
         gl_FragColor = vec4(vB.rgb * f, 1.0);
       }`,
@@ -1005,7 +1009,7 @@ window.createRender3D = function (G) {
       quad4(g, [B[0] + a[0], B[1] + a[1], B[2]], [B[0] + c[0], B[1] + c[1], B[2]], [Tp[0] + c[0], Tp[1] + c[1], Tp[2]], [Tp[0] + a[0], Tp[1] + a[1], Tp[2]], mul(col, shades[i]));
     }
   }
-  if (window.PUENTE3D) window.PUENTE3D.build({ G, TT, TS, HPM: TS / (G.MD.tileMeters || 2.25), VS: G.VS, Geo, rgb, mul, quad4, tri3, obox, leg3, toMesh, toLines, plainMat, deckMat, group: bridgeGroup });
+  if (window.PUENTE3D) window.PUENTE3D.build({ G, TT, TS, HPM: TS / (G.MD.tileMeters || 2.25), VS: G.VS, Geo, rgb, mul, quad4, tri3, obox, leg3, toMesh, toLines, plainMat, deckMat, group: bridgeGroup, pintada: (g, c) => toMesh(g, new T.MeshLambertMaterial({ map: smooth(c), vertexColors: true, side: T.DoubleSide })) });
 
   // ------------------------------------------------------------ pórtico de carteles de la Av. 3 de Abril
   function signCanvas(lines, w, h, bg) {
