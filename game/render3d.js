@@ -146,7 +146,7 @@ window.createRender3D = function (G) {
     void main() {
       vec3 c = texture2D(tSrc, vUv + uTexel * vec2(-0.5, -0.5)).rgb + texture2D(tSrc, vUv + uTexel * vec2(0.5, -0.5)).rgb
              + texture2D(tSrc, vUv + uTexel * vec2(-0.5, 0.5)).rgb + texture2D(tSrc, vUv + uTexel * vec2(0.5, 0.5)).rgb;
-      c *= 0.25;
+      c = min(max(c * 0.25, 0.0), 64.0); // un píxel inválido (NaN) acá se convertiría en un cuadro negro
       float l = max(c.r, max(c.g, c.b)), k = max(0.0, l - uThr); k = k * k / (k + 0.25);
       gl_FragColor = vec4(c * (k / max(l, 1e-4)), 1.0);
     }`, { tSrc: { value: null }, uTexel: { value: new T.Vector2() }, uThr: { value: 0.82 } });
@@ -166,7 +166,7 @@ window.createRender3D = function (G) {
     uniform vec3 uFogCol; uniform float uFogMax, uFogH, uBloom, uClouds, uVig, uExp, uVolOn;
     void main() {
       vec2 ip = floor(gl_FragCoord.xy / uPix) + 0.5, uv = ip / uIn;
-      vec3 col = texture2D(tScene, uv).rgb;
+      vec3 col = min(max(texture2D(tScene, uv).rgb, 0.0), 64.0);
       if (uLit > 0.0) col += (col * 0.92 + 0.012) * texture2D(tLight, uv).rgb * uLit;
       float vz; vec3 wp = worldAt(uv, vz);
       float h = clamp(wp.z, 0.0, 2000.0);
@@ -416,7 +416,20 @@ window.createRender3D = function (G) {
     quad4(g, [C[0][0], C[0][1], z1], [C[1][0], C[1][1], z1], [C[2][0], C[2][1], z1], [C[3][0], C[3][1], z1], top);
   }
   const box = (g, x, y, z, w, d, h, top, side) => obox(g, x + w / 2, y + d / 2, 1, 0, w / 2, d / 2, z, z + h, top, side);
+  // Los triángulos sin superficie no tienen normal: en algunas placas dejan píxeles inválidos (NaN) que el bloom agranda
+  // hasta hacer cuadros negros. Se sacan antes de armar la malla.
+  function sinAplastados(g) {
+    const p = g.pos; let n = 0;
+    for (let i = 0; i < p.length; i += 9) {
+      const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2];
+      if (Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) < 1e-5) continue;
+      if (n !== i) for (const [l, m] of [[p, 9], [g.uv, 6], [g.col, 9]]) for (let k = 0, o = i / 9 * m, d = n / 9 * m; k < m; k++) l[d + k] = l[o + k];
+      n += 9;
+    }
+    if (n < p.length) { p.length = n; g.uv.length = n / 9 * 6; g.col.length = n; }
+  }
   function toMesh(g, mat) {
+    sinAplastados(g);
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(g.pos, 3));
     geo.setAttribute('uv', new T.Float32BufferAttribute(g.uv, 2));
