@@ -45,13 +45,19 @@
       for (let s = 0; s < m; s += 4) { const q = d + s; if (q < 74 || q > ESTRIBO) continue; const x = a[0] + ux * s / MD.tileMeters, y = a[1] + uy * s / MD.tileMeters, w = B.w / 2 + 0.1; lados[0].push([x - uy * w, y + ux * w]); lados[1].push([x + uy * w, y - ux * w]); } d += m; }
     if (lados[0].length > 1) L.walls.push([...lados[0], ...lados[1].reverse()]);
   }
-  const TORRES = [[421, 258], [548, 266], [676, 272], [745, 455], [812, 456], [954, 462], [1063, 464], [1177, 450], [1025, 269], [1145, 248], [1273, 256], [1080, 347], [1232, 326]].map(p => Q(...p));
+  const TORRES = [[745, 455], [812, 456], [1177, 450], [1025, 269], [1145, 248], [1273, 256], [1080, 347], [1232, 326]].map(p => Q(...p));
+  TORRES.push(N(721.6, 1968.6), N(758.7, 1974), N(798.8, 1980.3), N(870.2, 2036.2), N(898.5, 2040)); // las tres primeras son las del Paseo Arazaty; todas con la base en el pasto, nunca en la calzada
   for (const [x, y] of TORRES) { L.round.push([x, y, 0.5]); L.lights.push([x, y, 150, 1.5, 1.5, 1.4]); for (let i = 0; i < 3; i++) L.bulbs.push([x + Math.cos(i * 2.09) * 0.5, y + Math.sin(i * 2.09) * 0.5, 118]); }
   L.pergolas.push([...Q(440, 303), ...Q(453, 348), 2.2], [...Q(640, 336), ...Q(692, 344), 2.2], [...Q(463, 416), ...Q(490, 422), 2]);
-  const ALV = N(750, 1961.1), GB = 0.2; L.round.push([...ALV, 1.4]); { const w = 1.45; L.walls.push([[-w, -w], [w, -w], [w, w], [-w, w], [-w, -w]].map(([a, b]) => [ALV[0] + a, ALV[1] + b])); } L.clear.push([...ALV, 5]);
+  // el parterre de Alvear es corto: sale de la senda de la Costanera, se ensancha en el monumento y termina ahí nomás; después la avenida sigue sin parterre
+  const ALV = N(734, 1959.66), GB = 0.146, CORTE = 741;
+  { const [x0, y0] = N(720, 1950), [x1, y1] = N(776, 1970), [xc] = N(CORTE, 0), dentro = (x, y) => x > x0 && x < x1 && y > y0 && y < y1, i = (MD.canteros || []).findIndex(q => { for (let k = 0; k < q.length; k += 2) if (!dentro(q[k], q[k + 1])) return false; return q.length > 0; });
+    if (i >= 0) MD.canteros[i] = [[720.6, 1956.57], [720.37, 1956.66], [720.3, 1956.81], [720.09, 1958.68], [720.12, 1958.84], [720.31, 1958.97], [730, 1960.4], [732, 1960.88], [734, 1961.32], [737, 1961.82], [739, 1961.98], [740.2, 1961.76], [740.9, 1961.2], [741, 1960.5], [740.7, 1959.8], [739.8, 1959.2], [737, 1958.42], [734, 1957.98], [732, 1957.86], [730, 1957.81]].flatMap(p => N(...p));
+    L.tiles.push([[N(CORTE, 1956), N(776, 1956), N(776, 1969), N(CORTE, 1969)], 1, [13]]);
+    const queda = (x, y) => !(dentro(x, y) && x > xc - 3) && (x - ALV[0]) ** 2 + (y - ALV[1]) ** 2 > 16, filtra = (l, n) => { const r = []; for (let k = 0; k < (l || []).length; k += n) if (queda(l[k], l[k + 1])) r.push(...l.slice(k, k + n)); return r; };
+    MD.mpalms = filtra(MD.mpalms, 2); MD.mlamps = filtra(MD.mlamps, 4); }
+  L.round.push([...ALV, 1.4]); { const w = 1.45; L.walls.push([[-w, -w], [w, -w], [w, w], [-w, w], [-w, -w]].map(([a, b]) => [ALV[0] + a, ALV[1] + b])); } L.clear.push([...ALV, 5]);
   MD.places.push(['Monumento al General Alvear', ...ALV]);
-  { const cerca = (x, y) => (x + 0.5 - ALV[0]) ** 2 + (y + 0.5 - ALV[1]) ** 2 < 20, q = MD.mpalms || [], r = []; for (let i = 0; i < q.length; i += 2) if (!cerca(q[i], q[i + 1])) r.push(q[i], q[i + 1]); MD.mpalms = r;
-    const m = MD.mlamps || [], n = []; for (let i = 0; i < m.length; i += 4) if (!cerca(m[i], m[i + 1])) n.push(m[i], m[i + 1], m[i + 2], m[i + 3]); MD.mlamps = n; }
   L.lights.push([...ALV, 70, 1.6, 1.4, 1]);
 
   // ================================================================ piso de la rotonda
