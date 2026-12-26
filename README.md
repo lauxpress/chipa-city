@@ -63,22 +63,37 @@ de Gobierno y una oficina con tablero eléctrico. Y hay un partido de fútbol en
 
 ## Policía
 
-Cada delito suma "calor" y prende estrellas (hasta 5):
+Cada delito suma "calor" y prende estrellas (hasta 5, a 1, 4, 9, 16 y 25 de calor), pero ahora importa quién te ve y qué hiciste:
 
-| Delito | Calor |
+| Delito | Calor | Hasta |
+|---|---|---|
+| Voltear una columna | +0.35 | ★ |
+| Robar un auto con conductor | +0.5 | ★★ |
+| Chocar un patrullero a propósito | +0.4 a +1 | ★★ |
+| Matar un peatón (más si son varios seguidos) | +1 | ★★★ |
+| Hacer explotar un auto | +1.5 | ★★★★ |
+| Tirotear un patrullero o robarlo | +0.4 · +2 a +3 | ★★★★ |
+| Matar a un policía | +3 | ★★★★★ |
+| Volar un patrullero | +4 | ★★★★★ |
+
+- **Testigos:** si no hay nadie cerca, un robo o una muerte no suman. Si alguien te ve, llama al 911 (aparece el cartelito) y la
+  estrella se prende a los pocos segundos, salvo que el testigo no llegue a llamar. Con un policía mirando es al instante.
+- **De a una:** las estrellas suben de a una, con unos segundos en el medio. Escaparse también suma, hasta tres.
+- **Te buscan donde te vieron:** si te pierden de vista van al último lugar donde te vieron (la zona que titila en el minimapa) y
+  rastrillan alrededor. La última estrella se va vaciando: tarda de 6 segundos con una a 11 con cinco, menos si saliste
+  de la zona o cambiaste de auto sin que te vean, y mucho más si te quedás ahí. En un taller (T en el mapa) te los sacás de encima.
+
+| Nivel | Quién sale |
 |---|---|
-| Matar un peatón | +1 |
-| Robar un auto con conductor | +0.5 |
-| Hacer explotar un auto | +1.5 |
-| Robar un patrullero | +2 a +3 |
-| Matar a un policía | +3 |
-| Volar un patrullero | +4 |
+| ★ | un patrullero o una moto |
+| ★★ | dos patrulleros y una moto; los de a pie empiezan a tirar |
+| ★★★ | patrullero, camioneta, interceptor y controles que cortan la calle más adelante |
+| ★★★★ | camioneta, dos interceptores, el furgón de Infantería (cuatro con casco y chaleco) y el helicóptero |
+| ★★★★★ | interceptores, furgón, y Gendarmería con camioneta verde y dos blindados, además del helicóptero |
 
-Las estrellas se prenden a 1, 4, 9, 16 y 25 de calor.
-
-- **Patrulleros:** salen fuera de pantalla y te persiguen calculando la ruta (A*) por la red de calles real, sin respetar la mano. De cerca te encaran y te chocan. Hay 1, 2, 3, 5 o 7 según las estrellas, y cada vez son más rápidos.
-- **Policías a pie:** cuando el patrullero llega y estás quieto, se bajan dos. Desde 2 estrellas disparan. Si te alcanzan a pie o con el auto parado: **¡TE AGARRÓ LA CANA!** Perdés las armas y el 30% de la plata.
-- **Perderlos:** 6 segundos sin ningún policía cerca baja una estrella; en un taller (T en el mapa) te los sacás de encima.
+Cuando un móvil llega y estás quieto, se baja la dotación; si te escapás, vuelven a subirse y siguen. Al helicóptero se lo puede
+bajar a tiros, o esperar a que se quede sin nafta. Si te alcanzan a pie o con el auto parado: **¡TE AGARRÓ LA CANA!** Perdés las armas y parte de la plata.
+A veces pasa un patrullero de ronda entre el tránsito: ojo con lo que hacés adelante de él.
 
 ## Cosas para hacer en la ciudad
 
@@ -198,13 +213,22 @@ la obra al norte y el **Complejo Costa Sur**, con dos canchitas de fútbol 5 que
 - **Colectivos** rojos y blancos (un diseño por línea, con número y ramal en el techo) que recorren las líneas
   104, 105, 108 y 109: los recorridos están en [`data/colectivos.txt`](data/colectivos.txt) y `tools/routes.py` los
   convierte en caminos sobre la red de calles (empareja nombres aunque estén abreviados). Paran cada tanto.
-- **Autos** comunes, camionetas, deportivos rápidos, **motos** y un deportivo negro con una Z en el techo (diseño
-  propio). Cada tipo tiene su velocidad, aceleración y agarre.
+- **Vehículos** (`game/vehiculos.js`): sedán, chico, fitito, clásico de los setenta, rural, SUV, pickup, doble cabina, utilitario,
+  furgón, combi escolar, fletero, camión, deportivo, el negro con la Z, moto, motito, cuatri y remís, más los de las misiones
+  (recolector y camioneta de la DPEC). Cada uno tiene su velocidad, aceleración, agarre, peso y giro. Diseños propios, sin marcas.
 - La IA sigue el carril con "persecución pura" (apunta a un punto un poco más adelante), así no pega saltos.
 - **Tendidos de cables**: postes de madera con cables colgando a un costado de las calles y cruzándolas.
 
+## En el río
+
+`game/lanchas.js` suma lanchas, cruceros, canoas y motos de agua amarradas en los muelles, y botes de remo olímpico (single, doble,
+cuatro y ocho con timonel) en la bajada de Regatas. Se suben con ENTER desde el muelle o la orilla, y para bajar hay que
+arrimarse a la costa. Otras salen solas de los muelles, dan una vuelta por el río y vuelven. Al remar, el bote avanza con cada palada.
+
 ## Estructura
 
+- `game/vehiculos.js`: fichas y modelos 3D de los vehículos, con el kit para sumar otros (la cabecera explica cómo).
+- `game/lanchas.js`: embarcaciones, física del agua, amarras y recorridos.
 - `tools/fetch_osm.py`: descarga calles, edificios, plazas, río y puente.
 - `tools/fetch_buildings.py`: descarga las siluetas de edificios de Microsoft para el área.
 - `tools/build_map.py`: rasteriza todo a una grilla de tiles, más la red vial (con mano única/doble) para el tráfico.
@@ -212,6 +236,8 @@ la obra al norte y el **Complejo Costa Sur**, con dos canchitas de fútbol 5 que
 - `game/centro.js`: la Peatonal Junín (piso, locales con nombres inventados y mobiliario), el Poder Judicial y el Museo de Arte Contemporáneo.
 - `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`, `game/plazas_centro.js`, `game/vera-italia-mitre.js`, `game/entradas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano, las plazas, el Parque Mitre y la bajada del puente con la Rotonda Poncho Verde.
 - `game/distrito.js`: el boulevard detrás del Marriott, su estacionamiento y las canchitas de Costa Sur (el partido está en `game/futbol.js`, opción `canchita`).
+- `game/policia.js`: delitos, testigos, estrellas, unidades por nivel, controles y helicóptero.
+- `game/vehiculos_policia.js`: modelos de la moto, camioneta, interceptor, furgón, camioneta de Gendarmería, blindado y helicóptero.
 - `game/camara.js`: girar e inclinar la cámara.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
