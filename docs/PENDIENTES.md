@@ -196,3 +196,13 @@ edificio blanco de cinco niveles con la punta redonda y la torre, el estadio, la
 lonas azules, las canchas del río con alambrado y grada, el galpón de los arcos y el muelle de los veleros. El quincho, las piletas y
 la playa siguen en lugares.js. El techo del estadio real se derrumbó y Lau lo quiere así: tres tribunas en pie, el parquet naranja a la vista y escombros
 del lado de la calle, por donde se puede entrar. El básquet se juega en el playón del río, no ahí.
+
+## Boulevard, estacionamiento y Costa Sur (26/12/2026)
+
+Hecho en `distrito.js` sobre la satelital de Lau. La calle suma nodos y tramos a `MAPDATA` antes de que arranque `game.js`, y corrige los
+recorridos de colectivos de las dos calles que parte. En `futbol.js`, `opts.canchita` achica la cancha y cierra los costados con el
+alambrado (sin laterales ni córners); `goles` hace que termine al llegar a esa cantidad. El partido de Huracán no cambia.
+
+- La calle va un poco más al este que en la foto, porque el Marriott del juego ocupa más lugar.
+- Sin foto, por suposición: buffet, vestuarios y galpones de Costa Sur. Los nombres de los rivales son inventados.
+- Falta jugarlo en un celular real y ajustar la dificultad.

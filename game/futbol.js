@@ -11,6 +11,8 @@
 //   opts.necesitaGanar si es true, el empate no alcanza (hay gol de oro y si sigue empatado, ok = false)
 //   opts.titulo        título de la presentación
 //   opts.textos        { gol, golRival, entretiempo, final, ganaste, perdiste, empate, golDeOro, intro }
+//   opts.canchita      { nombre, trapos: [], goles }: cancha de alquiler con alambrado (la pelota rebota, no hay laterales ni córners).
+//                       goles: gana el primero que llega a esa cantidad, sin reloj
 //   opts.demo          (prueba) los dos equipos los maneja la compu
 //
 // Teclas: flechas/WASD mover · ESPACIO/J patear (mantener = más fuerte) · X/K pasar (sin pelota: cambiar)
@@ -31,9 +33,9 @@ const FONT = '"Press Start 2P", ui-monospace, monospace';
 function seeded(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
 const STEP = 1 / 60, PY = 0.8, PZ = 0.85, GRAV = 360;
-const RUN = 16;              // banquina de pasto alrededor de la cancha (px del mundo)
+const RUN0 = 16;             // banquina de pasto alrededor de la cancha (px del mundo)
 const ROWH = 6;              // alto de cada escalón de la tribuna (px de pantalla)
-const TOP_ROWS = 8, BOT_ROWS = 5;
+const TOP_ROWS0 = 8, BOT_ROWS0 = 5;
 const ADH = 10, FENCEH = 13; // alto de los carteles de publicidad y del alambrado (px de pantalla)
 const FR_LIN = 0.9, FR_CONST = 25; // rozamiento de la pelota en el piso
 const RECN = 170;            // cuadros guardados para la repetición
@@ -135,6 +137,7 @@ const AU = (() => {
   function post() { tone('square', 900, 860, 0.35, 0.06); tone('triangle', 1350, 1300, 0.45, 0.08); burst(0.05, 0.1, 3000); }
   function slide() { burst(0.25, 0.07, 900); }
   function thud() { tone('sine', 90, 40, 0.15, 0.25); burst(0.08, 0.1, 600); }
+  function reja(v) { burst(0.16, Math.min(0.12, v / 1800), 4200); tone('triangle', 620, 480, 0.12, Math.min(0.05, v / 4000)); }
   function bombo(v) { if (!ac) return; tone('sine', 95, 48, 0.28, 0.22 * v); burst(0.04, 0.05 * v, 400); }
   function roar(peak, dur, freq) {
     if (!ac) return; const t = T();
@@ -160,15 +163,16 @@ const AU = (() => {
     out.connect(master); o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
     burst(0.06, 0.12, 700, 'lowpass', t);
   }
-  function update(dt, excite) {
+  function update(dt, excite, barrio) {
     if (!ac) return;
-    level = 0.035 + excite * 0.05;
+    level = barrio ? 0.008 + excite * 0.012 : 0.035 + excite * 0.05;
     if (roarT > 0) roarT -= dt; else crowdG.gain.setTargetAtTime(muted ? 0 : level, T(), 0.4);
+    if (barrio) return; // en la canchita no hay bombo
     bomboT -= dt;
     if (bomboT <= 0) { bomboT += 0.23; if (BOMBO[bomboStep++ % 8]) bombo(0.6 + excite * 0.6); }
   }
   return {
-    init, close, whistle, kick, touch, bounce, post, slide, thud, roar, voice, update,
+    init, close, whistle, kick, touch, bounce, post, reja, slide, thud, roar, voice, update,
     toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.55; return muted; },
   };
 })();
@@ -176,9 +180,10 @@ const AU = (() => {
 // ============================================================ EL PARTIDO
 function createMatch(opts, done) {
   const NP = opts.jugadores === 7 ? 7 : 5;
-  const F = FIELDS[NP];
+  const JAULA = opts.canchita || null, META = JAULA && JAULA.goles > 0 ? JAULA.goles | 0 : 0;
+  const F = JAULA ? Object.assign({}, FIELDS[5], { FW: 380, FH: 216, GW: 44, AD: 52, AW: 124, CR: 30 }) : FIELDS[NP];
   const { FW, FH, GW, GH, GD, AD, AW, CR } = F;
-  const CY = FH / 2;
+  const CY = FH / 2, RUN = JAULA ? 5 : RUN0, TOP_ROWS = JAULA ? 5 : TOP_ROWS0, BOT_ROWS = JAULA ? 2 : BOT_ROWS0;
   const DIF = clamp(Math.round(opts.dificultad == null ? 5 : opts.dificultad), -3, 10); // debajo de 1: revanchas
   const EJ = opts.equipoJugador || {}, ER = opts.equipoRival || {};
   const RIVAL = String(opts.rival || ER.nombre || 'Los del Barrio');
@@ -666,7 +671,8 @@ function createMatch(opts, done) {
         const dx = p.x - q.x, dy = p.y - q.y, d = hyp(dx, dy);
         if (d < 6 && d > 0.01) { const f = (6 - d) * 0.5; p.x += dx / d * f; p.y += dy / d * f; }
       }
-      p.x = clamp(p.x, -RUN + 3, FW + RUN - 3); p.y = clamp(p.y, -RUN + 4, FH + RUN - 3);
+      if (JAULA) { p.x = clamp(p.x, 3, FW - 3); p.y = clamp(p.y, 4, FH - 2); }
+      else { p.x = clamp(p.x, -RUN + 3, FW + RUN - 3); p.y = clamp(p.y, -RUN + 4, FH + RUN - 3); }
       if (p.role === 'GK' && M.phase === 'play') {   // el arquero no se mete adentro del arco
         if (p.x < 1) p.x = 1; if (p.x > FW - 1) p.x = FW - 1;
       }
@@ -729,6 +735,7 @@ function createMatch(opts, done) {
         }
       }
     }
+    if (JAULA && !ball.inNet) paredes();
     // adentro del arco: la red frena la pelota
     if (ball.inNet) {
       const back = ball.x < FW / 2 ? -GD + 2 : FW + GD - 2;
@@ -737,6 +744,17 @@ function createMatch(opts, done) {
       if (ball.z > GH - 2) { ball.z = GH - 2; ball.vz = -Math.abs(ball.vz) * 0.3; }
       ball.vx *= Math.exp(-3 * dt); ball.vy *= Math.exp(-3 * dt);
     }
+  }
+  // canchita con alambrado: la pelota vuelve de los cuatro costados, salvo por la boca del arco
+  function paredes() {
+    let v = 0;
+    if (ball.y < 1.5 && ball.vy < 0) { v = -ball.vy; ball.y = 1.5; ball.vy *= -0.68; } else if (ball.y > FH - 1.5 && ball.vy > 0) { v = ball.vy; ball.y = FH - 1.5; ball.vy *= -0.68; }
+    if (!(Math.abs(ball.y - CY) < GW / 2 - 0.5 && ball.z < GH)) {
+      const x0 = ball.x;
+      if (x0 < 1.5 && ball.vx < 0) { v = Math.max(v, -ball.vx); ball.x = 1.5; ball.vx *= -0.68; } else if (x0 > FW - 1.5 && ball.vx > 0) { v = Math.max(v, ball.vx); ball.x = FW - 1.5; ball.vx *= -0.68; }
+      if (ball.shot && ball.x !== x0 && Math.abs(ball.y - CY) < GW / 2 + 22) uuh();
+    }
+    if (v > 40) { AU.reja(v); ball.passTo = null; ball.spinT = 0; if (v > 200) shake(1); }
   }
   let uuhT = 0;
   function uuh() { if (uuhT > 0) return; uuhT = 1.5; AU.roar(0.22, 1.4, 380); M.excite = 1; }
@@ -846,7 +864,9 @@ function createMatch(opts, done) {
 
   // ---------------------------------------------------------- salidas, goles, saques
   function checkBall() {
-    const o = ball.owner, bx = ball.x, by = ball.y;
+    const o = ball.owner;
+    if (JAULA && o) { ball.y = clamp(ball.y, 1.5, FH - 1.5); if (Math.abs(ball.y - CY) >= GW / 2 - 0.5 || ball.z >= GH) ball.x = clamp(ball.x, 1.5, FW - 1.5); }
+    const bx = ball.x, by = ball.y;
     if (by < -3 || by > FH + 3) {
       const lt = o ? o.team : ball.lastTeam; release(o);
       ballDead('lateral', 1 - lt, clamp(bx, 6, FW - 6), by < 0 ? 0 : FH);
@@ -1087,7 +1107,7 @@ function createMatch(opts, done) {
     return false;
   }
   function tickClock(dt) {
-    M.clock += dt;
+    M.clock += dt; if (META) return; // sin reloj: se juega a goles
     if (M.half < 3 && !M.addedShown && M.clock >= HALF) { M.addedShown = true; label(`Tiempo agregado: +${M.added[M.half - 1]}'`, 2.2); }
     if (!M.tiredShown && tiredNow()) { M.tiredShown = true; label(`${SHORT1}: se les terminó el horario`, 2.8); }
     if (M.clock >= halfLimit() && !shotInFlight() && M.phase !== 'goal') endHalf();
@@ -1134,7 +1154,7 @@ function createMatch(opts, done) {
     if (M.crowdT > 0) { M.crowdT -= dt; if (M.crowdT <= 0) M.crowdMode = 'n'; }
     // emoción de la hinchada: pelota cerca de un arco
     const gd = Math.min(ball.x, FW - ball.x) / FW; M.excite = Math.max(M.excite, clamp(0.35 - gd, 0, 0.35) * 2);
-    AU.update(dt, M.excite);
+    AU.update(dt, M.excite, !!JAULA);
 
     switch (M.phase) {
       case 'intro':
@@ -1255,7 +1275,7 @@ function createMatch(opts, done) {
   }
   function afterGoal() {
     M.recCount = 0;
-    if (M.half === 3) { finish(); return; }
+    if (M.half === 3 || META && Math.max(...M.score) >= META) { finish(); return; }
     setupKickoff(1 - M.lastGoalTeam);
   }
   function clearHits() { for (const k in hit) hit[k] = false; }
@@ -1274,9 +1294,9 @@ function createMatch(opts, done) {
   }
 
   // ---- mundo proyectado: x igual, y * PY - z * PZ
-  const X0 = -GD - 64, X1 = FW + GD + 64;
+  const X0 = -GD - (JAULA ? 130 : 64), X1 = FW + GD + (JAULA ? 130 : 64);
   const yTopBase = (-RUN - 12) * PY, yBotBase = (FH + RUN + 12) * PY;
-  const PT = yTopBase - TOP_ROWS * ROWH - 50, PB = yBotBase + BOT_ROWS * ROWH + 26;
+  const PT = yTopBase - TOP_ROWS * ROWH - (JAULA ? 74 : 50), PB = yBotBase + BOT_ROWS * ROWH + (JAULA ? 44 : 26);
   const SX0 = -24, SX1 = FW + 24;      // largo de las tribunas
   const RIVAL_SEC = [FW * 0.72, FW + 24];   // la visitante, en la punta de la tribuna de arriba
   let gCv, topFront, botFront, crowdTop, crowdBot;
@@ -1288,10 +1308,41 @@ function createMatch(opts, done) {
     c.fillStyle = col; c.fillText(s, x, y);
   }
 
+  // la canchita de Costa Sur: el sintético con alambrado, el patio del buffet y, de fondo, las torres del hotel y el puente
+  function fondoCanchita(c, g, W, H, R, gx, gy) {
+    const suelo = Math.round(yTopBase - PT) - TOP_ROWS * ROWH;       // donde termina el cielo y empieza el patio
+    for (let y = 0; y < suelo; y++) { const k = y / suelo; g.fillStyle = `rgb(${10 + k * 34 | 0},${14 + k * 24 | 0},${36 + k * 38 | 0})`; g.fillRect(0, y, W, 1); }
+    for (let i = 0; i < 90; i++) { g.fillStyle = R() < 0.3 ? '#a8b0d0' : '#4a5278'; g.fillRect(R() * W | 0, R() * suelo * 0.7 | 0, 1, 1); }
+    // puente: el tablero con sus luces y las dos torres en A con los tensores
+    const py = suelo - 14; g.fillStyle = '#2c3350'; g.fillRect(W * 0.42 | 0, py, W, 3);
+    for (const t of [0.62, 0.86]) { const x = W * t | 0; for (let k = 0; k < 40; k++) { const o = Math.round(k * 0.16); g.fillStyle = '#566088'; g.fillRect(x - o, py - 40 + k, 2, 1); g.fillRect(x + o, py - 40 + k, 2, 1); } for (const a of [-52, -36, -20, 20, 36, 52]) for (let k = 0; k <= 38; k++) { g.fillStyle = 'rgba(150,160,205,.32)'; g.fillRect(Math.round(x + a * k / 38), py - 38 + k, 1, 1); } g.fillStyle = '#ff5050'; g.fillRect(x, py - 42, 2, 2); }
+    for (let x = W * 0.42 | 0; x < W; x += 9) { g.fillStyle = '#ffe2a0'; g.fillRect(x, py - 2, 1, 1); }
+    // las dos torres del hotel, con ventanas prendidas
+    for (const [x, w, h] of [[W * 0.1 | 0, 44, suelo - 6], [(W * 0.1 | 0) + 58, 34, suelo - 20]]) { g.fillStyle = '#1b2340'; g.fillRect(x, suelo - h, w, h); g.fillStyle = '#2b3760'; g.fillRect(x, suelo - h, 2, h); for (let y = suelo - h + 3; y < suelo - 3; y += 4) { g.fillStyle = '#39456e'; g.fillRect(x, y + 2, w, 1); for (let k = x + 3; k < x + w - 2; k += 4) if (R() < 0.42) { g.fillStyle = R() < 0.8 ? '#ffdf90' : '#a8d8ff'; g.fillRect(k, y, 2, 2); } } }
+    // arboleda y patio de hormigón
+    for (let i = 0; i < W / 5; i++) { const x = i * 5 + R() * 4, q = 5 + R() * 6; g.fillStyle = ['#173a26', '#1f4a2c', '#133020'][i % 3]; g.beginPath(); g.arc(x, suelo - 2, q, 0, 7); g.fill(); }
+    g.fillStyle = '#6b6760'; g.fillRect(0, suelo, W, H); for (let i = 0; i < W * H * 0.02; i++) { g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.06)'; g.fillRect(R() * W | 0, suelo + R() * (H - suelo) | 0, 2, 1); }
+    g.fillStyle = 'rgba(0,0,0,.16)'; for (let x = 0; x < W; x += 28) g.fillRect(x, suelo, 1, H); for (let y = suelo; y < H; y += 14) g.fillRect(0, y, W, 1);
+    // el buffet, con toldo a rayas
+    { const x = gx(FW * 0.36), y = suelo + 16, w = 112; g.fillStyle = '#e6ddc6'; g.fillRect(x, y - 26, w, 26); g.fillStyle = '#ffd98a'; g.fillRect(x + 8, y - 13, w - 16, 9); g.fillStyle = '#7a5a3a'; g.fillRect(x + 6, y - 4, w - 12, 4); for (let k = 0; k < w; k += 6) { g.fillStyle = k / 6 % 2 ? '#f4f2ea' : '#1f7a4a'; g.fillRect(x + k, y - 17, 6, 5); } g.fillStyle = '#14653c'; g.fillRect(x, y - 30, w, 11); pxText(g, 'BUFFET', x + w / 2, y - 28, '#fff3c4', 8, 'center', null); }
+    // sintético
+    const x0 = gx(0), x1 = gx(FW), y0 = gy(0), y1 = gy(FH); g.fillStyle = '#1c5f32'; g.fillRect(x0 - 3, y0 - 3, x1 - x0 + 7, y1 - y0 + 7);
+    for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#2f9448' : '#288640'; const a = gx(FW * i / 10); g.fillRect(a, y0, gx(FW * (i + 1) / 10) - a, y1 - y0); }
+    for (let i = 0; i < FW * FH * 0.05; i++) { g.fillStyle = i % 3 ? 'rgba(6,34,14,.28)' : 'rgba(190,255,180,.12)'; g.fillRect(gx(R() * FW), gy(R() * FH), 1, 1); } // caucho
+    g.fillStyle = '#f2f2e6'; const h = (a, b, y) => g.fillRect(gx(a), gy(y), gx(b) - gx(a) + 1, 1), v = (x, a, b) => g.fillRect(gx(x), gy(a), 1, gy(b) - gy(a) + 1), arco = (cx, cy, r, a, b) => { const n = Math.ceil(r * 5); for (let i = 0; i <= n; i++) { const t = a + (b - a) * i / n; g.fillRect(gx(cx + Math.cos(t) * r), gy(cy + Math.sin(t) * r), 1, 1); } };
+    h(4, FW - 4, 4); h(4, FW - 4, FH - 4); v(4, 4, FH - 4); v(FW - 4, 4, FH - 4); v(FW / 2, 4, FH - 4); arco(FW / 2, CY, CR, 0, TAU); g.fillRect(gx(FW / 2) - 1, gy(CY) - 1, 3, 2);
+    arco(4, CY, AD, -Math.PI / 2, Math.PI / 2); arco(FW - 4, CY, AD, Math.PI / 2, Math.PI * 1.5); for (const x of [AD * 0.72, FW - AD * 0.72]) g.fillRect(gx(x) - 1, gy(CY), 2, 1);
+    // alambrado de los fondos: zócalo y malla a cada lado del arco
+    for (const [x, s] of [[0, -1], [FW, 1]]) for (const [a, b] of [[-2, CY - GW / 2], [CY + GW / 2, FH + 2]]) { const xx = s < 0 ? gx(x) - 9 : gx(x) + 1, ya = gy(a) - 13, yb = gy(b); g.fillStyle = 'rgba(8,20,14,.45)'; g.fillRect(xx, ya, 8, yb - ya); g.fillStyle = 'rgba(120,210,160,.5)'; for (let i = 0; i < 8; i++) for (let j = ya; j < yb; j++) if ((i + j) % 4 === 0 || (i - j + 4000) % 4 === 0) g.fillRect(xx + i, j, 1, 1); g.fillStyle = '#e8e6da'; g.fillRect(s < 0 ? gx(x) - 1 : gx(x) + 1, ya + 13, 1, yb - ya - 13); g.fillStyle = '#1f7a4a'; for (let j = ya; j <= yb; j += 18) g.fillRect(xx, j, 8, 1); }
+    // mesas con sombrilla a los costados
+    for (const [x, y, k] of [[-78, 30, 0], [-96, 112, 1], [-74, 176, 0], [FW + 76, 22, 1], [FW + 98, 96, 0], [FW + 78, 170, 1]]) { const a = gx(x), b = gy(y); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(a - 12, b + 2, 26, 4); g.fillStyle = '#d8d4c8'; g.fillRect(a - 6, b - 3, 13, 3); g.fillRect(a, b - 14, 1, 16); for (let i = 0; i < 7; i++) { g.fillStyle = i % 2 ? '#f4f2ea' : k ? '#d8402f' : '#1f7a4a'; g.fillRect(a - 14 + i * 4, b - 16 - (i < 4 ? i : 6 - i), 4, 3); } for (const m of [-11, 9]) { g.fillStyle = ['#2a7ad0', '#e0a030', '#c04060'][(i => i % 3)(Math.abs(x + m) | 0)]; g.fillRect(a + m, b - 6, 4, 6); g.fillStyle = '#c89068'; g.fillRect(a + m, b - 10, 4, 4); g.fillStyle = '#2a1c10'; g.fillRect(a + m, b - 10, 4, 1); } }
+    gCv = c;
+  }
   function buildGround() {
     const W = X1 - X0, H = PB - PT, R = seeded(1234);
     const [c, g] = mk(W, H);
     const gx = x => Math.round(x - X0), gy = y => Math.round(y * PY - PT);
+    if (JAULA) { fondoCanchita(c, g, W, H, R, gx, gy); return; }
     // cielo nocturno y fondo
     g.fillStyle = '#0a0c1c'; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 70; i++) { g.fillStyle = R() < 0.3 ? '#8890b0' : '#3a4060'; g.fillRect(R() * W | 0, R() * 34 | 0, 1, 1); }
@@ -1376,10 +1427,10 @@ function createMatch(opts, done) {
     const COLS = [['#f4d020', '#202020'], ['#2040b0', '#f4f4f4'], ['#f4f4f4', '#e0202e'], ['#20a050', '#f4f4f4'], ['#202020', '#ffd020'], ['#e0202e', '#f4f4f4']];
     function fence(g, y0) {     // y0 = base del alambrado en coords del canvas
       for (let x = 0; x < SX1 - SX0 + 40; x++) {
-        for (let y = 0; y < FENCEH; y++) if ((x + y) % 4 === 0 || (x - y + 400) % 4 === 0) { g.fillStyle = 'rgba(200,30,40,.55)'; g.fillRect(x, y0 - y, 1, 1); }
+        for (let y = 0; y < FENCEH; y++) if ((x + y) % 4 === 0 || (x - y + 400) % 4 === 0) { g.fillStyle = JAULA ? 'rgba(120,210,160,.42)' : 'rgba(200,30,40,.55)'; g.fillRect(x, y0 - y, 1, 1); }
       }
-      g.fillStyle = '#c01c28'; g.fillRect(0, y0 - FENCEH, SX1 - SX0 + 40, 1); g.fillRect(0, y0, SX1 - SX0 + 40, 1);
-      for (let x = 0; x < SX1 - SX0 + 40; x += 16) { g.fillStyle = '#80101a'; g.fillRect(x, y0 - FENCEH - 2, 1, FENCEH + 3); }
+      g.fillStyle = JAULA ? '#1f7a4a' : '#c01c28'; g.fillRect(0, y0 - FENCEH, SX1 - SX0 + 40, 1); g.fillRect(0, y0, SX1 - SX0 + 40, 1);
+      for (let x = 0; x < SX1 - SX0 + 40; x += 16) { g.fillStyle = JAULA ? '#155a36' : '#80101a'; g.fillRect(x, y0 - FENCEH - 2, 1, FENCEH + 3); }
     }
     function boards(g, y0, seed) {   // y0 = base de los carteles
       let x = 0, k = seed;
@@ -1397,6 +1448,11 @@ function createMatch(opts, done) {
       g.fillStyle = '#f4f4f4'; g.fillRect(x, y + 4, w, 2);
       pxText(g, txt, x + 4, y + 2, '#fff', 8, 'left', '#101010');
       g.fillStyle = '#d0d0d0'; g.fillRect(x - 1, y - 1, 2, 2); g.fillRect(x + w - 1, y - 1, 2, 2);
+    }
+    if (JAULA) { // alambrado pegado a la línea, con los trapos del complejo
+      const [c1, g1] = mk(FW + 18, 34), [c2, g2] = mk(FW + 18, 34), t = JAULA.trapos || [JAULA.nombre || 'COSTA SUR'];
+      fence(g1, 32); t.forEach((s, i) => trapo(g1, 26 + i * (FW - 40) / t.length, 20, s, ['#14653c', '#2040b0', '#b8302a'][i % 3], ['#0f4a2c', '#18307c', '#8a201c'][i % 3])); fence(g2, 32);
+      topFront = { c: c1, x: -9, y: -3 * PY - 32 }; botFront = { c: c2, x: -9, y: (FH + 3) * PY - 32 }; return;
     }
     // arriba
     {
@@ -1428,8 +1484,8 @@ function createMatch(opts, done) {
     const R = seeded(99);
     const fanFor = (x, back) => {
       const riv = x >= RIVAL_SEC[0] && !back;
-      const L = riv ? LOOKS[1] : HURACAN;
-      const sh = pick(L.fans), stripes = !riv && R() < 0.3;
+      const L = riv ? LOOKS[1] : JAULA ? { fans: ['#e8e0c8', '#3a9a6a', '#d87a30', '#4a78c0', '#c04a6a', '#e0c040'] } : HURACAN;
+      const sh = pick(L.fans), stripes = !riv && !JAULA && R() < 0.3;
       return { x: Math.round(x - SX0), riv, sh, sh2: stripes ? (sh === '#e0202e' ? '#2040b0' : '#e0202e') : null, skin: pick(SKINS), hair: pick(HAIRS), ph: R() * 4 | 0, clap: R() < 0.2, back };
     };
     const mkFans = (rows, back) => {
@@ -1437,7 +1493,7 @@ function createMatch(opts, done) {
       for (let r = 0; r < rows; r++) {
         for (let x = SX0 + 2 + (r % 2) * 2; x < SX1 - 3; x += 4 + (R() < 0.12 ? 2 : 0)) {
           if (!back && x > RIVAL_SEC[0] - 15 && x < RIVAL_SEC[0]) continue;   // pulmón vacío
-          const dens = (!back && x >= RIVAL_SEC[0]) ? 0.62 : 0.9;
+          const dens = JAULA ? (r < 2 ? 0.15 : 0) : (!back && x >= RIVAL_SEC[0]) ? 0.62 : 0.9; // en la canchita miran los que esperan turno
           if (R() < dens) { const f = fanFor(x, back); f.r = r; fans.push(f); }
         }
       }
@@ -1684,7 +1740,8 @@ function createMatch(opts, done) {
         }
         pxText(ctx, t === 0 ? SHORT0.slice(0, 3) : SHORT1.slice(0, 3), xs - 4, yy - 2, '#ffffff', 8, 'right', '#000');
       }
-    } else if (M.half === 3) clk = 'ORO ' + Math.max(0, Math.ceil(halfLimit() - M.clock)) + 's';
+    } else if (META) clk = `A ${META} GOLES`;
+    else if (M.half === 3) clk = 'ORO ' + Math.max(0, Math.ceil(halfLimit() - M.clock)) + 's';
     else {
       const base = M.half === 2 ? 45 : 0, m = Math.floor(Math.min(M.clock, HALF) / HALF * 45) + base;
       clk = `${m}'`;
@@ -1693,7 +1750,7 @@ function createMatch(opts, done) {
     }
     const wc = Math.ceil(ctx.measureText(clk).width) + 10;
     ctx.fillStyle = 'rgba(8,10,20,.82)'; ctx.fillRect(Math.round(VW / 2 - wc / 2), y0 + 14, wc, 11);
-    pxText(ctx, clk, Math.round(VW / 2), y0 + 16, M.clock > HALF && M.half < 3 ? '#ff8040' : '#a0e0ff', 8, 'center', null);
+    pxText(ctx, clk, Math.round(VW / 2), y0 + 16, M.clock > HALF && M.half < 3 && !META ? '#ff8040' : '#a0e0ff', 8, 'center', null);
     // radar
     const rw = 56, rh = Math.round(56 * FH / FW), rx = window.ChipaTouch && ChipaTouch.on ? (VW - rw) >> 1 : VW - rw - 5, ry = VH - rh - 5; // con controles táctiles, al medio para no quedar abajo de los botones
     ctx.fillStyle = 'rgba(10,40,16,.75)'; ctx.fillRect(rx - 1, ry - 1, rw + 2, rh + 2);
@@ -1763,7 +1820,7 @@ function createMatch(opts, done) {
       panel([
         { t: (opts.titulo || 'PARTIDO EN LA CANCHA DEL GLOBO').toUpperCase(), c: '#ffe040' },
         { t: `${SHORT0} vs ${SHORT1}`, c: '#ffffff', s: 8, gap: 4 },
-        { t: `${n} · ${minutos} min · ${TX.intro}`, c: '#c0c0c0', gap: 8 },
+        { t: `${n} · ${META ? `gana el que llega a ${META}` : minutos + ' min'} · ${TX.intro}`, c: '#c0c0c0', gap: 8 },
         ...(RELATO.inicio ? [{ t: rel('inicio', ''), c: '#f0e0b0', gap: 6 }] : []),
         ...(opts.objetivo ? [{ t: opts.objetivo, c: '#a0ffb8', gap: 8 }] : []),
         ...(opts.necesitaGanar ? [{ t: '¡HAY QUE GANAR SÍ O SÍ!', c: '#ff6060', gap: 8 }] : []),
@@ -1815,7 +1872,7 @@ function createMatch(opts, done) {
     const fi = Math.floor(M.time * (M.crowdMode === 'n' ? 3 + M.excite * 6 : 8));
     const fT = crowdTop.f[M.crowdMode], fB = crowdBot.f[M.crowdMode];
     ctx.drawImage(fT[fi % fT.length], Math.round(crowdTop.x - camX + shx), Math.round(crowdTop.y - camY + shy));
-    drawFlags();
+    if (!JAULA) drawFlags();
     ctx.drawImage(topFront.c, Math.round(topFront.x - camX + shx), Math.round(topFront.y - camY + shy));
     // arcos (parte de atrás), sombras y entidades ordenadas por profundidad
     drawGoalBack(0); drawGoalBack(FW);
