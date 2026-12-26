@@ -1,7 +1,47 @@
 # Recorridos de colectivos de Corrientes (lista de calles en orden). Formato:
-# LÍNEA <número>, RAMAL "<letra>" - <descripción>
+# LÍNEA <número>, RAMAL "<letra>" - <cabecera> / <cabecera>
 # IDA: calle - calle - ...
 # REGRESO: calle - calle - ...
+# @Lugar es un punto fijo por el que hay que pasar (tabla PUNTOS de tools/make_recorridos.py). Las calles que quedan
+# fuera del mapa se saltean. Después de tocar este archivo: python3 tools/make_recorridos.py
+# Fuentes: página "Recorrido del transporte público" y Resolución 2895/2014 de la Municipalidad de Corrientes; Wikipedia
+# para el 103 D y el 106. El Aerobus tiene solo las cabeceras confirmadas (Puerto y Aeropuerto): las calles son supuestas.
+
+LÍNEA 101, RAMAL "B" - B° CREMONTE / PUERTO
+IDA: @Cremonte - César Álvarez - Lucía Soto - Av. Raúl Alfonsín - Av. Laprida - Sánchez de Bustamante - Laferrere - Av. Laprida - Av. Raúl Alfonsín - Av. Centenario - Av. Chacabuco - San Martín - La Rioja - @Puerto.
+REGRESO: @Puerto - Av. Costanera - Tucumán - 9 de Julio - Santa Fe - Hipólito Yrigoyen - Av. Centenario - Av. Raúl Alfonsín - Av. Laprida - Sánchez de Bustamante - Laferrere - Av. Laprida - Av. Raúl Alfonsín - Ruta 12 - @Cremonte.
+
+LÍNEA 101, RAMAL "C" - RIACHUELO / PUERTO
+IDA: @Ruta 12 Sur - Ruta 12 - Av. Raúl Alfonsín - Av. Laprida - Sánchez de Bustamante - Laferrere - Av. Laprida - Av. Raúl Alfonsín - Av. Centenario - Av. Chacabuco - San Martín - La Rioja - @Puerto.
+REGRESO: @Puerto - Av. Costanera - Tucumán - 9 de Julio - Santa Fe - Hipólito Yrigoyen - Av. Centenario - Av. Raúl Alfonsín - Av. Laprida - Sánchez de Bustamante - Laferrere - Av. Laprida - Av. Raúl Alfonsín - César Álvarez - Ruta 12 - @Ruta 12 Sur.
+
+LÍNEA 102, RAMAL "A" - B° 17 DE AGOSTO / PUERTO
+IDA: Av. Perón - Ruta 12 - Av. Independencia - Av. Ferré - Av. 3 de Abril - La Rioja - @Puerto.
+REGRESO: @Puerto - Av. Costanera - Tucumán - 9 de Julio - Santa Fe - Hipólito Yrigoyen - Av. Artigas - Av. Ferré - Av. Independencia - Nápoles - Av. Perón.
+
+LÍNEA 102, RAMAL "B" - B° LAGUNA SECA / PUERTO
+IDA: Pitágoras - Av. Medrano - Larrea - Hawai - Las Piedras - Larrea - W. Domínguez - Av. Cazadores Correntinos - Av. Vidal - Av. Ferré - España - San Martín - La Rioja - @Puerto.
+REGRESO: @Puerto - Av. Costanera - Tucumán - 9 de Julio - Santa Fe - Av. 3 de Abril - Av. Ferré - Av. Vidal - Av. Cazadores Correntinos - W. Domínguez - Pitágoras.
+
+LÍNEA 102, RAMAL "C" - LAGUNA BRAVA / CENTRO
+IDA: @Ruta 5 - Castor de León - 6 de Mayo - Mocito Acuña - Ruta Provincial 5 - Av. Raúl Alfonsín - Av. Independencia - Av. Ferré - Av. 3 de Abril - La Rioja - Plácido Martínez.
+REGRESO: Plácido Martínez - Córdoba - 9 de Julio - Santa Fe - Av. 3 de Abril - Av. Ferré - Av. Independencia - Av. Raúl Alfonsín - Ruta Provincial 5 - Castor de León - @Ruta 5.
+
+LÍNEA 103, RAMAL "A" - B° SAN ANTONIO / PUERTO
+IDA: @Paysandú Sur - Av. Alta Gracia - Av. Paysandú - W. Domínguez - Bonastre - Iberá - Av. Paysandú - Rafaela - Av. Estrada - Av. Sarmiento - Av. 3 de Abril - Catamarca - San Martín - La Rioja - @Puerto.
+REGRESO: @Puerto - Salta - Hipólito Yrigoyen - Santa Fe - Gutenberg - Ciudad de Arequipa - Cosquín - Av. La Paz - Av. Patagonia - Av. Paysandú - Iberá - Bonastre - W. Domínguez - Av. Paysandú - Av. Alta Gracia - @Paysandú Sur.
+
+LÍNEA 103, RAMAL "B" - B° DR. MONTAÑA / PUERTO
+IDA: @Maipú Sur - Aguirre - René Favaloro - Larratea - Av. Maipú - Av. 3 de Abril - Catamarca - Av. Vera - @Puerto.
+REGRESO: @Puerto - Av. Costanera - Salta - Hipólito Yrigoyen - Santa Fe - Av. 3 de Abril - Av. Maipú - Larratea - Aguirre - @Maipú Sur.
+
+LÍNEA 103, RAMAL "C" - B° ESPERANZA / PUERTO
+IDA: @Maipú Sur - Lombardero - Av. Maipú - España - Carlos Pellegrini - La Rioja - @Puerto.
+REGRESO: @Puerto - Salta - Hipólito Yrigoyen - Santa Fe - Av. 3 de Abril - Av. Maipú - Mario José Payes - @Maipú Sur.
+
+LÍNEA 103, RAMAL "D" - RIACHUELO / PUERTO
+IDA: @Maipú Sur - Ruta 12 - Av. Maipú - España - Carlos Pellegrini - La Rioja - @Puerto.
+REGRESO: @Puerto - Av. Costanera - Salta - Hipólito Yrigoyen - Santa Fe - Av. 3 de Abril - Av. Maipú - Ruta 12 - @Maipú Sur.
 
 LÍNEA 104, RAMAL "A" - B° JUAN DE VERA - MORGUE
 IDA: Tte Ibáñez - Elías Abad - Alberdi - Gutnisky - Garay - Av. del IV Centenario - Av. Colón - Hernándarías - Guastavino - Av. 3 de Abril - Buenos Aires - Moreno - La Rioja - Av. Vera - Baibiene - Gdor. López - Cabral - Vélez Sarfield - Agustín P. Justo.
@@ -20,29 +60,65 @@ IDA: Gutemberg y Cosquín - Paysandú - Rafaela - Av. La Paz - Av. El Maestro - 
 REGRESO: Vélez Sarfield - Dr. Felipe Cabral - Santiago del Estero - José María Rolón - Av. Pujol - Santa Fe - Pellegrini - Salta - Av. 3 de Abril - José Ramón Vidal - Av. Tte Ibáñez - Gutemberg - Cosquín.
 
 LÍNEA 105, RAMAL "A" - B° MOLINA PUNTA - PUERTO
-IDA: Las Dalias - Caá Catí - Las Violetas - Josefina Contte - Las Margaritas - Av. Río Chico - Las Violetas - Av. Libertad - Av. Armenia - 19 de Mayo - Av. Gregorio Pomar - Av. Centenario - Av. Chacabuco - San Martín - La Rioja - Puerto.
-REGRESO: Puerto - Av. Costanera - Tucumán - 9 de Julio - Salta - Hipólito Irigoyen - Ayacucho - Av. Centenario - Av. Gregorio Pomar - Rizzuto - 20 de Mayo - Av. Armenia - Av. Libertad - Las Gardenias - Nity Cigersa - Las Dalias.
+IDA: Las Dalias - Caá Catí - Las Violetas - Josefina Contte - Las Margaritas - Av. Río Chico - Las Violetas - Av. Libertad - Av. Armenia - 19 de Mayo - Av. Gregorio Pomar - Av. Centenario - Av. Chacabuco - San Martín - La Rioja - @Puerto.
+REGRESO: @Puerto - Av. Costanera - Tucumán - 9 de Julio - Salta - Hipólito Irigoyen - Ayacucho - Av. Centenario - Av. Gregorio Pomar - Rizzuto - 20 de Mayo - Av. Armenia - Av. Libertad - Las Gardenias - Nity Cigersa - Las Dalias.
 
 LÍNEA 105, RAMAL "B" - B° DOCENTE - PUERTO
-IDA: Empedrado y Las Margaritas - Bilbao - Los Tulipanes - Bilbao - Las Pasionarias - Murcia - Sicilia - Badajoz - Argerich - Sheridan - Av. Río Chico - Av. Fernández - Av. Armenia - Av. Gdor. Ruíz - Cocomarola - Ituzaingó - San Martín - La Rioja - Puerto.
-REGRESO: Puerto - Av. Costanera - Tucumán - 9 de Julio - Salta - Yrigoyen - Ayacucho - Chacabuco - Av. Armenia - Av. Fernández - Av. Eva Perón (Río Chico) - Benavídez - Argerich - Madrid - Barcelona - Murcia - Pasionarias - Bilbao - Los Tulipanes - Bilbao - Las Margaritas - Adolfo Mors - Las Violetas - Josefina Contte - Las Margaritas.
+IDA: Empedrado y Las Margaritas - Bilbao - Los Tulipanes - Bilbao - Las Pasionarias - Murcia - Sicilia - Badajoz - Argerich - Sheridan - Av. Río Chico - Av. Fernández - Av. Armenia - Av. Gdor. Ruíz - Cocomarola - Ituzaingó - San Martín - La Rioja - @Puerto.
+REGRESO: @Puerto - Av. Costanera - Tucumán - 9 de Julio - Salta - Yrigoyen - Ayacucho - Chacabuco - Av. Armenia - Av. Fernández - Av. Eva Perón (Río Chico) - Benavídez - Argerich - Madrid - Barcelona - Murcia - Pasionarias - Bilbao - Los Tulipanes - Bilbao - Las Margaritas - Adolfo Mors - Las Violetas - Josefina Contte - Las Margaritas.
 
 LÍNEA 105, RAMAL "C" - B° 250VIV. - PUERTO
-IDA: Calle 37 - Los Crisantemos - Cambá Punta - Las Azucenas - Calle 37 - Río Chico - Ruta 12 - Av. Libertad - Av. Armenia - Av. Gdor. Ruíz - Pellegrini - Catamarca - Av. Vera - Puerto.
-REGRESO: Puerto - Av. Costanera - Tucumán - 9 de Julio - Salta - Hipólito Irigoyen - Gral. Roca - 9 de Julio - Av. Gdor. Ruíz - Av. Armenia - Av. Libertad - Ruta 12 - Río Chico - Calle 37.
+IDA: Calle 37 - Los Crisantemos - Cambá Punta - Las Azucenas - Calle 37 - Río Chico - Ruta 12 - Av. Libertad - Av. Armenia - Av. Gdor. Ruíz - Pellegrini - Catamarca - Av. Vera - @Puerto.
+REGRESO: @Puerto - Av. Costanera - Tucumán - 9 de Julio - Salta - Hipólito Irigoyen - Gral. Roca - 9 de Julio - Av. Gdor. Ruíz - Av. Armenia - Av. Libertad - Ruta 12 - Río Chico - Calle 37.
+
+LÍNEA 105, RAMAL "D" - B° MOLINA PUNTA / PUERTO (POR LAPRIDA)
+IDA: Las Dalias - Caá Catí - Las Gardenias - Av. Libertad - Av. Laprida - Av. Centenario - Av. Chacabuco - San Martín - La Rioja - @Puerto.
+REGRESO: @Puerto - Salta - Hipólito Yrigoyen - Ayacucho - Av. Centenario - Av. Laprida - Av. Libertad - Las Gardenias - Nity Cigersa - Caá Catí - Las Dalias.
+
+LÍNEA 105, RAMAL "P" - B° PERICHÓN / PUERTO
+IDA: @Perichón - Eric Martínez - Ruta 12 - Río Chico - Av. Libertad - Av. Armenia - Av. Gdor. Ruíz - Cocomarola - Ituzaingó - San Martín - La Rioja - @Puerto.
+REGRESO: @Puerto - Salta - Hipólito Yrigoyen - Gral. Roca - Av. Gdor. Ruíz - Av. Armenia - Av. Libertad - Ruta 12 - Río Chico - Ruta 12 - Eric Martínez - @Perichón.
+
+LÍNEA 106, RAMAL "A" - B° PIRAYUÍ / PUERTO
+IDA: Cuba - Trento - Tupac Amaru - Ruta 12 - Av. Perón - Av. Medrano - Av. Independencia - Av. Ferré - Av. 3 de Abril - Catamarca - Av. Vera - @Puerto.
+REGRESO: @Puerto - Av. Costanera - Tucumán - 9 de Julio - Santa Fe - Av. 3 de Abril - Av. Ferré - Av. Independencia - Ruta 12 - Tupac Amaru - Trento - Cuba.
+
+LÍNEA 106, RAMAL "B" - B° NUEVO / PUERTO
+IDA: Ramos Mejía - Sánchez de Bustamante - San Francisco de Asís - Montecarlo - Av. Avellaneda - Gascón - Esmeralda - Montecarlo - Av. Independencia - Av. Ferré - Av. 3 de Abril - Catamarca - Av. Vera - @Puerto.
+REGRESO: @Puerto - Av. Costanera - Tucumán - 9 de Julio - Santa Fe - Av. 3 de Abril - Av. Ferré - Av. Independencia - Río Juramento - Necochea - Darragueira - Av. Avellaneda - Montecarlo - Río de Janeiro - Sánchez de Bustamante - Ramos Mejía.
+
+LÍNEA 106, RAMAL "C" - B° 500 VIV. / PUERTO
+IDA: Cuba - Turín - San Francisco de Asís - Milán - Av. Perón - Av. Cazadores Correntinos - Tacuarí - Av. Independencia - Av. Ferré - Av. 3 de Abril - Catamarca - Av. Vera - @Puerto.
+REGRESO: @Puerto - Av. Costanera - Tucumán - 9 de Julio - Santa Fe - Av. 3 de Abril - Av. Ferré - Av. Independencia - Güemes - Av. Cazadores Correntinos - Av. Perón - Milán - San Francisco de Asís - Turín - Cuba.
 
 LÍNEA 108, RAMAL "A" - B° QUINTANA - CUENCA DEL PLATA / H. VIDAL
 IDA: Ramos Mejía y Av. Cangallo - Av. Frondizi (Medrano) - Loreto - Calle 8 - Cuba - Av. Medrano - Larrea - W. Domínguez - Av. Cazadores Correntinos - Av. Vidal - Av. Chacabuco - Av. Armenia - Av. Gdor. Ruíz - Av. Pujol - Av. Costanera - Tucumán - 9 de Julio - Salta - San Martín - Don Bosco - Av. 3 de Abril - Lavalle - Díaz de Vivar.
 REGRESO: Díaz de Vivar - Lavalle - José Ramón Vidal - Necochea - Pío XII - Av. 3 de Abril - La Rioja - Av. Vera - Av. Pujol - Ayacucho - Av. Chacabuco - Av. Vidal - Av. Cazadores Correntinos - W. Domínguez - Pitágoras - Av. Frondizi (Medrano) - Cuba - Calle 8 - Loreto - Av. Frondizi (Medrano) - Av. Cangallo - Ramos Mejía.
 
 LÍNEA 108, RAMAL "C" - B° 40VIV. QUINTANA/SAN ROQUE - CENTRO
-IDA: Paul Groussac y Ramos Mejía - Av. Cangallo - Av. Frondizi (Medrano) - Guayquiraro - Silvina Ocampo - Guayquiraro - Av. Frondizi (Medrano) - Cuba - Picasso - Ex Vías - Av. Vidal - Av. Ferré - Av. Artigas - Av. Pujol - Pellegrini.
-REGRESO: Pellegrini - Salta - Hipólito Irigoyen - La Rioja - 9 de Julio - Av. Pujol - Av. Artigas - Av. Ferré - Av. Vidal - Ex Vías - Picasso - Cuba - Calle 2 - Loreto - Av. Frondizi (Medrano) - Av. Cangallo - Ramos Mejía.
+IDA: @Quintana - Paul Groussac y Ramos Mejía - Av. Cangallo - Av. Frondizi (Medrano) - Guayquiraro - Silvina Ocampo - Guayquiraro - Av. Frondizi (Medrano) - Cuba - Picasso - Ex Vías - Av. Vidal - Av. Ferré - Av. Artigas - Av. Pujol - Pellegrini.
+REGRESO: Pellegrini - Salta - Hipólito Irigoyen - La Rioja - 9 de Julio - Av. Pujol - Av. Artigas - Av. Ferré - Av. Vidal - Ex Vías - Picasso - Cuba - Calle 2 - Loreto - Av. Frondizi (Medrano) - Av. Cangallo - Ramos Mejía - @Quintana.
 
 LÍNEA 109, RAMAL "A" - B° RIO PARANÁ - PARQUE DEL RECUERDO
-IDA: Av. Alta Gracia - Av. Maipú - Av. 3 de Abril - Catamarca - Bolívar - Roca - 9 de Julio - Av. Gdor. Ruíz - Av. Armenia - Av. Libertad - Ruta 12 - Ruta Provincial 43.
-REGRESO: Ruta 43 - Ruta 12 - Av. Libertad - Av. Armenia - Av. Gdor. Ruíz - Pellegrini - Santa Fe - Av. 3 de Abril - Av. Maipú - Av. Alta Gracia.
+IDA: @Maipú Sur - Av. Alta Gracia - Av. Maipú - Av. 3 de Abril - Catamarca - Bolívar - Roca - 9 de Julio - Av. Gdor. Ruíz - Av. Armenia - Av. Libertad - Ruta 12 - Ruta Provincial 43.
+REGRESO: Ruta 43 - Ruta 12 - Av. Libertad - Av. Armenia - Av. Gdor. Ruíz - Pellegrini - Santa Fe - Av. 3 de Abril - Av. Maipú - Av. Alta Gracia - @Maipú Sur.
 
 LÍNEA 109, RAMAL "B" - SERVICIO ESPECIAL - B° YECOHA
-IDA: Terminal de Omnibus - Av. Maipú - Av. 3 de Abril - Catamarca - Bolívar - Roca - 9 de Julio - Av. Gdor. Ruíz - Av. Armenia - Av. Libertad - Ruta 12.
-REGRESO: Ruta 12 - Av. Libertad - Av. Armenia - Av. Gdor. Ruíz - Pellegrini - Santa Fe - Av. 3 de Abril - Av. Maipú - Av. Aconcagua - Los Atacamas - Caribe - Av. Maipú - Terminal de Omnibus.
+IDA: @Maipú Sur - Terminal de Omnibus - Av. Maipú - Av. 3 de Abril - Catamarca - Bolívar - Roca - 9 de Julio - Av. Gdor. Ruíz - Av. Armenia - Av. Libertad - Ruta 12.
+REGRESO: Ruta 12 - Av. Libertad - Av. Armenia - Av. Gdor. Ruíz - Pellegrini - Santa Fe - Av. 3 de Abril - Av. Maipú - Av. Aconcagua - Los Atacamas - Caribe - Av. Maipú - Terminal de Omnibus - @Maipú Sur.
+
+LÍNEA 110, RAMAL "A" - B° MOLINA PUNTA / CEMENTERIO / PUERTO
+IDA: @Molina Punta - Caá Catí - Las Violetas - Av. Libertad - Av. Laprida - Av. Centenario - Av. Chacabuco - Av. Vidal - Asunción - Av. Maipú - Av. El Maestro - Av. Patagonia - Av. Estrada - Av. Tte. Ibáñez - Guastavino - Av. 3 de Abril - Buenos Aires - Bolívar - La Rioja - @Puerto.
+REGRESO: @Puerto - Salta - Rivadavia - Entre Ríos - Av. 3 de Abril - Alberdi - Av. Tte. Ibáñez - Elías Abad - Alberdi - @Cementerio - Alberdi - La Pampa - Hernandarias - Av. Tte. Ibáñez - Av. Estrada - Av. Patagonia - Av. El Maestro - Av. Maipú - Las Heras - Av. Vidal - Av. Chacabuco - Av. Centenario - Av. Laprida - Av. Libertad - Las Violetas - Caá Catí - @Molina Punta.
+
+LÍNEA 110, RAMAL "B" - B° 17 DE AGOSTO / CEMENTERIO
+IDA: Trento - Av. Perón - Av. Avellaneda - Av. Medrano - Larrea - W. Domínguez - Av. Cazadores Correntinos - Av. Maipú - Iberá - Av. Paysandú - Rafaela - Av. del IV Centenario - 17 de Octubre - Garay - Gutnisky - @Cementerio.
+REGRESO: @Cementerio - Gutnisky - Garay - 17 de Octubre - Av. del IV Centenario - Magallanes - Av. Paysandú - Iberá - Av. Maipú - Madariaga - Av. Vidal - Av. Cazadores Correntinos - W. Domínguez - Pitágoras - Av. Medrano - Av. Avellaneda - Av. Perón - Trento.
+
+LÍNEA 110, RAMAL "C" - PUERTO / SANTA CATALINA
+IDA: @Puerto - Av. Costanera - Tucumán - Rivadavia - Entre Ríos - Av. 3 de Abril - Av. Alberdi - Av. Tte. Ibáñez - Av. Sarmiento - Av. Patagonia - Av. Paysandú - Av. Alta Gracia - Av. Maipú - Av. Santa Catalina - @Maipú Sur.
+REGRESO: @Maipú Sur - Av. Maipú - Av. Alta Gracia - Av. Paysandú - Rafaela - Av. La Paz - Av. Patagonia - Av. Sarmiento - Tte. Cundom - Vargas Gómez - Av. Tte. Ibáñez - Guastavino - Av. 3 de Abril - Buenos Aires - Bolívar - La Rioja - @Puerto.
+
+LÍNEA AERO, RAMAL "" - PUERTO / AEROPUERTO
+IDA: @Puerto - Av. Costanera - Av. Pujol - Av. Gdor. Ruíz - Av. Armenia - Av. Libertad - Ruta 12 - @Aeropuerto.
+REGRESO: @Aeropuerto - Ruta 12 - Av. Libertad - Av. Armenia - Av. Gdor. Ruíz - Av. Pujol - Av. Vera - @Puerto.

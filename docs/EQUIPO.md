@@ -5,7 +5,7 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 ## El juego hoy
 
 - Estilo GTA 1/2 sobre el mapa real de Corrientes (OSM + Microsoft + Google Open Buildings), dibujado en 3D de bloques con la cámara inclinada 31° desde el sur. Corre en el navegador sin build ni dependencias externas (Three.js r149 está en `game/vendor/three.min.js`).
-- Los vehículos son mallas de baja poligonal, una `InstancedMesh` por tipo (`game/vehiculos.js`). Colectivos y peatones, cubos de un solo `InstancedMesh` (no sprites).
+- Los vehículos son mallas de baja poligonal, una `InstancedMesh` por tipo (`game/vehiculos.js`). Los colectivos tienen modelo propio (`game/colectivos.js`) y la gente también (`game/gente.js`).
 - `game/map.js` — datos generados por `tools/build_map.py` (`window.MAPDATA`: tiles RLE, red vial, edificios, props, puentes, recorridos de colectivos).
 - `game/game.js` — lógica (IIFE): tiles de 2,25 m = 12 px (`TS = 12`, 5,33 px por metro en horizontal), autos, peatones, policía, armas, HUD, minimapa, chunks de piso dibujados en canvas 2D.
 - `game/render3d.js` — render 3D con Three.js (cámara perspectiva inclinada 31° desde el sur, FOV 32): piso = canvases de chunk como textura, edificios extruidos, landmarks, puente, faroles, props. Escala vertical: `FLOOR = 10` px por 3 m (`MPX = 10/3` px por metro en altura).
