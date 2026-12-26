@@ -180,3 +180,9 @@ gira e inclina; X / C giran; V o la brújula vuelven a la vista normal. Caminar,
 - Las casas comunes tenían lisas muchas paredes al norte y al oeste (la muestra caía en su propio tile): ya llevan ventanas y toldos.
 
 Falta: probarlo en un celular real.
+
+## Unión de todos los lugares (26/12/2026)
+
+- `Z.build3d` de cada archivo de plazas tiene que devolver **la misma lista** que recibe, no una copia: `PLAZAS.util.nueva()` sigue sumando
+  mallas en la original y, si se copia, los volúmenes desaparecen sin ningún error en consola.
+- Los frentes dibujados (`lienzo`) van al 60 % de tamaño en celulares, y la máscara de noche a la mitad, para no gastar tanta memoria.

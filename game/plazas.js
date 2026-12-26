@@ -118,10 +118,10 @@
 
   // ================================================================ frentes dibujados
   // El lienzo mide lo mismo que la pared, en px del mundo; z = 0 es la vereda. d.noche es la máscara de ventanas encendidas.
-  const ESC = 7;
+  const ESC = 7, CELU = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); // en celulares los frentes van más chicos: entre todos los lugares suman mucha memoria
   function lienzo(W, H, pinta, esc = ESC) {
-    const S = Math.min(esc, 2048 / W), hoja = () => { const c = document.createElement('canvas'); c.width = Math.round(W * S); c.height = Math.round(H * S); const g = c.getContext('2d'); g.scale(S, S); return [c, g]; };
-    const [c, g] = hoja(), [n, h] = hoja(); h.fillStyle = '#000'; h.fillRect(0, 0, W, H); let k = 3;
+    const S = Math.min(esc * (CELU ? 0.6 : 1), 2048 / W), hoja = S => { const c = document.createElement('canvas'); c.width = Math.round(W * S); c.height = Math.round(H * S); const g = c.getContext('2d'); g.scale(S, S); return [c, g]; };
+    const [c, g] = hoja(S), [n, h] = hoja(S / 2); h.fillStyle = '#000'; h.fillRect(0, 0, W, H); let k = 3;
     const d = { g, W, H,
       R(s0, s1, z0, z1, col) { g.fillStyle = col; g.fillRect(s0, H - z1, s1 - s0, z1 - z0); },
       forma(q, s, w, z0, z1, arco) { q.beginPath(); if (arco) { const r = Math.min(w, z1 - z0); q.moveTo(s - w, H - z0); q.lineTo(s - w, H - z1 + r); q.ellipse(s, H - z1 + r, w, r, 0, Math.PI, 0); q.lineTo(s + w, H - z0); } else q.rect(s - w, H - z1, w * 2, z1 - z0); q.fill(); },

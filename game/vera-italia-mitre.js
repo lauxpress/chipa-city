@@ -277,5 +277,5 @@
 
   const pisoAntes = Z.ground, volumenAntes = Z.build3d;
   Z.ground = (g, ox, oy, size) => { pisoAntes(g, ox, oy, size); piso(g, ox, oy, size); };
-  Z.build3d = A => volumenAntes(A).concat(volumen(A));
+  Z.build3d = A => { const l = volumenAntes(A); l.push(...volumen(A)); return l; }; // la misma lista, no una copia: las herramientas de PLAZAS siguen sumando mallas ahí
 })();
