@@ -23,12 +23,6 @@
     pol_gendarme: { dot: 3, rol: 'gendarme', caza: 208, blindaje: 1.7 },
     pol_blindado: { dot: 4, rol: 'gendarme', caza: 162, blindaje: 4 },
   };
-  // tamaño (px) y rendimiento cuando los manejás vos
-  const FICHA = {
-    pol_moto: { w: 5, l: 12, maxv: 238, acc: 235, grip: 7 }, pol_camioneta: { w: 12, l: 25, maxv: 195, acc: 150, grip: 8 }, pol_interceptor: { w: 11, l: 23, maxv: 262, acc: 215, grip: 9.5 },
-    pol_furgon: { w: 13, l: 30, maxv: 165, acc: 115, grip: 8 }, pol_gendarme: { w: 12, l: 25, maxv: 205, acc: 165, grip: 8.5 }, pol_blindado: { w: 14, l: 32, maxv: 150, acc: 105, grip: 9 },
-    pol_heli: { w: 10, l: 38, maxv: 0, acc: 0, grip: 5 },
-  };
   const COLOR = { police: '#ececec', pol_moto: '#f2f2f0', pol_camioneta: '#ececec', pol_interceptor: '#1c2a52', pol_furgon: '#22305c', pol_gendarme: '#4c5a34', pol_blindado: '#46532f' };
   // quién sale en cada nivel: cada lugar dice qué tipos lo pueden ocupar. busca: segundos sin que te vean para bajar una estrella
   const NIVEL = [null,
@@ -53,7 +47,6 @@
 
   function crear(G) {
     const { cars, peds, player, cam, bullets, parts, rand, pick, clamp, dist2, solidPx, sfx, sfxAt, showMsg, VTYPE } = G;
-    for (const t in FICHA) if (!VTYPE[t]) VTYPE[t] = FICHA[t];
     let calor = 0, nivel = 0, subeT = 0, bajaT = 0, visto = false, verT = 0, fijo = false, saleT = 0, ventajaT = 0, preso = false;
     let rafaga = 0, rafagaT = 0, tiroT = 0, controlT = 0, heliT = 0, heli = null, rondaT = 4, autoAntes = null, rastro = 0;
     const visto0 = { x: 0, y: 0 }; // último lugar donde te vieron: ahí van a buscarte
@@ -140,7 +133,7 @@
     }
 
     // ---------------------------------------------------------------- unidades
-    function equipar(c, tipo, dentro) { const u = UNIDAD[tipo]; c.cop = true; c.crew = dentro ? u.dot : 0; c.blindaje = u.blindaje; c.sprB = tipo === 'police' ? G.carSprite('police', COLOR.police, false, true) : c.spr; return c; }
+    function equipar(c, tipo, dentro) { const u = UNIDAD[tipo]; c.cop = true; c.crew = dentro ? u.dot : 0; c.blindaje = u.blindaje; c.ropa = UNIFORME[u.rol].shirt; c.casco = '#f4f4f0'; c.sprB = tipo === 'police' ? G.carSprite('police', COLOR.police, false, true) : c.spr; return c; }
     const cuenta = () => { // las que persiguen y las que tienen a su gente cerca, de a pie
       const l = []; for (const c of cars) if (cop(c) && c !== player.car && (c.mode === 'cop' || c.dotacion && c.dotacion.some(p => !p.dead && p.chase && peds.includes(p)))) l.push(c); return l;
     };
@@ -288,7 +281,7 @@
     function ronda(dt) {
       rondaT -= dt; if (rondaT > 0) return; rondaT = 6;
       if (cars.some(c => c.cop && c.mode === 'ai') || rand() < 0.4) return;
-      const c = cars.find(k => k.mode === 'ai' && !k.isBus && !k.route && !k.mission && !k.custom && k.npc && k.type === 'sedan' && !G.visible(k.x, k.y, 70)); if (!c) return;
+      const c = cars.find(k => k.mode === 'ai' && !k.isBus && !k.route && !k.mission && !k.custom && k.npc && VTYPE[k.type] && !VTYPE[k.type].moto && k.l < 27 && !G.visible(k.x, k.y, 70)); if (!c) return;
       const t = rand() < 0.65 ? 'police' : 'pol_camioneta', V = VTYPE[t]; if (!V) return;
       Object.assign(c, { type: t, color: COLOR[t], spr: G.carSprite(t, COLOR[t]), w: V.w, l: V.l, maxv: V.maxv, acc: V.acc, grip: V.grip, maxSpd: 55 }); equipar(c, t, true);
     }
