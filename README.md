@@ -195,9 +195,11 @@ la obra al norte y el **Complejo Costa Sur**, con dos canchitas de fútbol 5 que
 
 ## Tránsito
 
-- **Colectivos** rojos y blancos (un diseño por línea, con número y ramal en el techo) que recorren las líneas
-  104, 105, 108 y 109: los recorridos están en [`data/colectivos.txt`](data/colectivos.txt) y `tools/routes.py` los
-  convierte en caminos sobre la red de calles (empareja nombres aunque estén abreviados). Paran cada tanto.
+- **Colectivos**: 28 ramales de las líneas 101 a 106, 108, 109 y 110, más el Aerobus, con ida y vuelta completas dentro del mapa. Los
+  recorridos están en [`data/colectivos.txt`](data/colectivos.txt) (trazas de la Municipalidad) y `tools/make_recorridos.py` los
+  convierte en caminos sobre la red de calles y escribe `game/recorridos.js`; hay que correrlo si cambian los recorridos o `map.js`.
+  `game/colectivos.js` tiene el modelo 3D, los colores de cada línea (inventados, menos la base roja y blanca) y las paradas: poste
+  con cartel, refugio donde entra y gente esperando, que sube cuando frena el colectivo.
 - **Autos** comunes, camionetas, deportivos rápidos, **motos** y un deportivo negro con una Z en el techo (diseño
   propio). Cada tipo tiene su velocidad, aceleración y agarre.
 - La IA sigue el carril con "persecución pura" (apunta a un punto un poco más adelante), así no pega saltos.
