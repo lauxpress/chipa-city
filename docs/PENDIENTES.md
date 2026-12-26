@@ -146,3 +146,8 @@ del mapa, así que la de la Escuela Nacional lo corría; ahora solo cuenta las r
 
 A confirmar: el frente del Teatro Vera, la Casa de Gobierno y la Escuela Sarmiento miran al oeste o al este, y la cámara del juego
 mira desde el sur, así que se ven de costado. El convento de al lado de La Merced y la Legislatura están hechos solo con la toma aérea.
+
+## Centro: Junín, Poder Judicial y Museo de Arte Contemporáneo
+
+Hecho en `centro.js` con las fotos de Lau. Falta: probarlo en un celular real, y ajustar la medianera oeste del museo y el fondo
+del Poder Judicial si aparecen fotos de esos lados.

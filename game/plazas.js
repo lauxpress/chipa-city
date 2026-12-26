@@ -119,8 +119,8 @@
   // ================================================================ frentes dibujados
   // El lienzo mide lo mismo que la pared, en px del mundo; z = 0 es la vereda. d.noche es la máscara de ventanas encendidas.
   const ESC = 7;
-  function lienzo(W, H, pinta) {
-    const S = Math.min(ESC, 2048 / W), hoja = () => { const c = document.createElement('canvas'); c.width = Math.round(W * S); c.height = Math.round(H * S); const g = c.getContext('2d'); g.scale(S, S); return [c, g]; };
+  function lienzo(W, H, pinta, esc = ESC) {
+    const S = Math.min(esc, 2048 / W), hoja = () => { const c = document.createElement('canvas'); c.width = Math.round(W * S); c.height = Math.round(H * S); const g = c.getContext('2d'); g.scale(S, S); return [c, g]; };
     const [c, g] = hoja(), [n, h] = hoja(); h.fillStyle = '#000'; h.fillRect(0, 0, W, H); let k = 3;
     const d = { g, W, H,
       R(s0, s1, z0, z1, col) { g.fillStyle = col; g.fillRect(s0, H - z1, s1 - s0, z1 - z0); },
@@ -143,6 +143,7 @@
     };
     pinta(d); return { c, n };
   }
+  Z.lienzo = lienzo;
 
   // Jefatura: dos plantas en piedra beige, ventanas dobles en arco abajo, balcones arriba y el cuerpo central con frontis curvo
   function jefatura(d) {
@@ -217,6 +218,7 @@
     // frontis semicircular macizo, sobre el parapeto
     const timpano = (g, f, s, w, o0, o1, z, h, col) => { const M = 9; for (let i = 0; i < M; i++) { const a = Math.PI * i / M, b = Math.PI * (i + 1) / M, p = (t, o) => f.P(s - Math.cos(t) * w, z + Math.sin(t) * h, o); tri3(g, f.P(s, z, o1), p(a, o1), p(b, o1), mul(col, 0.94)); tri3(g, f.P(s, z, o0), p(a, o0), p(b, o0), mul(col, 0.8)); quad4(g, p(a, o0), p(b, o0), p(b, o1), p(a, o1), col); } };
     const figura = (g, x, y, z, h, col, a = 0) => { const c = Math.cos(a), s = Math.sin(a), q = (u, v, w) => [x + c * u - s * v, y + s * u + c * v, z + w * h]; tubo(g, q(0, 0, 0), q(0, 0, 0.5), h * 0.17, h * 0.12, col, 7); tubo(g, q(0, 0, 0.5), q(0, 0, 0.8), h * 0.11, h * 0.14, col, 7); bola(g, x, y, z + h * 0.91, h * 0.085, col); tubo(g, q(0, h * 0.13, 0.78), q(h * 0.14, h * 0.12, 0.55), h * 0.045, h * 0.035, col, 5); tubo(g, q(0, -h * 0.13, 0.78), q(h * 0.1, -h * 0.17, 0.62), h * 0.045, h * 0.035, col, 5); };
+    Z.kit = { tubo, cil, bola, torneado, cara, baranda, balcon, timpano, sale, nueva }; // para centro.js
 
     const g = nueva(), blanco = rgb('#f3f2ec'), hierro = rgb('#2f3a36'), bronce = rgb('#5d7059'), piedra = rgb('#c3b290');
 

@@ -202,6 +202,7 @@ Para sumar otra plaza: `L.tiles` para el piso, `L.sembrados` para que solo crezc
 - `tools/build_map.py`: rasteriza todo a una grilla de tiles, más la red vial (con mano única/doble) para el tráfico.
 - `game/render3d.js`: motor 3D (edificios, fachadas, sprites).
 - `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano y las plazas.
+- `game/centro.js`: la Peatonal Junín (piso, locales con nombres inventados y mobiliario), el Poder Judicial y el Museo de Arte Contemporáneo.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
 Mapa © OpenStreetMap contributors (ODbL). Edificios © Microsoft, Global ML Building Footprints (ODbL).
