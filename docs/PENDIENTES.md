@@ -147,17 +147,9 @@ del mapa, así que la de la Escuela Nacional lo corría; ahora solo cuenta las r
 A confirmar: el frente del Teatro Vera, la Casa de Gobierno y la Escuela Sarmiento miran al oeste o al este, y la cámara del juego
 mira desde el sur, así que se ven de costado. El convento de al lado de La Merced y la Legislatura están hechos solo con la toma aérea.
 
-## Girar la cámara (26/12/2026)
+## Bajada del puente y Rotonda Poncho Verde (26/12/2026)
 
-Hecho en `camara.js`, que mueve `cam.giro` (0 = mira desde el sur, crece en sentido horario) y `cam.tilt`. Arrastrar con el mouse o el dedo
-gira e inclina; X / C giran; V o la brújula vuelven a la vista normal. Caminar, el joystick y el minimapa acompañan el giro.
-- Lo que tenga que quedar de cara a la cámara en `render3d.js` usa `qCam` (de frente) o `qParado` (vertical), no un ángulo fijo.
-- Los edificios ahora se ven por los cuatro lados: al modelar uno, no dejar sin terminar el norte ni los costados.
-- Las casas comunes tenían lisas muchas paredes al norte y al oeste (la muestra caía en su propio tile): ya llevan ventanas y toldos.
-
-Falta: probarlo en un celular real.
-
-Bajada del puente y Rotonda Poncho Verde (26/12/2026), sobre las fotos de Lau:
+Sobre las fotos de Lau:
 - **entradas.js** arma la rotonda (proa de piedra con el relieve, el fundador y la columna, cruz del escudo, gradas) y viste la
   bajada del puente: murales (dibujos propios), torres de luz, carteles verdes y la estatua del General Alvear en el cantero de
   la Costanera (es Alvear, no Belgrano). Se cuelga de `PLAZAS.ground` y `PLAZAS.build3d`, sin tocar el motor.
@@ -178,3 +170,13 @@ A confirmar con Lau:
 - Plaza de la Cruz: a quién representa la estatua del pedestal rojo y dónde está hoy. Se puso al este de la cruz de piedra, en el cruce de senderos.
 - El escenario rojo con almenas está ubicado por la toma aérea (sobre Buenos Aires); no se ve con claridad entre los árboles.
 - Plaza Cabral: en la toma aérea el jardín del este estaba en obra; se dibujó terminado, con césped y senderos.
+
+## Girar la cámara (26/12/2026)
+
+Hecho en `camara.js`, que mueve `cam.giro` (0 = mira desde el sur, crece en sentido horario) y `cam.tilt`. Arrastrar con el mouse o el dedo
+gira e inclina; X / C giran; V o la brújula vuelven a la vista normal. Caminar, el joystick y el minimapa acompañan el giro.
+- Lo que tenga que quedar de cara a la cámara en `render3d.js` usa `qCam` (de frente) o `qParado` (vertical), no un ángulo fijo.
+- Los edificios ahora se ven por los cuatro lados: al modelar uno, no dejar sin terminar el norte ni los costados.
+- Las casas comunes tenían lisas muchas paredes al norte y al oeste (la muestra caía en su propio tile): ya llevan ventanas y toldos.
+
+Falta: probarlo en un celular real.

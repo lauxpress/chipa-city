@@ -207,9 +207,9 @@ Para sumar otra plaza: `L.tiles` para el piso, `L.sembrados` para que solo crezc
 - `tools/fetch_buildings.py`: descarga las siluetas de edificios de Microsoft para el área.
 - `tools/build_map.py`: rasteriza todo a una grilla de tiles, más la red vial (con mano única/doble) para el tráfico.
 - `game/render3d.js`: motor 3D (edificios, fachadas, sprites).
-- `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano y las plazas.
 - `game/centro.js`: la Peatonal Junín (piso, locales con nombres inventados y mobiliario), el Poder Judicial y el Museo de Arte Contemporáneo.
-- `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`, `game/plazas_centro.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano y las plazas.
+- `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`, `game/plazas_centro.js`, `game/vera-italia-mitre.js`, `game/entradas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano, las plazas, el Parque Mitre y la bajada del puente con la Rotonda Poncho Verde.
+- `game/camara.js`: girar e inclinar la cámara.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
 Mapa © OpenStreetMap contributors (ODbL). Edificios © Microsoft, Global ML Building Footprints (ODbL).

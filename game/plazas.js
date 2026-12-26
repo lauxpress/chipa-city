@@ -144,8 +144,6 @@
     pinta(d); return { c, n };
   }
   Z.lienzo = lienzo;
-
-  Z.lienzo = lienzo;
   // Jefatura: dos plantas en piedra beige, ventanas dobles en arco abajo, balcones arriba y el cuerpo central con frontis curvo
   function jefatura(d) {
     const { W, H } = d, p = '#cbbb9c', cl = '#ddd0b4', os = '#a6977a', c = W / 2, m = '#5b4a3c'; d.R(0, W, 0, H, p); d.R(0, W, 0, 3.2, '#6d5148'); d.R(0, W, 3.2, 6, cl); d.R(0, W, 6, 6.4, os);
