@@ -1255,21 +1255,6 @@ window.createRender3D = function (G) {
   const C_TYRE = colOf('#17171c'), C_GLASS = colOf('#22344e'), C_DARK = colOf('#2a2a30'), C_HEAD = colOf('#fff3b0'), C_TAIL = colOf('#e03030'),
     C_WHITE = colOf('#f2f2ee'), C_BLUE = colOf('#2050c0'), C_RED = colOf('#ff2a2a'), C_SIREN = colOf('#3a70ff'), C_GOLD = colOf('#f0c020'), C_EYE = colOf('#1a1a22'), C_GUN = colOf('#1a1a1a');
   const BUS_DESIGN = { 104: ['#c8282a', '#f2f2ee'], 105: ['#f2f2ee', '#c8282a'], 108: ['#c8282a', '#c8282a'], 109: ['#f2f2ee', '#d02a2a'] };
-  const HELMETS = ['#2a2a2a', '#c83c3c', '#3c6cc8', '#e8e8e8', '#f0c020'].map(colOf);
-  const avgCache = new WeakMap();
-  function avgColor(cvs) { // color medio de un sprite (para los vehículos de misión que traen su propio dibujo)
-    let c = avgCache.get(cvs);
-    if (!c) {
-      c = new T.Color(0.6, 0.6, 0.6);
-      try {
-        const d = cvs.getContext('2d').getImageData(0, 0, cvs.width, cvs.height).data; let r = 0, g = 0, b = 0, n = 0;
-        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
-        if (n) c.setRGB(r / n / 255, g / n / 255, b / n / 255).multiplyScalar(1.25);
-      } catch (e) { /* canvas ajeno */ }
-      avgCache.set(cvs, c);
-    }
-    return c;
-  }
   function wheels(L, W, r, wl) {
     for (const sx of [1, -1]) for (const sy of [1, -1]) part(sx * L * 0.31, sy * (W / 2 - 0.5), r / 2, wl || 3.4, 1.7, r, C_TYRE);
   }
@@ -1316,23 +1301,36 @@ window.createRender3D = function (G) {
     part(12.5, 0, 29.3, 5.6, 2.7, 1.1, C_POLE, 1.15); part(12.6, 0, 28.6, 4.4, 2, 0.5, on ? C_LAMP : C_LAMPOFF, on ? 1 + K * 0.7 : 1);
     if (on) { halo(p.x + p.ux * 12.6, p.y + p.uy * 12.6, 28.2, 9, C_LED, 0.55 * K); addLight(p.x + p.ux * 15, p.y + p.uy * 15, 0, 108, 2.15, 1.6, 1.0, 0, p.ux, p.uy, 1, 28); }
   }
-  // devuelve true si arriba del auto hay que pegar el sprite original (colectivos y vehículos de misión)
+  // los vehículos con modelo propio (vehiculos.js): una malla instanciada por tipo
+  const VEH = window.VEHICULOS, FLOTA = VEH.flota(T, scene), qB = new T.Quaternion(), mV = new T.Matrix4(), EST = { a: '', b: '', oscuro: 1, faros: 0, freno: 0, baliza: 0 };
+  // dibuja un modelo cualquiera en un lugar, con cabeceo (trompa arriba) y banco (inclinado a la derecha). e: { a, b, faros, freno, baliza, oscuro }
+  function modelo(id, x, y, z, a, cabeceo, banco, e) {
+    qE.setFromAxisAngle(AX_Z, -a); if (cabeceo) qE.multiply(qB.setFromAxisAngle(AX_Y, -cabeceo)); if (banco) qE.multiply(qB.setFromAxisAngle(AX_X, banco));
+    mE.compose(vP.set(x, -y, z), qE, ONE); FLOTA.poner(id, mE, e || {});
+  }
+  function drawVehiculo(c, flash, mine) {
+    const f = VEH.FICHAS[c.type] || {}, vivo = !c.wreck, anda = vivo && (c.mode === 'ai' || c.mode === 'cop' || mine), dt = Math.min(0.1, Math.max(0.001, tNow - (c.dibT || 0)));
+    // la carrocería se hamaca: en la curva se vuelca para afuera (las motos, para adentro) y al frenar baja la trompa
+    const v = Math.hypot(c.vx, c.vy) * (c.vf < 0 ? -1 : 1), da = Math.atan2(Math.sin(c.a - (c.dibA ?? c.a)), Math.cos(c.a - (c.dibA ?? c.a))) / dt, dv = (v - (c.dibV ?? v)) / dt, tope = (q, l) => Math.max(-l, Math.min(l, q));
+    const bw = f.moto && f.w < 7 ? tope(da * v * 0.0021, 0.6) : f.agua ? tope(da * v * 0.0011, 0.22) : tope(-da * v * 0.00028, 0.06), cw = f.agua ? 0 : tope(dv * 0.00013, 0.035);
+    if (dt < 0.1 && vivo) { const q = Math.min(1, dt * 9); c.banco = (c.banco || 0) + (bw - (c.banco || 0)) * q; c.cabeceo = (c.cabeceo || 0) + (cw - (c.cabeceo || 0)) * q; } else c.banco = c.cabeceo = 0;
+    c.dibA = c.a; c.dibV = v; c.dibT = tNow;
+    EST.a = c.wreck ? '#6a5a50' : c.color; EST.b = c.color2; EST.oscuro = c.wreck ? 0.3 : 1; EST.faros = anda ? 0.35 + nightK * 1.3 : 0; EST.freno = anda ? (c.brake ? 1.3 : 0.12 + nightK * 0.45) : 0;
+    EST.baliza = !vivo ? 0 : c.cop ? (c.mode === 'cop' || mine ? (flash ? 1 : 2) : 0) : f.destella && (anda || c.mission) && (tNow * 1.6 + c.l) % 1 < 0.5 ? 3 : 0;
+    if (f.agua) { window.LANCHAS.dibujar(DB, c, mine, EST); return; }
+    modelo(c.type, c.x, c.y, c.z || 0, c.a, c.cabeceo, c.banco, EST);
+    if (f.moto && anda) { const [ax, az] = f.asiento; mV.makeTranslation(ax, 0, az); mE.multiply(mV); EST.a = mine ? (G.player.spr.o || PLY_O).shirt : c.ropa || (c.ropa = CAMPERAS[Math.floor(Math.random() * CAMPERAS.length)]); EST.b = c.casco || (c.casco = CASCOS[Math.floor(Math.random() * CASCOS.length)]); FLOTA.poner('_piloto', mE, EST); }
+  }
+  const CASCOS = ['#25262b', '#25262b', '#c8202a', '#2458b8', '#e9eaea', '#f0c020'], CAMPERAS = ['#25262b', '#3a4a6a', '#8a2a2a', '#e8e4d8', '#2f6a4a', '#d8742a', '#5a5f67'];
+  // devuelve true si arriba del auto hay que pegar el sprite original (colectivos)
   function drawCar(c, flash, isPlayer) {
     const L = c.l, W = c.w, z = c.z || 0, t = c.type;
     if (c.fly) { drawAvion(c); return 0; }
     ent(c.x, c.y, z, c.a); eDark = c.wreck ? 0.3 : 1;
+    if (FLOTA.tiene(t)) { drawVehiculo(c, flash, isPlayer); eDark = 1; return 0; }
     const body = c.wreck ? colOf('#5a524e') : colOf(c.color || '#9aa0a8');
     let roofSprite = 0;
-    if (t === 'moto') {
-      part(L * 0.36, 0, 1.6, 3.2, 1.3, 3.2, C_TYRE); part(-L * 0.36, 0, 1.6, 3.2, 1.3, 3.2, C_TYRE);
-      part(0, 0, 3.1, L * 0.56, 2, 1.9, body); part(-L * 0.12, 0, 4.2, L * 0.3, 1.8, 0.7, C_DARK);
-      part(L * 0.27, 0, 4.7, 0.7, W, 0.6, C_DARK); part(L * 0.47, 0, 3.6, 0.5, 1.2, 1, C_HEAD);
-      if (!c.wreck && (c.mode !== 'phys' || isPlayer || c.npc)) { // el que maneja
-        const hc = HELMETS[Math.floor(G.hash(Math.round(c.l * 7 + (c.color || '').charCodeAt(1)), 3, 77) * HELMETS.length)];
-        part(-L * 0.08, 0, 6.3, 2.2, 3.6, 3.4, isPlayer ? colOf('#30c0e8') : C_DARK); part(L * 0.02, 0, 9.2, 2.9, 2.9, 2.8, hc);
-        part(L * 0.14, 0, 9.3, 0.4, 2.2, 1, C_GLASS);
-      }
-    } else if (t === 'bus') {
+    if (t === 'bus') {
       const d = BUS_DESIGN[c.line] || BUS_DESIGN[104], b = c.wreck ? body : colOf(d[0]);
       wheels(L * 1.15, W, 3.6, 5);
       part(0, 0, 5.6, L, W, 8, b); part(0, 0, 7.2, L * 0.93, W + 0.2, 2.6, C_GLASS);
@@ -1340,43 +1338,17 @@ window.createRender3D = function (G) {
       part(L / 2 + 0.1, W * 0.32, 2.9, 0.5, 2, 1, C_HEAD); part(L / 2 + 0.1, -W * 0.32, 2.9, 0.5, 2, 1, C_HEAD);
       part(-L / 2 - 0.1, W * 0.32, 3.2, 0.5, 2, 1, C_TAIL); part(-L / 2 - 0.1, -W * 0.32, 3.2, 0.5, 2, 1, C_TAIL);
       roofSprite = 9.75;
-    } else if (c.custom && t !== 'remis' && t !== 'police') { // camión genérico con el dibujo de la misión en el techo
-      const col = c.wreck ? body : avgColor(c.spr), hgt = L > 30 ? 8.5 : 6.5;
-      wheels(L, W, 3.2, 4);
-      part(0, 0, 1.6 + hgt / 2, L, W, hgt, col, 0.86); part(L / 2 + 0.05, 0, hgt * 0.72, 0.4, W * 0.84, hgt * 0.36, C_GLASS);
-      part(L / 2 + 0.1, W * 0.32, 2.6, 0.5, 2, 1, C_HEAD); part(L / 2 + 0.1, -W * 0.32, 2.6, 0.5, 2, 1, C_HEAD);
-      roofSprite = 1.7 + hgt;
-    } else {
-      const sport = t === 'sport' || t === 'zcar', pick = t === 'pickup', bh = sport ? 2.5 : 3.1, z0 = 1.3;
-      const col = t === 'zcar' && !c.wreck ? colOf('#161616') : body;
-      wheels(L, W + 0.6, 3);
-      part(0, 0, z0 + bh / 2, L, W, bh, col);                                             // carrocería
-      part(L / 2, 0, z0 + 0.7, 0.9, W * 0.94, 1.2, C_DARK); part(-L / 2, 0, z0 + 0.7, 0.9, W * 0.94, 1.2, C_DARK); // paragolpes
-      const ztop = z0 + bh;
-      if (pick) {
-        part(L * 0.1, 0, ztop + 1.2, L * 0.3, W * 0.88, 2.4, C_GLASS); part(L * 0.1, 0, ztop + 2.6, L * 0.27, W * 0.84, 0.5, col, 1.1);
-        part(-L * 0.27, 0, ztop + 0.25, L * 0.4, W * 0.78, 0.5, col, 0.45);                // caja
-        for (const sy of [1, -1]) part(-L * 0.27, sy * (W / 2 - 0.4), ztop + 0.7, L * 0.42, 0.8, 1.4, col, 0.92);
-        part(-L / 2 + 0.4, 0, ztop + 0.7, 0.8, W, 1.4, col, 0.92);
-      } else if (sport) {
-        part(-L * 0.06, 0, ztop + 0.85, L * 0.36, W * 0.84, 1.7, C_GLASS); part(-L * 0.07, 0, ztop + 1.9, L * 0.26, W * 0.78, 0.45, col, 1.1);
-        part(-L / 2 + 1, 0, ztop + 1.6, 1.2, W, 0.45, col, 0.8);                            // alerón
-        for (const sy of [1, -1]) part(-L / 2 + 1, sy * W * 0.36, ztop + 0.7, 0.6, 0.6, 1.4, C_DARK);
-        if (!c.wreck) for (const sy of [1, -1]) part(L * 0.28, sy * 1.1, ztop + 0.06, L * 0.34, 0.9, 0.12, t === 'zcar' ? C_GOLD : C_WHITE);
-      } else {
-        part(-L * 0.05, 0, ztop + 1.15, L * 0.5, W * 0.88, 2.3, C_GLASS); part(-L * 0.05, 0, ztop + 2.5, L * 0.42, W * 0.84, 0.5, col, 1.1);
-        for (const sx of [-0.29, 0.19]) for (const sy of [1, -1]) part(L * sx - L * 0.0, sy * (W * 0.44 - 0.2), ztop + 1.15, 0.7, 0.5, 2.3, col); // parantes
-      }
-      if (t === 'police' && !c.wreck) {
-        part(0, 0, z0 + bh * 0.55, L * 0.62, W + 0.25, 0.9, C_BLUE);
-        part(-L * 0.05, W * 0.22, ztop + 3.05, 1.4, W * 0.36, 0.7, flash ? C_SIREN : C_RED, 1.6); part(-L * 0.05, -W * 0.22, ztop + 3.05, 1.4, W * 0.36, 0.7, flash ? C_RED : C_SIREN, 1.6);
-      }
-      if (t === 'remis' && !c.wreck) part(-L * 0.05, 0, ztop + 3.05, 1.2, 3.2, 0.8, C_GOLD, 1.3);
-      for (const sy of [1, -1]) { part(L / 2 + 0.2, sy * W * 0.31, z0 + bh * 0.62, 0.5, 2.1, 1, C_HEAD, 1.4); part(-L / 2 - 0.2, sy * W * 0.31, z0 + bh * 0.62, 0.5, 2.1, 0.9, C_TAIL, 1.2); }
     }
     eDark = 1;
     return roofSprite;
   }
+  // estela y espuma: manchas claras acostadas sobre el agua
+  const ESTELA = (() => { const N = 900, m = new T.InstancedMesh(unitPlane, new T.MeshBasicMaterial({ map: radial, transparent: true, blending: T.AdditiveBlending, depthWrite: false }), N); m.setColorAt(0, new T.Color(1, 1, 1)); m.frustumCulled = false; m.renderOrder = 2; m.count = 0; scene.add(m); let n = 0;
+    return { poner(x, y, a, l, w, k) { if (n >= N || k <= 0.01) return; mV.compose(vP.set(x, -y, 0.7), qB.setFromAxisAngle(AX_Z, -a), vS.set(l, w, 1)); m.setMatrixAt(n, mV); m.setColorAt(n++, cTmp.setRGB(0.62 * k, 0.68 * k, 0.7 * k).multiplyScalar(1 - 0.72 * nightK)); }, finish() { m.count = n; n = 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }; })();
+  // tubo entre dos puntos en coordenadas del modelo que se está dibujando (remos, brazos)
+  const vA = new T.Vector3(), vB = new T.Vector3(), VX = new T.Vector3(1, 0, 0);
+  function barra(ax, ay, az, bx, by, bz, w, h, col) { vA.set(ax, ay, az); vB.set(bx, by, bz).sub(vA); const l = vB.length(); vA.addScaledVector(vB, 0.5); mL.compose(vA, qL.setFromUnitVectors(VX, vB.multiplyScalar(1 / l)), vS.set(l, w, h)); put(col, 1); }
+  const DB = { modelo, barra, part, colOf, estela: ESTELA.poner, halo, get K() { return nightK; }, get t() { return tNow; } };
   // aviones: avioneta de ala alta y avión de línea, con cabeceo, alabeo y hélice
   const AX_X = new T.Vector3(1, 0, 0), C_AVW = colOf('#f2f4f6'), C_AVG = colOf('#aab2ba'), C_AVB = colOf('#2a6ac8'), C_AVY = colOf('#7ec8f0');
   function drawAvion(c) {
@@ -1541,7 +1513,7 @@ window.createRender3D = function (G) {
     order.sort((a, b) => a[2] - b[2]);
     for (const [x, y] of order) getBlock(x, y);
     // autos y peatones
-    sprites.reset(); shadows.reset(); casters.reset(); boxK = 0; haloK = 0; nLights = 0;
+    sprites.reset(); shadows.reset(); casters.reset(); boxK = 0; haloK = 0; nLights = 0; FLOTA.reset();
     const vis = (x, y) => x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
     const flash = (G.frameNo() >> 3) & 1;
     for (const c of G.cars) {
@@ -1551,7 +1523,7 @@ window.createRender3D = function (G) {
       if (nightK > 0.05 && !c.wreck && !(c.burn > 0) && (c.mode === 'ai' || c.mode === 'cop' || c === player.car) && !(c.z > 60 && c.fly)) {
         const f = c.l / 2, ca = Math.cos(c.a), sa = Math.sin(c.a), mine = c === player.car;
         addLight(c.x + ca * f, c.y + sa * f, c.z || 0, mine ? 150 : 96, mine ? 1.9 : 1.25, mine ? 1.75 : 1.12, mine ? 1.35 : 0.85, 1, ca, sa, 1, 12);
-        const w = c.type === 'moto' ? 0 : c.w * 0.31;
+        const ff = VEH.FICHAS[c.type] || {}, w = ff.moto || ff.agua ? 0 : c.w * 0.31;
         for (const sg of w ? [1, -1] : [1]) { halo(c.x + ca * (f + 0.6) - sa * w * sg, c.y + sa * (f + 0.6) + ca * w * sg, (c.z || 0) + 3.4, 4, C_HEAD, 0.5 * nightK); halo(c.x - ca * (f + 0.6) - sa * w * sg, c.y - sa * (f + 0.6) + ca * w * sg, (c.z || 0) + 3.4, 3.4, C_RED, (c.brake ? 0.75 : 0.3) * nightK); }
       }
       if (top) place(sprites.get(sprMat(c.spr)), c.x, c.y, (c.z || 0) + top, c.a, c.w * 0.94, c.l * 0.96);
@@ -1575,6 +1547,9 @@ window.createRender3D = function (G) {
     if (window.LUGARES3D) window.LUGARES3D.frame(XF);
     if (window.PUENTE3D) window.PUENTE3D.frame(XF);
     if (window.ZONAS) window.ZONAS.frame(XF);
+    if (window.LANCHAS) window.LANCHAS.escena(DB, vis);
+    if (window.VEHICULOS.escena) for (const f of window.VEHICULOS.escena) f(DB, vis); // lo que otros archivos dibujan con modelo()
+    FLOTA.finish(); ESTELA.finish();
     haloMesh.count = haloK; haloMesh.instanceMatrix.needsUpdate = true; haloMesh.instanceColor.needsUpdate = true;
     boxMesh.count = boxK; boxMesh.instanceMatrix.needsUpdate = true; boxMesh.instanceColor.needsUpdate = true;
     sprites.finish(); shadows.finish(); casters.finish();
@@ -2020,21 +1995,6 @@ window.createRender3D = function (G) {
   (function buildCartoProps() {
     const gp = Geo(), fg = VG();
     WF = () => 0;
-    // --- lanchas amarradas en el puerto deportivo: casco con proa, cubierta, parabrisas, asientos y motor fuera de borda
-    const HULL = ['#f4f4f0', '#f4f4f0', '#2a5a9a', '#c83a2a', '#e8e4d8', '#1e3a5a'].map(rgb);
-    for (const [xt, yt, a, lm] of PRX.boats || []) {
-      const L = lm * HPM, W2 = L * 0.38, hh = 1.1 * MPX, g = Geo(), r = lcg(Math.floor(xt * 97 + yt * 13)), hull = HULL[Math.floor(r() * HULL.length)];
-      const pts = [[-L / 2, -W2 / 2], [L * 0.2, -W2 / 2], [L / 2, 0], [L * 0.2, W2 / 2], [-L / 2, W2 / 2]];
-      prism(g, pts, -2, hh, rgb('#e8e6de'), hull);
-      prism(g, pts.map(([u, v]) => [u * 0.86, v * 0.8]), hh, hh + 0.4, rgb('#c8b48c'), rgb('#c8b48c')); // cubierta de teca
-      obox(g, -L * 0.02, 0, 1, 0, L * 0.06, W2 * 0.4, hh, hh + 2.4, rgb('#34465e'), rgb('#5a7898'));      // parabrisas
-      obox(g, -L * 0.2, 0, 1, 0, L * 0.1, W2 * 0.34, hh, hh + 1.2, rgb('#e8dcc0'), rgb('#c8bca0'));      // asientos
-      obox(g, -L / 2 - 0.8, 0, 1, 0, 0.9, 1.1, hh - 1, hh + 2.6, rgb('#2a2a30'), rgb('#3a3a42'));         // motor
-      if (r() < 0.5) obox(g, L * 0.32, 0, 1, 0, 0.4, 0.4, hh, hh + 6, rgb('#d8d8d8'), rgb('#b8b8b8'));    // mástil corto
-      const m = toMesh(g, plainMat); m.matrixAutoUpdate = true;
-      m.position.set(tpx(xt), -tpx(yt), 0.2); m.rotation.z = -a; scene.add(m);
-      ANIM.push(t => { const ph = xt * 1.7 + yt; m.position.z = 0.1 + Math.sin(t * 1.4 + ph) * 0.45; m.rotation.x = Math.sin(t * 1.1 + ph) * 0.05; m.rotation.y = Math.sin(t * 0.9 + ph * 1.3) * 0.035; });
-    }
     // --- muelles: pilotes del lado del agua y bitas para amarrar
     for (const pl of PRX.docks || []) for (let i = 0; i + 3 < pl.length; i += 2) {
       const ax = tpx(pl[i]), ay = tpx(pl[i + 1]), bx = tpx(pl[i + 2]), by = tpx(pl[i + 3]), L = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / L, uy = (by - ay) / L, nx2 = -uy, ny2 = ux;

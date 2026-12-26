@@ -50,12 +50,12 @@ function solidSet(gx, gy) {
 const enAlto = e => !!e && (!!e.arriba || !!e.onBridge && e.z > 6); // va arriba del puente o de la terraza del Puerto: lo sólido de abajo no lo frena
 function solidPx(x, y) {
   if (x < 0 || y < 0 || x >= W * TS || y >= H * TS) return true;
-  if (solidPages) {
-    const gx = Math.floor(x / SMC), gy = Math.floor(y / SMC), pg = solidPages[(gy >> 7) * SPW + (gx >> 7)];
-    if (pg) { const i = (gy & 127) * SPG + (gx & 127); if (pg[i >> 3] & (1 << (i & 7))) return true; }
-    return tileAtPx(x, y) === T_WATER;
-  }
+  if (solidPages) return fijoPx(x, y) || tileAtPx(x, y) === T_WATER;
   return SOLID[tileAtPx(x, y)] === 1;
+}
+function fijoPx(x, y) { // paredes, muros y pilares, sin contar el agua (lo usan las lanchas)
+  const gx = Math.floor(x / SMC), gy = Math.floor(y / SMC), pg = solidPages && solidPages[(gy >> 7) * SPW + (gx >> 7)];
+  if (!pg) return false; const i = (gy & 127) * SPG + (gx & 127); return !!(pg[i >> 3] & (1 << (i & 7)));
 }
 const isBuilding = t => t === T_BLOCK || t === T_OSMB;
 
@@ -1460,43 +1460,12 @@ function miniAt(tx, ty) { // esquina del recorte (en tiles) que contiene lo que 
 // ============================================================ SPRITES
 const CAR_COLORS = ['#c83c3c', '#3c6cc8', '#e8e8e8', '#2a2a2a', '#9aa0a8', '#d8b03c', '#3c9a5a', '#8a3cc8', '#c87a3c', '#6a2a2a', '#5ab0d0'];
 const sprCache = new Map();
-function carSprite(type, color, wreck = false, flash = false) {
+function carSprite(type, color, wreck = false, flash = false, color2) {
   const key = type + color + wreck + flash; if (sprCache.has(key)) return sprCache.get(key);
-  if (type === 'sport' || type === 'zcar') { const cv = sportSprite(type === 'zcar' ? '#141414' : color, wreck, type === 'zcar'); sprCache.set(key, cv); return cv; }
-  if (type === 'moto') { const cv = motoSprite(color, wreck); sprCache.set(key, cv); return cv; }
-  const w = 11, l = type === 'pickup' ? 24 : 22, [c, g] = canvas(w, l);
-  const base = wreck ? '#34302e' : color, dark = shade(base, -0.45), light = shade(base, 0.28);
-  g.fillStyle = dark; g.fillRect(0, 1, w, l - 2); g.fillRect(1, 0, w - 2, l);
-  g.fillStyle = base; g.fillRect(1, 1, w - 2, l - 2);
-  g.fillStyle = light; g.fillRect(2, 2, w - 4, 1);
-  const glass = wreck ? '#1a1818' : '#24304a';
-  g.fillStyle = glass; g.fillRect(2, 6, w - 4, 3);
-  if (!wreck) { g.fillStyle = '#6a8ab8'; g.fillRect(3, 6, 2, 1); }
-  g.fillStyle = dark; g.fillRect(0, 7, 1, 1); g.fillRect(w - 1, 7, 1, 1); // espejos
-  if (type === 'pickup') {
-    g.fillStyle = light; g.fillRect(2, 9, w - 4, 3);
-    g.fillStyle = glass; g.fillRect(2, 12, w - 4, 1);
-    g.fillStyle = dark; g.fillRect(2, 14, w - 4, l - 16);
-    g.fillStyle = shade(base, -0.65); g.fillRect(3, 15, w - 6, l - 18);
-  } else {
-    g.fillStyle = light; g.fillRect(2, 9, w - 4, 5);
-    g.fillStyle = glass; g.fillRect(2, 14, w - 4, 2);
-  }
-  if (type === 'police' && !wreck) { // franja azul + balizas
-    g.fillStyle = '#2050c0'; g.fillRect(0, 9, 1, 7); g.fillRect(w - 1, 9, 1, 7); g.fillRect(2, 3, w - 4, 1); g.fillRect(2, 17, w - 4, 1);
-    g.fillStyle = flash ? '#3a70ff' : '#ff2a2a'; g.fillRect(2, 11, 3, 2);
-    g.fillStyle = flash ? '#ff2a2a' : '#3a70ff'; g.fillRect(w - 5, 11, 3, 2);
-    g.fillStyle = '#e8e8e8'; g.fillRect(5, 11, 1, 2);
-  }
-  if (!wreck) {
-    g.fillStyle = '#fff3b0'; g.fillRect(1, 0, 2, 1); g.fillRect(w - 3, 0, 2, 1);
-    g.fillStyle = '#e03030'; g.fillRect(1, l - 1, 2, 1); g.fillRect(w - 3, l - 1, 2, 1);
-  } else {
-    g.fillStyle = '#5a4a40'; for (let i = 0; i < 10; i++) g.fillRect(Math.floor(rand(1, w - 2)), Math.floor(rand(1, l - 2)), 2, 1);
-  }
-  sprCache.set(key, c); return c;
+  if (VEHICULOS.MODELOS[type]) return VEHICULOS.sprite(type, color, wreck, flash, color2);
+  const vt = VTYPE[type] || VTYPE.sedan, [c, g] = canvas(vt.w, vt.l); // sin modelo (los aviones, en el modo plano): una silueta
+  g.fillStyle = wreck ? '#34302e' : color; g.fillRect(1, 0, vt.w - 2, vt.l); sprCache.set(key, c); return c;
 }
-// ---- vehículos nuevos: deportivo, el negro con la Z, moto y colectivos
 const GLYPH = { // letras y números de 3x5 para pintar en los techos
   0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001',
   5: '111100111001111', 6: '111100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001111',
@@ -1508,27 +1477,6 @@ function paintText(g, text, x, y, col) {
     const gl = GLYPH[ch]; if (gl) for (let i = 0; i < 15; i++) if (gl[i] === '1') g.fillRect(x + (i % 3), y + Math.floor(i / 3), 1, 1);
     x += 4;
   }
-}
-function sportSprite(color, wreck, zmark) {
-  const w = 11, l = 23, [c, g] = canvas(w, l), base = wreck ? '#34302e' : color, dark = shade(base, -0.5), light = shade(base, 0.3);
-  g.fillStyle = dark; g.fillRect(0, 2, w, l - 3); g.fillRect(1, 0, w - 2, l);
-  g.fillStyle = base; g.fillRect(1, 1, w - 2, l - 2);
-  g.fillStyle = light; g.fillRect(2, 2, 1, 7); g.fillRect(w - 3, 2, 1, 7);            // tomas de aire del capot
-  g.fillStyle = wreck ? '#1a1818' : '#1c2538'; g.fillRect(2, 9, w - 4, 3); g.fillRect(3, 17, w - 6, 2); // parabrisas y luneta
-  g.fillStyle = shade(base, 0.12); g.fillRect(2, 12, w - 4, 5);                       // techo bajo
-  if (!wreck && !zmark) { g.fillStyle = '#f0f0f0'; g.fillRect(4, 0, 1, l); g.fillRect(6, 0, 1, l); }  // franjas de carrera
-  if (!wreck && zmark) { g.fillStyle = '#000000'; g.fillRect(3, 12, 5, 6); paintText(g, 'Z', 4, 12, '#f0c020'); }
-  g.fillStyle = dark; g.fillRect(1, l - 2, w - 2, 1);                                 // alerón
-  if (!wreck) { g.fillStyle = '#fff3b0'; g.fillRect(1, 0, 2, 1); g.fillRect(w - 3, 0, 2, 1); g.fillStyle = '#ff3030'; g.fillRect(1, l - 1, 3, 1); g.fillRect(w - 4, l - 1, 3, 1); }
-  return c;
-}
-function motoSprite(color, wreck) {
-  const [c, g] = canvas(5, 12);
-  g.fillStyle = '#1a1a1a'; g.fillRect(2, 0, 1, 3); g.fillRect(2, 9, 1, 3);           // ruedas
-  g.fillStyle = wreck ? '#34302e' : color; g.fillRect(1, 3, 3, 6);
-  if (!wreck) { g.fillStyle = '#d8a878'; g.fillRect(0, 4, 1, 1); g.fillRect(4, 4, 1, 1); // manos
-    g.fillStyle = pick(['#2a2a2a', '#c83c3c', '#3c6cc8', '#e8e8e8']); g.fillRect(1, 5, 3, 3); g.fillStyle = '#5a7090'; g.fillRect(2, 5, 1, 1); } // casco
-  return c;
 }
 // colectivos rojos y blancos, un diseño por línea, con número y ramal en el techo
 const BUS_DESIGN = {
@@ -1773,21 +1721,14 @@ const sameLevel = (a, b) => Math.abs((a.z || 0) - (b.z || 0)) < 20;
 
 // ============================================================ AUTOS
 // tamaño (px) y rendimiento de cada tipo: velocidad máxima, aceleración y agarre
-const VTYPE = {
-  sedan: { w: 11, l: 22, maxv: 200, acc: 150, grip: 8 }, pickup: { w: 11, l: 24, maxv: 180, acc: 135, grip: 8 },
-  police: { w: 11, l: 22, maxv: 210, acc: 160, grip: 8 }, sport: { w: 11, l: 23, maxv: 255, acc: 205, grip: 9 },
-  zcar: { w: 11, l: 23, maxv: 285, acc: 240, grip: 10 }, moto: { w: 5, l: 12, maxv: 230, acc: 230, grip: 6 },
+const VTYPE = Object.assign(VEHICULOS.FICHAS, { // la flota está en vehiculos.js y lanchas.js
   bus: { w: 14, l: 58, maxv: 125, acc: 80, grip: 9 },
   avion: { w: 12, l: 46, maxv: 540, acc: 0, grip: 9 }, jet: { w: 18, l: 176, maxv: 640, acc: 0, grip: 9 }, // vuelan con avion.js
-};
-function randomType(traffic) {
-  const r = rand();
-  if (traffic) return r < 0.5 ? 'sedan' : r < 0.68 ? 'pickup' : r < 0.78 ? 'sport' : r < 0.985 ? 'moto' : 'zcar';
-  return r < 0.62 ? 'sedan' : r < 0.85 ? 'pickup' : r < 0.95 ? 'sport' : r < 0.99 ? 'moto' : 'zcar';
-}
+});
+const randomType = traffic => VEHICULOS.azar(traffic);
 function makeCar(x, y, a, o = {}) {
-  const type = o.type || randomType(false), color = o.color || pick(CAR_COLORS), vt = VTYPE[type] || VTYPE.sedan;
-  const c = { x, y, a, vx: 0, vy: 0, spin: 0, type, color, spr: o.spr || carSprite(type, color), w: vt.w, l: vt.l, maxv: vt.maxv, acc: vt.acc, grip: vt.grip,
+  const type = o.type || randomType(false), color = o.color || VEHICULOS.color(type), color2 = o.color2 || VEHICULOS.color2(type), vt = VTYPE[type] || VTYPE.sedan;
+  const c = { x, y, a, vx: 0, vy: 0, spin: 0, type, color, color2, spr: o.spr || carSprite(type, color, false, false, color2), w: vt.w, l: vt.l, maxv: vt.maxv, acc: vt.acc, grip: vt.grip,
     hp: 100, z: 0, mode: o.mode || 'phys', npc: !!o.npc, custom: !!o.spr, burn: 0, wreck: false, e: -1, s: 0, spd: 0, stuck: 0, ignore: 0,
     skidL: null, skidR: null, vf: 0, vr: 0, smoke: 0 };
   cars.push(c); return c;
@@ -1808,14 +1749,16 @@ function outline(c) {
 function carHits(x, y, a, c) {
   if (c.onBridge && c.z > 6) return false; // arriba del puente mandan las barandas (updateZ), no las celdas de abajo
   const fx = Math.cos(a), fy = Math.sin(a);
-  for (const [lx, ly] of outline(c)) if (solidPx(x + fx * lx - fy * ly, y + fy * lx + fx * ly)) return true;
+  const solido = c.agua ? LANCHAS.seco : solidPx;
+  for (const [lx, ly] of outline(c)) if (solido(x + fx * lx - fy * ly, y + fy * lx + fx * ly)) return true;
   return false;
 }
 // contacto con la ciudad: punto medio de los bordes que tocan y normal (hacia afuera de la pared)
+const solidoPx = solidPx, LANCHAS = window.LANCHAS; // para las lanchas lo sólido es la tierra firme
 const HITN = { x: 0, y: 0, nx: 0, ny: 0 };
 function wallContact(x, y, a, c) {
   if (c.onBridge && c.z > 6) return null;
-  const fx = Math.cos(a), fy = Math.sin(a); let n = 0, px = 0, py = 0;
+  const fx = Math.cos(a), fy = Math.sin(a), solidPx = c.agua ? LANCHAS.seco : solidoPx; let n = 0, px = 0, py = 0;
   for (const [lx, ly] of outline(c)) { const qx = x + fx * lx - fy * ly, qy = y + fy * lx + fx * ly; if (solidPx(qx, qy)) { n++; px += qx; py += qy; } }
   if (!n) return null;
   px /= n; py /= n; let gx = 0, gy = 0;
@@ -1851,7 +1794,7 @@ function ejectDriver(c) {
   return made;
 }
 function explode(c) {
-  c.wreck = true; c.burn = 0; c.hp = 0; c.spr = c.type === 'bus' ? busSprite(c.line, c.ramal, true) : carSprite(c.type, c.color, true);
+  c.wreck = true; c.burn = 0; c.hp = 0; c.spr = c.type === 'bus' ? busSprite(c.line, c.ramal, true) : carSprite(c.type, c.color, true, false, c.color2);
   scorch(c.x, c.y);
   for (let i = 0; i < 60; i++) {
     const a = rand(Math.PI * 2), s = rand(20, 160);
@@ -1879,22 +1822,25 @@ function explode(c) {
 }
 function carPhysics(c, dt, inp) {
   if (c.fly) return window.AVION.paso(c, dt, inp);
+  if (inp) c.brake = !!(inp.brk || inp.hb);
+  const FR = c.agua ? 70 : BRAKE; // en el agua no hay frenos: se da marcha atrás
+  if (c.agua) inp = LANCHAS.timon(c, dt, inp);
   const fx = Math.cos(c.a), fy = Math.sin(c.a);
   let vf = c.vx * fx + c.vy * fy, vr = -c.vx * fy + c.vy * fx;
   const driven = !!inp && !c.wreck && c.hp > 0;
   if (driven) {
     const acc = c.acc || ACC, mv = c.maxv || MAXV;
-    if (inp.thr) { if (vf < -5) vf += BRAKE * dt; else vf += acc * dt * (1 - clamp(vf / mv, 0, 1) * 0.55); }
-    if (inp.brk) { if (vf > 5) vf -= BRAKE * dt; else vf = Math.max(-REVMAX, vf - acc * 0.7 * dt); }
+    if (inp.thr) { if (vf < -5) vf += FR * dt; else vf += acc * dt * (1 - clamp(vf / mv, 0, 1) * 0.55); }
+    if (inp.brk) { if (vf > 5) vf -= FR * dt; else vf = Math.max(-REVMAX, vf - acc * 0.7 * dt); }
   }
-  vf -= vf * (driven ? 0.45 : 1.6) * dt;
+  vf -= vf * (driven ? 0.45 : c.agua ? 0.7 : 1.6) * dt;
   if (!driven || (!inp.thr && !inp.brk)) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 30 * dt);
   const hb = driven && inp.hb;
   if (hb) vf -= vf * 1.3 * dt;
-  vr *= Math.exp(-(hb ? 1.3 : driven ? (c.grip || 8) : 5) * dt);
+  vr *= Math.exp(-(hb ? 1.3 : driven || c.agua ? (c.grip || 8) : 5) * dt);
   vf = clamp(vf, -REVMAX, c.maxv || MAXV);
   let av = 0;
-  if (driven) av = inp.steer * TURN * (c.type === 'bus' ? 0.7 : c.type === 'moto' ? 1.2 : 1) * clamp(vf / 45, -1, 1) * (1 - 0.3 * clamp(Math.abs(vf) / (c.maxv || MAXV), 0, 1)) * (hb ? 1.5 : 1);
+  if (driven) av = inp.steer * TURN * (c.type === 'bus' ? 0.7 : (VTYPE[c.type] || VTYPE.sedan).giro) * clamp(vf / 45, -1, 1) * (1 - 0.3 * clamp(Math.abs(vf) / (c.maxv || MAXV), 0, 1)) * (hb ? 1.5 : 1);
   c.spin *= Math.exp(-3 * dt);
   // girar pegado a una pared: si la cola o la trompa tocan, el auto se despega un poco en vez de quedar trabado
   const na = c.a + (av + c.spin) * dt;
@@ -1930,10 +1876,10 @@ function carPhysics(c, dt, inp) {
     sparks(HITN.x, HITN.y, 6);
     if (c === player.car) shake = Math.min(0.35, hit / 400);
   }
-  if (Math.abs(c.vx) + Math.abs(c.vy) > 4) hitStreet(c);
+  if (!c.agua && Math.abs(c.vx) + Math.abs(c.vy) > 4) hitStreet(c);
   vf = c.vx * nfx + c.vy * nfy; vr = -c.vx * nfy + c.vy * nfx; c.vf = vf; c.vr = vr;
   // marcas de frenada
-  const skid = Math.abs(vr) > 38 || (hb && Math.abs(vf) > 40);
+  const skid = !c.agua && Math.abs(vr) > 38 || (hb && Math.abs(vf) > 40);
   if (skid && c === player.car && (c.sqT = (c.sqT || 0) - dt) <= 0) { c.sqT = 0.09; sfx.burst(0.13, 0.07, 2400); }
   for (const s of [1, -1]) {
     const wx = c.x - nfx * (c.l / 2 - 4) - nfy * s * (c.w / 2 - 2), wy = c.y - nfy * (c.l / 2 - 4) + nfx * s * (c.w / 2 - 2);
@@ -2007,7 +1953,7 @@ function golpeAuto(c, v, k) {
   if (simT < (c.golpeT || 0)) return;
   c.golpeT = simT + 0.6; damageCar(c, (v - 35) * k);
 }
-const massOf = c => c.type === 'moto' ? 0.35 : c.l > 40 ? 5 : c.l > 28 ? 2.6 : c.type === 'pickup' ? 1.25 : 1;
+const massOf = c => (VTYPE[c.type] || {}).masa || (c.l > 40 ? 5 : c.l > 28 ? 2.6 : 1);
 function collideCars(a, b) {
   if (!sameLevel(a, b)) return;
   const ra = a.w / 2 + 0.5, rb = b.w / 2 + 0.5;
@@ -2290,7 +2236,7 @@ function spawnAI() {
     const type = randomType(true);
     const car = makeCar(x, y, Math.atan2(edy[e], edx[e]), { mode: 'ai', npc: true, type });
     car.e = e; car.s = s; car.lane = c.lane; car.spd = 50; nivelar(car, e);
-    car.maxSpd = type === 'moto' ? rand(70, 100) : type === 'sport' || type === 'zcar' ? rand(80, 110) : rand(55, 85);
+    car.maxSpd = rand(...VTYPE[type].ia || [55, 85]);
     if (carHits(x, y, car.a, car)) { cars.pop(); continue; }
     return;
   }
@@ -2301,7 +2247,7 @@ function spawnAI() {
 const PARKED = new Map(), PKC = 768;
 function parkCars() {
   const r = rng(1234), busy = new Set(); for (const q of ROUTES) for (const e of q.edges) busy.add(e); // no se estaciona sobre el recorrido de un colectivo
-  const put = (x, y, a) => { const k = Math.floor(y / PKC) * 4096 + Math.floor(x / PKC); let l = PARKED.get(k); if (!l) PARKED.set(k, l = []); l.push({ x, y, a, type: randomType(false), color: pick(CAR_COLORS), car: null, gone: false }); };
+  const put = (x, y, a) => { const k = Math.floor(y / PKC) * 4096 + Math.floor(x / PKC); let l = PARKED.get(k); if (!l) PARKED.set(k, l = []); const type = randomType(false); l.push({ x, y, a, type, color: VEHICULOS.color(type), color2: VEHICULOS.color2(type), car: null, gone: false }); };
   for (const e of DRIVE_EDGES) {
     const av = AVE.get(e);
     if (av && av[1] > av[0] * 1.3) { // colectora: se estaciona en fila del lado de las casas
@@ -2323,7 +2269,7 @@ function streamParked() {
   const R0 = 1500, R1 = 2300;
   for (let gy = Math.floor((cam.y - R1 - PKC) / PKC); gy <= Math.floor((cam.y + R1 + PKC) / PKC); gy++) for (let gx = Math.floor((cam.x - R1 - PKC) / PKC); gx <= Math.floor((cam.x + R1 + PKC) / PKC); gx++) for (const q of PARKED.get(gy * 4096 + gx) || []) {
     if (q.gone || q.car) continue; const d = dist2(q.x, q.y, cam.x, cam.y); if (d > R0 * R0) continue;
-    const c = makeCar(q.x, q.y, q.a, { type: q.type, color: q.color });
+    const c = makeCar(q.x, q.y, q.a, { type: q.type, color: q.color, color2: q.color2 });
     if (carHits(q.x, q.y, q.a, c) || cars.some(o => o !== c && Math.abs(o.x - q.x) < 24 && Math.abs(o.y - q.y) < 24 && dist2(o.x, o.y, q.x, q.y) < 24 * 24)) { cars.pop(); if (!d) q.gone = true; continue; }
     q.car = c; c.parked = q;
   }
@@ -2735,6 +2681,7 @@ function tryEnterExit() {
   if (player.car) {
     const c = player.car;
     if (c.fly && c.z > 0.5 && window.AVION.saltar(c)) return;
+    if (c.agua) { LANCHAS.bajar(c); return; }
     if (Math.hypot(c.vx, c.vy) > 55 && !(c.burn > 0)) { showMsg('FRENÁ PARA BAJAR', 1); return; } // si se prende fuego, se puede saltar
     const lx = Math.sin(c.a), ly = -Math.cos(c.a);
     for (const [s, f] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -2749,9 +2696,9 @@ function tryEnterExit() {
   }
   let best = null, bd = 15;
   for (const c of cars) {
-    if (c.wreck || c.burn > 0 || !sameLevel(c, player) || dist2(c.x, c.y, player.x, player.y) > (c.l / 2 + 20) ** 2) continue;
+    if (c.wreck || c.burn > 0 || !sameLevel(c, player) || dist2(c.x, c.y, player.x, player.y) > (c.l / 2 + 34) ** 2) continue;
     const fx = Math.cos(c.a), fy = Math.sin(c.a), dx = player.x - c.x, dy = player.y - c.y;
-    const d = Math.hypot(Math.max(0, Math.abs(dx * fx + dy * fy) - c.l / 2), Math.max(0, Math.abs(-dx * fy + dy * fx) - c.w / 2)); if (d < bd) { bd = d; best = c; }
+    const d = Math.hypot(Math.max(0, Math.abs(dx * fx + dy * fy) - c.l / 2), Math.max(0, Math.abs(-dx * fy + dy * fx) - c.w / 2)) - (c.agua ? 14 : 0); if (d < bd) { bd = d; best = c; }
   }
   if (!best) return;
   if (best.mode === 'ai') toPhys(best);
@@ -2780,7 +2727,7 @@ function updatePlayer(dt) {
     } else
     carPhysics(c, dt, { thr: U, brk: D, steer: (R ? 1 : 0) - (L ? 1 : 0), hb: down('Space') });
     player.x = c.x; player.y = c.y; player.vx = c.vx; player.vy = c.vy; player.z = c.z; player.onBridge = c.onBridge;
-    sfx.engine(true, c.vf, U);
+    sfx.engine(!(VTYPE[c.type] || {}).remo, c.vf, U);
     if (c.wreck) killPlayer();
     return;
   }
@@ -2906,7 +2853,7 @@ function updateHud(dt) {
   hud.wanted.classList.toggle('chase', lv > 0 && evadeT < 3);
   const w = WEAPONS[player.weapon], am = player.ammo[w.id];
   const hearts = '♥'.repeat(clamp(Math.ceil(player.hp / 25), 0, 4));
-  setHud('weapon', player.car ? `<span style="color:#ff4f6f">${hearts}</span><br><span${player.car.hp < 35 ? ' style="color:#ff4f6f"' : ''}>${player.car.fly ? 'AVIÓN' : 'AUTO'} ${Math.max(0, Math.round(player.car.hp))}%</span>`
+  setHud('weapon', player.car ? `<span style="color:#ff4f6f">${hearts}</span><br><span${player.car.hp < 35 ? ' style="color:#ff4f6f"' : ''}>${player.car.fly ? 'AVIÓN' : player.car.agua ? 'CASCO' : 'AUTO'} ${Math.max(0, Math.round(player.car.hp))}%</span>`
     : `<span style="color:#ff4f6f">${hearts}</span><br>${w.name} ${am === Infinity ? '∞' : am}`);
   setHud('speed', player.car && !player.car.fly ? Math.round(Math.abs(player.car.vf) * 0.675) + ' KM/H' : '');
 }
@@ -3102,7 +3049,7 @@ function update(dt) {
   for (const p of peds) updateZ(p);
   for (const c of cars) {
     const near = dist2(c.x, c.y, cam.x, cam.y) < 1400 * 1400;
-    if (near && !c.fly) updateZ(c);
+    if (near && !c.fly && !c.agua) updateZ(c); // las lanchas pasan por abajo del puente
     if (c.mode === 'ai') updateAI(c, dt);
     else if (c.mode === 'cop') updateCopCar(c, dt);
     else if (c.mode === 'phys' && near) {
@@ -3142,7 +3089,7 @@ function update(dt) {
   const tx = player.x + (player.car ? player.car.vx * 0.5 : 0), ty = player.y + (player.car ? player.car.vy * 0.5 : 0);
   cam.x += (tx - cam.x) * Math.min(1, dt * 4); cam.y += (ty - cam.y) * Math.min(1, dt * 4);
   // se aleja recién desde ~50 px/s, con curva suave y un tope: las motos casi no alejan (se veían diminutas)
-  const pc = player.car, zFar = !pc ? 1 : pc.fly ? (pc.z > 8 ? 0.62 : pc.type === 'jet' ? 0.62 : 0.78) : pc.type === 'moto' ? 0.88 : pc.l > 40 ? 0.74 : 0.8;
+  const pc = player.car, zFar = !pc ? 1 : pc.fly ? (pc.z > 8 ? 0.62 : pc.type === 'jet' ? 0.62 : 0.78) : (VTYPE[pc.type] || {}).moto ? 0.88 : pc.l > 40 ? 0.74 : 0.8;
   const zu = clamp((sp - 50) / 130, 0, 1), zt = (player.baile || window.Chipa && Chipa.near && Chipa.near() ? 1.3 : 1) - (1 - zFar) * zu * zu * (3 - 2 * zu);
   cam.zoom += (zt - cam.zoom) * Math.min(1, dt * (zt < cam.zoom ? 1.2 : 0.7));
   if (shake > 0) shake -= dt;
@@ -3276,15 +3223,15 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     closeModal() { MODAL = null; [screen, $('screen3d')].forEach(c => c.style.visibility = ''); last = performance.now(); acc = 0; },
     get state() { return state; }, get paused() { return PAUSED; }, set paused(v) { PAUSED = !!v; if (v) { sfx.engine(false, 0, false); sfx.siren(0); } for (const k in keys) keys[k] = false; }, icons: ICONS, savePlayer, reviveSpots,
     // arregla y pinta un auto (el taller)
-    fixCar(c, color) { c.hp = 100; c.burn = 0; c.smoke = 0; if (color && !c.custom && c.type !== 'police') { c.color = color; c.spr = carSprite(c.type, color); } },
+    fixCar(c, color) { c.hp = 100; c.burn = 0; c.smoke = 0; if (color && !c.custom && c.type !== 'police') { c.color = color; c.spr = carSprite(c.type, color, false, false, c.color2); } },
     player, cars, peds, cam, MD, TS, VTYPE, CAR_COLORS, WEAPONS, BLD, POLES, LIGHTS,
     graph: { nx, ny, ea, eb, ef, edx, edy, elen, out, DRIVE_EDGES },
-    tileAt, tileAtPx, solidPx, SOLID, T: { BLOCK: T_BLOCK, ROAD: T_ROAD, SIDE: T_SIDE, GRASS: T_GRASS, WATER: T_WATER, PARK: T_PARK, MEDIAN: T_MEDIAN },
+    tileAt, tileAtPx, solidPx, fijoPx, SOLID, T: { BLOCK: T_BLOCK, ROAD: T_ROAD, SIDE: T_SIDE, GRASS: T_GRASS, WATER: T_WATER, PARK: T_PARK, MEDIAN: T_MEDIAN },
     // policía: evade = de 0 a 1, cuánto falta para que baje una estrella; ventaja(s) = tardan s segundos en aparecer
     get evade() { return evadeT / EVADE; }, ventaja(s) { copSpawnT = Math.max(copSpawnT, s); ventajaT = s + 3; },
     get gps() { return GPS; }, set gps(l) { GPS = l; }, // camino al objetivo en el minimapa: [[x, y], …] en px, o null
     makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,
-    carSprite, busSprite, sportSprite, motoSprite, pedSprites, randomOutfit,
+    carSprite, busSprite, pedSprites, randomOutfit,
     nearestDriveEdge, nearestNode, findPath, streetName, lanePoint, laneInfo,
     // coordenadas: lat/lon <-> px del mundo
     ll2px: (lat, lon) => [((lon - W0) * MX0 / TM + 0.5) * TS, ((N0 - lat) * MY0 / TM + 0.5) * TS],

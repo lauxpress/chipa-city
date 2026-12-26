@@ -148,91 +148,6 @@ function boot() {
   const spr = new Map();
   const cached = (k, fn) => { if (!spr.has(k)) spr.set(k, fn()); return spr.get(k); };
 
-  // camión compactador de basura: blanco y naranja, casi tan largo como un colectivo
-  function basureroSprite(wreck = false) {
-    return cached('basurero' + wreck, () => {
-      const w = 15, l = 46, [c, g] = canvas(w, l);
-      const white = wreck ? '#3a3634' : '#ecebe6', orange = wreck ? '#2e2a28' : '#e8781e', dark = wreck ? '#1e1c1a' : '#5a5a58';
-      R(g, dark, 0, 1, w, l - 2); R(g, dark, 1, 0, w - 2, l);
-      // cabina
-      R(g, white, 1, 1, w - 2, 11);
-      R(g, wreck ? '#141210' : '#24304a', 2, 2, w - 4, 3);             // parabrisas
-      if (!wreck) R(g, '#6a8ab8', 3, 2, 3, 1);
-      R(g, shade(white, -0.12), 2, 6, w - 4, 5);                         // techo de la cabina
-      if (!wreck) { R(g, '#ffb020', 6, 7, 3, 2); R(g, '#fff0a0', 7, 7, 1, 1); } // baliza
-      R(g, dark, 0, 7, 1, 2); R(g, dark, w - 1, 7, 1, 2);               // espejos
-      R(g, '#2a2826', 1, 12, w - 2, 1);                                  // unión cabina-caja
-      // caja compactadora
-      R(g, white, 1, 13, w - 2, 25);
-      for (let y = 15; y < 37; y += 3) R(g, shade(white, -0.08), 2, y, w - 4, 1); // nervaduras del techo
-      R(g, orange, 1, 17, w - 2, 2); R(g, orange, 1, 31, w - 2, 2);     // franjas naranjas
-      R(g, orange, 1, 13, 1, 25); R(g, orange, w - 2, 13, 1, 25);       // laterales
-      // tolva trasera
-      R(g, orange, 1, 38, w - 2, 7);
-      R(g, wreck ? '#0a0a0a' : '#1a1816', 3, 39, w - 6, 3);              // boca de carga
-      if (!wreck) for (let x = 1; x < w - 1; x += 2) { R(g, '#141414', x, 43, 1, 2); R(g, '#f0d020', x + 1, 43, 1, 2); } // rayas de peligro
-      if (!wreck) { R(g, '#fff3b0', 1, 0, 2, 1); R(g, '#fff3b0', w - 3, 0, 2, 1); R(g, '#e03030', 1, l - 1, 2, 1); R(g, '#e03030', w - 3, l - 1, 2, 1); }
-      else for (let i = 0; i < 18; i++) R(g, '#5a4a40', Math.floor(rand(1, w - 2)), Math.floor(rand(1, l - 2)), 2, 1);
-      return c;
-    });
-  }
-  // remís: sedán con el cartel REMIS en el techo (caja blanca con borde azul y la R roja)
-  function remisSprite(color = '#e8e8e8', wreck = false) {
-    return cached('remis' + color + wreck, () => {
-      const w = 11, l = 22, [c, g] = canvas(w, l);
-      const base = wreck ? '#34302e' : color, dark = shade(base, -0.45), light = shade(base, 0.28);
-      R(g, dark, 0, 1, w, l - 2); R(g, dark, 1, 0, w - 2, l);
-      R(g, base, 1, 1, w - 2, l - 2);
-      R(g, light, 2, 2, w - 4, 1);
-      const glass = wreck ? '#1a1818' : '#24304a';
-      R(g, glass, 2, 6, w - 4, 3); if (!wreck) R(g, '#6a8ab8', 3, 6, 2, 1);
-      R(g, dark, 0, 7, 1, 1); R(g, dark, w - 1, 7, 1, 1);
-      R(g, light, 2, 9, w - 4, 5);
-      R(g, glass, 2, 14, w - 4, 2);
-      if (!wreck) {
-        R(g, '#2050c0', 2, 9, 7, 7); R(g, '#ffffff', 3, 10, 5, 5);         // cartel
-        glyphs(g, 'R', 4, 10, '#c82828');
-        R(g, '#ffd030', 2, 9, 1, 1); R(g, '#ffd030', 8, 9, 1, 1);
-        R(g, '#fff3b0', 1, 0, 2, 1); R(g, '#fff3b0', w - 3, 0, 2, 1);
-        R(g, '#e03030', 1, l - 1, 2, 1); R(g, '#e03030', w - 3, l - 1, 2, 1);
-      } else for (let i = 0; i < 10; i++) R(g, '#5a4a40', Math.floor(rand(1, w - 2)), Math.floor(rand(1, l - 2)), 2, 1);
-      return c;
-    });
-  }
-  // camioneta de la DPEC: blanca, franja azul, escalera y canasta hidráulica, logo (rayo) en el techo
-  function dpecSprite(wreck = false) {
-    return cached('dpec' + wreck, () => {
-      const w = 13, l = 30, [c, g] = canvas(w, l);
-      const white = wreck ? '#3a3634' : '#f0f0ec', dark = wreck ? '#1e1c1a' : '#55585c', blue = wreck ? '#2a2826' : '#1a4aa8';
-      R(g, dark, 0, 1, w, l - 2); R(g, dark, 1, 0, w - 2, l);
-      R(g, white, 1, 1, w - 2, l - 2);
-      R(g, wreck ? '#141210' : '#24304a', 2, 2, w - 4, 3); if (!wreck) R(g, '#6a8ab8', 3, 2, 2, 1);
-      R(g, shade(white, -0.08), 2, 5, w - 4, 6);                         // techo de la cabina
-      R(g, blue, 0, 3, 1, l - 6); R(g, blue, w - 1, 3, 1, l - 6);       // franja
-      R(g, dark, 0, 6, 1, 1); R(g, dark, w - 1, 6, 1, 1);
-      if (!wreck) {                                                      // logo DPEC: rayo amarillo en un disco azul
-        R(g, blue, 4, 5, 5, 6); R(g, blue, 3, 6, 7, 4);
-        R(g, '#ffd030', 6, 5, 2, 1); R(g, '#ffd030', 5, 6, 2, 1); R(g, '#ffd030', 5, 7, 3, 1); R(g, '#ffd030', 6, 8, 2, 1); R(g, '#ffd030', 6, 9, 1, 1);
-        R(g, '#ff9020', 2, 5, 1, 1); R(g, '#ff9020', w - 3, 5, 1, 1);      // balizas
-      }
-      R(g, wreck ? '#2a2826' : '#8a8e92', 2, 12, w - 4, l - 14);          // caja
-      R(g, '#3a3c40', 5, 17, 3, 3);                                       // base del brazo hidráulico
-      const lad = wreck ? '#4a4440' : '#e8b020';
-      R(g, lad, 3, 4, 1, 20); R(g, lad, 9, 4, 1, 20);                    // escalera (asoma sobre la cabina)
-      for (let y = 5; y < 24; y += 3) R(g, lad, 4, y, 5, 1);
-      R(g, wreck ? '#3a3430' : '#f0d020', 3, 24, 7, 5); R(g, '#3a3020', 4, 25, 5, 3); // canasta
-      if (!wreck) { R(g, '#fff3b0', 1, 0, 2, 1); R(g, '#fff3b0', w - 3, 0, 2, 1); R(g, '#e03030', 1, l - 1, 2, 1); R(g, '#e03030', w - 3, l - 1, 2, 1); }
-      else for (let i = 0; i < 12; i++) R(g, '#5a4a40', Math.floor(rand(1, w - 2)), Math.floor(rand(1, l - 2)), 2, 1);
-      return c;
-    });
-  }
-  // registra los tipos nuevos (no pisa si ya están)
-  Object.assign(C.VTYPE, Object.assign({
-    basurero: { w: 15, l: 46, maxv: 120, acc: 78, grip: 9 },
-    remis: { w: 11, l: 22, maxv: 200, acc: 150, grip: 8 },
-    dpec: { w: 13, l: 30, maxv: 165, acc: 115, grip: 8 },
-  }, Object.fromEntries(Object.entries(C.VTYPE).filter(([k]) => ['basurero', 'remis', 'dpec'].includes(k)))));
-
   const VEH = {
     colectivo: { name: 'el colectivo', type: 'bus' },
     basurero: { name: 'el camión de la basura', type: 'basurero' },
@@ -245,25 +160,19 @@ function boot() {
   function vehName(kind) {
     kind = kindOf(kind);
     if (VEH[kind]) return VEH[kind].name;
-    return ({ sedan: 'el auto', pickup: 'la camioneta', sport: 'el deportivo', zcar: 'el auto negro', moto: 'la moto' })[kind] || 'el vehículo';
+    return ({ sedan: 'el auto', pickup: 'la camioneta', sport: 'el deportivo', zcar: 'el auto negro', moto: 'la moto' })[kind] || (C.VTYPE[kind] || {}).nombre || 'el vehículo';
   }
   const aVeh = kind => vehName(kind).replace(/^el /, 'al ').replace(/^la /, 'a la ').toUpperCase(); // "al remís", "a la camioneta"
   // sprite y tipo físico para cada clase de vehículo de misión
   function vehSpec(kind, o = {}) {
     kind = kindOf(kind);
     if (kind === 'colectivo') { const line = o.line || 104, ramal = o.ramal || 'A'; return { type: 'bus', spr: C.busSprite(line, ramal, false), line, ramal }; }
-    if (kind === 'basurero') return { type: 'basurero', spr: basureroSprite() };
-    if (kind === 'remis') return { type: 'remis', spr: remisSprite(o.color || '#e8e8e8'), color: o.color || '#e8e8e8' };
-    if (kind === 'dpec') return { type: 'dpec', spr: dpecSprite() };
+    if (kind === 'basurero') return { type: 'basurero', color: '#f0efe9' };
+    if (kind === 'remis') return { type: 'remis', color: o.color || '#e9eaea' };
+    if (kind === 'dpec') return { type: 'dpec', color: '#f2f3f1' };
     if (kind === 'patrullero') return { type: 'police', spr: C.carSprite('police', '#ececec'), color: '#ececec', sprB: C.carSprite('police', '#ececec', false, true) };
-    const type = C.VTYPE[kind] ? kind : 'sedan', color = o.color || pick(C.CAR_COLORS);
-    return { type, color, spr: C.carSprite(type, color) };
-  }
-  function wreckSprite(c) {
-    if (c.type === 'basurero') return basureroSprite(true);
-    if (c.type === 'remis') return remisSprite(c.color, true);
-    if (c.type === 'dpec') return dpecSprite(true);
-    return null;
+    const type = C.VTYPE[kind] ? kind : 'sedan', color = o.color || window.VEHICULOS.color(type);
+    return { type, color };
   }
 
   // ---- objetos del mundo
@@ -897,7 +806,7 @@ function boot() {
     }
     if (car && !car.wreck) return car;
     // marca el auto libre más cercano
-    let b = null, bd = Infinity; for (const c of C.cars) { if (c.wreck || c.burn > 0 || c.cop || c.npc || c.fly) continue; const dd = d2(c.x, c.y, C.player.x, C.player.y); if (dd < bd) { bd = dd; b = c; } }
+    let b = null, bd = Infinity; for (const c of C.cars) { if (c.wreck || c.burn > 0 || c.cop || c.npc || c.fly || c.agua) continue; const dd = d2(c.x, c.y, C.player.x, C.player.y); if (dd < bd) { bd = dd; b = c; } }
     run.override = { hint: 'CONSEGUITE UN AUTO (ENTER AL LADO)', target: b || undefined };
     return null;
   }
@@ -1739,7 +1648,7 @@ function boot() {
     debug: null,
     reset() { if (active) cancelRun(); progress = { done: {}, flags: {} }; saveProgress(); placeGivers(); },
     resolveAt, snapWalk, snapDrive, givers, dialog: (lines, who) => dialog(lineObjs(lines, who, null, active)),
-    sprites: { basurero: basureroSprite, remis: remisSprite, dpec: dpecSprite, portrait },
+    sprites: { portrait },
   };
   // ---- depuración desde la consola: Chipa.missions.debug.help()
   const DEBUG = C.missions.debug = {
