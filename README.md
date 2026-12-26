@@ -28,6 +28,8 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | M | mapa del centro; otra vez M, el mapa entero hasta Santa Ana |
 | N | sonido on/off |
 | Shift | correr |
+| Arrastrar con el mouse, o X / C | girar la cámara; arrastrando para arriba o para abajo se inclina |
+| V | volver a la vista normal |
 | B | bocina |
 | R | radio del auto: cambiar de tema o apagarla |
 | ESC / P | menú: minijuegos, opciones, guardar y cargar la partida |
@@ -35,7 +37,8 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 
 **En el celular:** aparecen un joystick (apoyá el pulgar en la mitad izquierda) y botones a la derecha que cambian según
 dónde estés (ciudad, escena 3D o fútbol). El botón 🎮 los prende y apaga; la primera vez que los prendés pasa a pantalla
-completa. Con `#touch` al final de la URL se fuerzan en una compu (para probar).
+completa. Arrastrando un dedo fuera del joystick se gira e inclina la cámara, y la brújula del minimapa la vuelve a la vista normal.
+Con `#touch` al final de la URL se fuerzan en una compu (para probar).
 
 ## Misiones
 
@@ -176,6 +179,18 @@ con sus dos láminas y la corona, y la torre de vidrio con voladizo más al sur,
 La Unidad (la ex cárcel: muralla de ladrillo con almenas y torreones, el portón, el panóptico en cruz con la pirámide de
 vidrio, el edificio del CIT y la torre "vela" con el techo en diagonal).
 
+### Plazas y sitios históricos
+
+`game/plazas.js` arma la **Plaza 25 de Mayo** (monumento a San Martín, fuente, glorieta sin techo, senderos y arboleda), los
+edificios que la rodean (Casa de Gobierno, Legislatura, Jefatura de Policía, Escuela N° 2 Sarmiento y La Merced) y el
+**Teatro Vera** con el balcón de la esquina de San Juan y 25 de Mayo. Los frentes son "láminas": dibujos en alta hechos por
+código sobre la pared, con molduras, columnas y balcones en volumen por delante. No se usan las fotos de referencia en el juego.
+`game/plazas_centro.js` suma la **Plaza Cabral** (el sargento, las letras CORRIENTES, la Catedral y la Escuela Belgrano), la
+**Plaza Libertad** (el monumento con su fuente y la vieja Estación) y la **Plaza de la Cruz** (la cruz de piedra, el escenario y el
+templo). La planta está calcada de tomas aéreas: las coordenadas son píxeles de la toma y `marco()` las lleva al mapa.
+Para sumar otra plaza: `L.tiles` para el piso, `L.sembrados` para que solo crezca lo plantado a mano, `cara(a, b)` y
+`lamina()` para un frente.
+
 ## Tránsito
 
 - **Colectivos** rojos y blancos (un diseño por línea, con número y ramal en el techo) que recorren las líneas
@@ -192,7 +207,9 @@ vidrio, el edificio del CIT y la torre "vela" con el techo en diagonal).
 - `tools/fetch_buildings.py`: descarga las siluetas de edificios de Microsoft para el área.
 - `tools/build_map.py`: rasteriza todo a una grilla de tiles, más la red vial (con mano única/doble) para el tráfico.
 - `game/render3d.js`: motor 3D (edificios, fachadas, sprites).
-- `game/costanera.js`, `game/puente.js`, `game/lugares.js`: la defensa costera, el Puente Belgrano y los lugares armados a mano.
+- `game/centro.js`: la Peatonal Junín (piso, locales con nombres inventados y mobiliario), el Poder Judicial y el Museo de Arte Contemporáneo.
+- `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`, `game/plazas_centro.js`, `game/vera-italia-mitre.js`, `game/entradas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano, las plazas, el Parque Mitre y la bajada del puente con la Rotonda Poncho Verde.
+- `game/camara.js`: girar e inclinar la cámara.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
 Mapa © OpenStreetMap contributors (ODbL). Edificios © Microsoft, Global ML Building Footprints (ODbL).

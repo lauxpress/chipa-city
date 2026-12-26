@@ -231,6 +231,8 @@
     L.terminal.x += DX * 12; L.terminal.y += DY * 12; N.docks.forEach(pares); N.fences.forEach(f => { f[0] += DX; f[1] += DY; f[2] += DX; f[3] += DY; }); for (const l of [N.boats, N.parasols, N.flags, N.turrets]) l.forEach(pt); pt(L.tanqueU); L.caras.forEach(obj); obj(L.nac); obj(L.quincho); L.donBosco.forEach(pt); obj(L.porton); pt(M.poi.patagonia);
   }
   for (const k in N) P[k].push(...N[k]);
+  // para plazas.js, que se carga después del corrimiento: alta de un edificio en tiles ya corridos, y dónde solo crece lo plantado a mano
+  L.alta = (name, floors, pts) => { add(name, floors, pts.map(([x, y]) => [x - DX, y - DY])); L.tiles[L.tiles.length - 1][0] = pts; }; L.sembrados = [];
 
   // ---------------------------------------------------------------- piso: canchas de básquet y decks de madera
   L.ground = function (g, cxp, cyp, size) {

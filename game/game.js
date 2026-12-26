@@ -788,6 +788,7 @@ function buildPoles() {
 // Solo frenan al auto los árboles de tronco grueso y las palmeras; a los chicos se los pasa por encima (render3d.js les dibuja el tronco fino)
 const arbolDuro = t => t[3] === 2 || t[2] >= 8;
 const treeCache = new Map();
+const inTiles = (z, x, y) => { let d = false; for (let k = 0, j = z.length - 1; k < z.length; j = k++) if ((z[j][1] > y) !== (z[k][1] > y) && x < z[j][0] + (y - z[j][1]) / (z[k][1] - z[j][1]) * (z[k][0] - z[j][0])) d = !d; return d; };
 let plantG = null; // árboles puestos a mano y palmeras de cantero, por chunk
 function treesFor(cx, cy) {
   const key = cy * 4096 + cx; let trees = treeCache.get(key); if (trees) return trees;
@@ -806,9 +807,9 @@ function treesFor(cx, cy) {
     for (const q of PROP_TREES) put((q[0] + 0.5) * TS, (q[1] + 0.5) * TS, q); for (const q of MPALMS) put(q[0], q[1], q);
   }
   const plants = plantG.get(key) || [[], []];
-  for (const [tx, ty, r, kind] of plants[0]) {
+  for (const [tx, ty, r, kind, fijo] of plants[0]) { // kind: 0 copa, 1 palmera, 3 lapacho; fijo: va aunque el piso sea sólido (una terraza)
     const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
-    if (mine(x, y) && free(x, y, r)) trees.push([x, y, kind === 1 ? 5 : r * 3, kind === 1 ? 2 : 0, hash(Math.round(tx), Math.round(ty), 42), 0]);
+    if (mine(x, y) && (fijo || free(x, y, r))) trees.push([x, y, kind === 1 ? 5 : r * 3, kind === 1 ? 2 : kind === 3 ? 1 : 0, hash(Math.round(tx), Math.round(ty), 42), 0]);
   }
   for (const [x, y] of plants[1]) if (mine(x, y) && free(x, y, 5)) trees.push([x, y, 5, 2, hash(Math.round(x), Math.round(y), 42), 0]);
   for (let ly = 0; ly < CH; ly++) for (let lx = 0; lx < CH; lx++) {
@@ -820,6 +821,7 @@ function treesFor(cx, cy) {
       if (ROADLIKE[tileAt(tx, ty - 1)]) y -= 3; else if (ROADLIKE[tileAt(tx, ty + 1)]) y += 3;
       if (ROADLIKE[tileAt(tx - 1, ty)]) x -= 3; else if (ROADLIKE[tileAt(tx + 1, ty)]) x += 3;
     }
+    if (LUG && LUG.sembrados.some(q => inTiles(q, tx, ty))) continue;
     const big = t === T_GRASS || t === T_YARD, r = big ? 5 + Math.floor(hash(tx, ty, 13) * 4) : 6;
     if (!free(x, y, r)) continue;
     trees.push([x, y, r, hash(tx, ty, 12) < (t === T_YARD ? 0.12 : 0.22) ? 1 : 0, hash(tx, ty, 14), t === T_SIDE ? 1 : 0]);
@@ -1271,6 +1273,7 @@ function buildChunkHD(cx, cy) {
     g.fillStyle = '#5e4a34'; g.fillRect(lx2 - 2.4, ly2 - 2.4, 4.8, 1);
   }
   if (LUG) { g.setTransform(GS, 0, 0, GS, 0, 0); LUG.ground(g, cxp, cyp, CPX); }
+  if (window.PLAZAS) { g.setTransform(GS, 0, 0, GS, 0, 0); window.PLAZAS.ground(g, cxp, cyp, CPX); }
   if (window.ZONAS) { g.setTransform(GS, 0, 0, GS, 0, 0); window.ZONAS.ground(g, cxp, cyp, CPX); }
   lastTrees = treesFor(cx, cy);
   g.setTransform(GS, 0, 0, GS, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -1446,7 +1449,7 @@ function bigMapImg() {
 }
 const MINIW = 256, [miniImg, miniG] = canvas(MINIW, MINIW); let miniX = -1e9, miniY = -1e9;
 function miniAt(tx, ty) { // esquina del recorte (en tiles) que contiene lo que muestra el minimapa
-  if (Math.abs(tx - miniX - MINIW / 2) > 60 || Math.abs(ty - miniY - MINIW / 2) > 60) {
+  if (Math.abs(tx - miniX - MINIW / 2) > 42 || Math.abs(ty - miniY - MINIW / 2) > 42) { // el minimapa girado ve hasta 85 tiles en diagonal
     miniX = Math.round(tx - MINIW / 2); miniY = Math.round(ty - MINIW / 2); const id = miniG.createImageData(MINIW, MINIW);
     for (let y = 0, o = 0; y < MINIW; y++) for (let x = 0; x < MINIW; x++, o += 4) { const X = miniX + x, Y = miniY + y, q = MAPCOL[X < 0 || Y < 0 || X >= W || Y >= H ? T_WATER : tiles[Y * W + X]]; id.data[o] = q[0]; id.data[o + 1] = q[1]; id.data[o + 2] = q[2]; id.data[o + 3] = 255; }
     miniG.putImageData(id, 0, 0); if (window.ZONAS) window.ZONAS.mapa(miniG, miniX, miniY, 1);
@@ -1648,7 +1651,10 @@ let MODAL = null, PAUSED = false;
 const ICONS = []; // lugares fijos del minimapa y del mapa grande: { x, y, color, ch, name }
 // ============================================================ ESTADO
 const cars = [], peds = [], bullets = [], parts = [], pickups = [];
-const cam = { x: 0, y: 0, zoom: 1 };
+const TILT0 = 31 * Math.PI / 180;
+const cam = { x: 0, y: 0, zoom: 1, giro: 0, tilt: TILT0, TILT0 }; // giro: 0 = mira desde el sur, crece en sentido horario; los mueve camara.js (solo en 3D)
+// de la pantalla (x derecha, y abajo) al mundo, según cómo esté girada la cámara
+const alMundo = (x, y) => { const c = Math.cos(cam.giro), s = Math.sin(cam.giro); return [x * c - y * s, x * s + y * c]; };
 const MAXV = 200, REVMAX = 60, ACC = 150, BRAKE = 320, TURN = 2.8;
 const WEAPONS = [
   { id: 'pistola', name: 'PISTOLA', rate: 0.32, dmg: 26, spread: 0.03, pellets: 1, snd: [0.12, 0.25, 3200] },
@@ -1667,7 +1673,7 @@ const BRIDGES = (MD.bridges || []).map(b => {
   const px = b.pts.map(v => (v + 0.5) * TS), cum = [0];
   for (let i = 2; i < px.length; i += 2) cum.push(cum[cum.length - 1] + Math.hypot(px[i] - px[i - 2], px[i + 1] - px[i - 1]));
   const L = cum[cum.length - 1];
-  return { name: b.name, px, cum, L, wpx: b.w * TS, deckPx: b.deck * VS, pylons: b.pylons, pylonPx: 83 * VS, R: L * 0.3 };
+  return { name: b.name, px, cum, L, wpx: b.w * TS, deckPx: b.deck * VS, pylons: b.pylons, pylonPx: 83 * VS, R: L * (b.pylons ? 0.25 : 0.3) }; // el Belgrano baja algo más empinado: el estribo queda a unos 6 m, como el real
 });
 function bridgeZ(b, s) { const u = clamp(Math.min(s, b.L - s) / b.R, 0, 1); return b.deckPx * u * u * (3 - 2 * u); }
 function bridgePoint(b, s) {
@@ -2727,11 +2733,11 @@ function tryEnterExit() {
 function updatePlayer(dt) {
   if (player.dead) { player.deadT -= dt; if (player.deadT <= 0) respawn(); return; }
   const L = down('ArrowLeft', 'KeyA'), R = down('ArrowRight', 'KeyD'), U = down('ArrowUp', 'KeyW'), D = down('ArrowDown', 'KeyS');
-  if (player.para) { const S = STICK.on ? STICK : null; window.AVION.caer(dt, S ? S.x : (R ? 1 : 0) - (L ? 1 : 0), S ? S.y : (D ? 1 : 0) - (U ? 1 : 0)); return; }
+  if (player.para) { const S = STICK.on ? STICK : null; window.AVION.caer(dt, ...alMundo(S ? S.x : (R ? 1 : 0) - (L ? 1 : 0), S ? S.y : (D ? 1 : 0) - (U ? 1 : 0))); return; }
   if (hit('Enter', 'KeyF', 'NumpadEnter')) tryEnterExit();
   // joystick táctil (touch.js): se va hacia donde apunta el stick, en vez de girar como tanque
   const S = STICK.on && Math.hypot(STICK.x, STICK.y) > 0.3 ? STICK : null;
-  const sDiff = S ? (d => Math.atan2(Math.sin(d), Math.cos(d)))(Math.atan2(S.y, S.x) - (player.car ? player.car.a : player.a)) : 0;
+  const sDiff = S ? (d => Math.atan2(Math.sin(d), Math.cos(d)))(Math.atan2(S.y, S.x) + cam.giro - (player.car ? player.car.a : player.a)) : 0;
   if (player.car) {
     const c = player.car;
     if (hit('KeyB')) { sfx.blip(392, 0.28, 0.12); sfx.blip(494, 0.28, 0.1); for (const o of NEARC) if (o.mode === 'ai' && dist2(o.x, o.y, c.x, c.y) < 90 * 90) o.stuck += 1; for (const p of peds) if (!p.dead && !p.cop && dist2(p.x, p.y, c.x + Math.cos(c.a) * 40, c.y + Math.sin(c.a) * 40) < 45 * 45) scare(p, c.x, c.y, 1.6); for (const f of HOOKS.horn) f(c); }
@@ -2754,7 +2760,7 @@ function updatePlayer(dt) {
   if (down('Space', 'KeyJ', 'KeyZ')) fire();
   let mxv = S ? S.x : (R ? 1 : 0) - (L ? 1 : 0), myv = S ? S.y : (D ? 1 : 0) - (U ? 1 : 0); const ml = Math.hypot(mxv, myv);
   const run = down('ShiftLeft', 'ShiftRight') || S && ml > 0.92, aiming = down('Space', 'KeyJ', 'KeyZ');
-  if (ml > 0) { mxv /= ml; myv /= ml; }
+  if (ml > 0) [mxv, myv] = alMundo(mxv / ml, myv / ml); // se camina hacia donde se ve en la pantalla
   const spd = ml > 0 ? (run && !aiming ? 86 : 52) * (S ? Math.min(1, ml) : 1) : 0;
   const tgt = aiming ? aimTarget(ml > 0 ? Math.atan2(myv, mxv) : player.a) : null;
   const wantA = tgt ? Math.atan2(tgt.y - player.y, tgt.x - player.x) : ml > 0 ? Math.atan2(myv, mxv) : player.a;
@@ -2880,8 +2886,11 @@ function drawMini() {
   const S = 120, tx = player.x / TS, ty = player.y / TS, g = mctx;
   if (mini.width !== S * MSC) { mini.width = mini.height = S * MSC; }
   g.setTransform(MSC, 0, 0, MSC, 0, 0); g.imageSmoothingEnabled = false;
-  g.fillStyle = '#2a5aa8'; g.fillRect(0, 0, S, S); miniAt(tx, ty); g.drawImage(miniImg, S / 2 - tx + miniX, S / 2 - ty + miniY);
-  const at = (x, y) => [x / TS - tx + S / 2, y / TS - ty + S / 2], inn = p => p[0] > -3 && p[1] > -3 && p[0] < S + 3 && p[1] < S + 3;
+  g.fillStyle = '#2a5aa8'; g.fillRect(0, 0, S, S); miniAt(tx, ty);
+  // gira con la cámara: arriba en el minimapa es arriba en la pantalla
+  const cg = Math.cos(cam.giro), sg = Math.sin(cam.giro);
+  g.save(); g.translate(S / 2, S / 2); g.rotate(-cam.giro); g.drawImage(miniImg, miniX - tx, miniY - ty); g.restore();
+  const at = (x, y) => { const dx = x / TS - tx, dy = y / TS - ty; return [dx * cg + dy * sg + S / 2, dy * cg - dx * sg + S / 2]; }, inn = p => p[0] > -3 && p[1] > -3 && p[0] < S + 3 && p[1] < S + 3;
   g.fillStyle = '#f0e8c8'; for (const c of NEARC) if (c.mode === 'ai') { const p = at(c.x, c.y); if (inn(p)) g.fillRect(p[0] - 0.75, p[1] - 0.75, 1.5, 1.5); }
   const blink = (performance.now() / 250 | 0) % 2;
   g.font = '700 6px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -2896,7 +2905,7 @@ function drawMini() {
     if (k > 1) { x = S / 2 + (x - S / 2) / k; y = S / 2 + (y - S / 2) / k; }
     g.fillStyle = '#10131c'; g.fillRect(x - 3.2, y - 3.2, 6.4, 6.4); g.fillStyle = blink && k > 1 ? '#fff' : (m.color || '#ffd030'); g.fillRect(x - 2.4, y - 2.4, 4.8, 4.8);
   }
-  const a = player.car ? player.car.a : player.a; // flecha del jugador
+  const a = (player.car ? player.car.a : player.a) - cam.giro; // flecha del jugador
   g.save(); g.translate(S / 2, S / 2); g.rotate(a); g.fillStyle = '#10131c'; g.beginPath(); g.moveTo(5.4, 0); g.lineTo(-4, 4); g.lineTo(-2, 0); g.lineTo(-4, -4); g.fill();
   g.fillStyle = '#ff4060'; g.beginPath(); g.moveTo(4, 0); g.lineTo(-2.8, 2.8); g.lineTo(-1.2, 0); g.lineTo(-2.8, -2.8); g.fill(); g.restore();
 }
@@ -3010,12 +3019,14 @@ function drawFX(ox, oy, bw, bh, clear) {
   const bob = (performance.now() / 300 | 0) % 2;
   for (const pk of pickups) {
     if (pk.respawn > 0 || !vis(pk.x, pk.y)) continue;
-    const x = Math.round(pk.x - ox) - 5, y = Math.round(pk.y - oy) - 5 - bob;
+    bctx.save(); bctx.translate(Math.round(pk.x - ox), Math.round(pk.y - oy)); bctx.rotate(cam.giro); // siempre derecho en pantalla
+    const x = -5, y = -5 - bob;
     bctx.fillStyle = 'rgba(0,0,0,0.35)'; bctx.fillRect(x + 2, y + 2 + bob, 10, 10);
     bctx.fillStyle = '#1a1a1a'; bctx.fillRect(x, y, 10, 10);
     bctx.fillStyle = pk.type.col; bctx.fillRect(x + 1, y + 1, 8, 8);
     bctx.fillStyle = '#fff';
     for (let i = 0; i < 15; i++) if (pk.type.glyph[i] === '1') bctx.fillRect(x + 4 + (i % GLYPH_W) - 1, y + 3 + Math.floor(i / GLYPH_W) - 1, 1, 1);
+    bctx.restore();
   }
   const flash = (frameNo >> 3) & 1;
   for (const c of cars) {
@@ -3044,8 +3055,8 @@ function drawFX(ox, oy, bw, bh, clear) {
   // indicador del jugador cuando está en auto (flechita parpadeante tipo arcade)
   if (player.car && !player.car.fly && (frameNo >> 4) % 2) {
     bctx.fillStyle = '#f0c030';
-    const x = Math.round(player.car.x - ox), y = Math.round(player.car.y - oy) - 20;
-    bctx.fillRect(x - 2, y, 5, 1); bctx.fillRect(x - 1, y + 1, 3, 1); bctx.fillRect(x, y + 2, 1, 1);
+    bctx.save(); bctx.translate(Math.round(player.car.x - ox), Math.round(player.car.y - oy)); bctx.rotate(cam.giro);
+    bctx.fillRect(-2, -20, 5, 1); bctx.fillRect(-1, -19, 3, 1); bctx.fillRect(0, -18, 1, 1); bctx.restore();
   }
 }
 

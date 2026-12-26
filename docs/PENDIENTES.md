@@ -138,3 +138,51 @@ Pool: efecto (↑ ↓ o la bola del costado), bola en mano después de una falta
 En el celular los controles quedaban tapados por todas las escenas 3D; ahora se ven y cada escena puede elegir sus botones.
 
 Falta: que el mapa llegue al cementerio y al Centenario para encontrar esas dos en la calle, y probar en un celular real.
+
+## Plaza 25 de Mayo y Teatro Vera (26/12/2026)
+
+Hecho en `plazas.js` con las 15 fotos de Lau. De paso: el altar del Gauchito Gil se ubicaba en el promedio de todas las banderas
+del mapa, así que la de la Escuela Nacional lo corría; ahora solo cuenta las rojas.
+
+A confirmar: el frente del Teatro Vera, la Casa de Gobierno y la Escuela Sarmiento miran al oeste o al este, y la cámara del juego
+mira desde el sur, así que se ven de costado. El convento de al lado de La Merced y la Legislatura están hechos solo con la toma aérea.
+
+## Bajada del puente y Rotonda Poncho Verde (26/12/2026)
+
+Sobre las fotos de Lau:
+- **entradas.js** arma la rotonda (proa de piedra con el relieve, el fundador y la columna, cruz del escudo, gradas) y viste la
+  bajada del puente: murales (dibujos propios), torres de luz, carteles verdes y la estatua del General Alvear en el cantero de
+  la Costanera (es Alvear, no Belgrano). Se cuelga de `PLAZAS.ground` y `PLAZAS.build3d`, sin tocar el motor.
+- **puente.js** deja en `PUENTE3D.murales` los muros y columnas que se pintan. El estribo está a 150 m del final del tablero.
+- El puente real sigue en rampas con terraplén hasta Av. 3 de Abril; en el juego la bajada termina antes y esas calles son planas.
+
+## Centro: Junín, Poder Judicial y Museo de Arte Contemporáneo
+
+Hecho en `centro.js` con las fotos de Lau. Falta: probarlo en un celular real, y ajustar la medianera oeste del museo y el fondo
+del Poder Judicial si aparecen fotos de esos lados.
+
+## Plazas Cabral, Libertad y de la Cruz (26/12/2026)
+
+Hecho en `plazas_centro.js` con las 21 fotos de Lau: las tres plazas, la Catedral, la Escuela N° 1 Belgrano, la vieja Estación y el
+templo de la Cruz de los Milagros. Los cuatro frentes miran al norte, hacia su plaza.
+
+A confirmar con Lau:
+- Plaza de la Cruz: a quién representa la estatua del pedestal rojo y dónde está hoy. Se puso al este de la cruz de piedra, en el cruce de senderos.
+- El escenario rojo con almenas está ubicado por la toma aérea (sobre Buenos Aires); no se ve con claridad entre los árboles.
+- Plaza Cabral: en la toma aérea el jardín del este estaba en obra; se dibujó terminado, con césped y senderos.
+
+## Girar la cámara (26/12/2026)
+
+Hecho en `camara.js`, que mueve `cam.giro` (0 = mira desde el sur, crece en sentido horario) y `cam.tilt`. Arrastrar con el mouse o el dedo
+gira e inclina; X / C giran; V o la brújula vuelven a la vista normal. Caminar, el joystick y el minimapa acompañan el giro.
+- Lo que tenga que quedar de cara a la cámara en `render3d.js` usa `qCam` (de frente) o `qParado` (vertical), no un ángulo fijo.
+- Los edificios ahora se ven por los cuatro lados: al modelar uno, no dejar sin terminar el norte ni los costados.
+- Las casas comunes tenían lisas muchas paredes al norte y al oeste (la muestra caía en su propio tile): ya llevan ventanas y toldos.
+
+Falta: probarlo en un celular real.
+
+## Unión de todos los lugares (26/12/2026)
+
+- `Z.build3d` de cada archivo de plazas tiene que devolver **la misma lista** que recibe, no una copia: `PLAZAS.util.nueva()` sigue sumando
+  mallas en la original y, si se copia, los volúmenes desaparecen sin ningún error en consola.
+- Los frentes dibujados (`lienzo`) van al 60 % de tamaño en celulares, y la máscara de noche a la mitad, para no gastar tanta memoria.
