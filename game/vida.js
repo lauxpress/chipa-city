@@ -152,11 +152,11 @@
     }
     const PREMIOS = { 10: ['uzi', 120, 'Una vecina te deja una UZI "que encontró el marido".'], 20: ['escopeta', 40, 'Te ganaste la escopeta del abuelo.'], 30: [null, 0, 'Ya sos baqueano. Quedan diez.'], 40: [null, 0, 'Los cuarenta. Corrientes no tiene secretos para vos. ¡SAPUCAAAY!'] };
     // vendedoras de chipá en las plazas
-    const VENDE_O = { shirt: '#f4f4f0', pants: '#7a4a8a', skin: '#c89a70', hair: '#2a1a10' };
+    const VENDE_O = i => ({ shirt: ['#f4f4f0', '#e8a0b8', '#a8d0e0', '#f0d890'][i % 4], pants: ['#7a4a8a', '#3a6a5a', '#8a3a3a', '#3a4a7a', '#a86a2a'][i % 5], skin: ['#c89a70', '#a87850', '#e0b088'][i % 3], hair: ['#2a1a10', '#d8d8d8', '#5a3a20'][i % 3], figura: 'f', cuerpo: ['bajo', 'medio', 'grande', 'medio'][i % 4], arriba: 'delantal', tela2: '#f2f2ee', abajo: 'pollera', largo: 3, pelo: ['rodete', 'trenzas', 'rulos', 'melena'][i % 4], gorro: i % 2 ? 'panuelo' : undefined, colGorro: ['#c83a3a', '#f0c030', '#3a7ac8'][i % 3], aros: '#f0c030' });
     const VENDEDORAS = [];
     for (const n of ['Plaza 25 de Mayo', 'Plaza Cabral', 'Plaza La Cruz', 'Plaza Torrent', 'Parque Mitre', 'Parque Cambá Cuá', 'Plaza Libertad', 'Paseo Arazaty', 'Plaza Juan Torres de Vera y Aragón', 'Plaza Independencia', 'Plaza España', 'Plaza Sofía Bravo']) {
       const q = placeXY(n), w = q && nearWalk(q[0] + 30, q[1] + 20, 16); if (!w) continue;
-      VENDEDORAS.push({ x: w[0], y: w[1], vx: 0, vy: 0, z: 0, a: Math.PI / 2, dead: true, stand: true, canasto: true, vida: true, anim: 0, state: 'walk', t: 1e9, flee: 0, fx: 0, fy: 0, spr: C.pedSprites(VENDE_O), sayT: rand(2, 8) });
+      VENDEDORAS.push({ x: w[0], y: w[1], vx: 0, vy: 0, z: 0, a: Math.PI / 2, dead: true, stand: true, canasto: true, vida: true, anim: 0, state: 'walk', t: 1e9, flee: 0, fx: 0, fy: 0, spr: C.pedSprites(VENDE_O(VENDEDORAS.length)), sayT: rand(2, 8) });
     }
     const PREGON = ['¡Chipá, chipá calentito!', '¡Chipaaaa!', '¡A cincuenta el chipá, mi rey!', '¡Recién salido, che!', '¡Chipá so\'o también tengo!'];
     function objetos() {
@@ -264,8 +264,8 @@
     function startJob() {
       if (busy()) { C.showMsg('TERMINÁ LA MISIÓN PRIMERO', 2); return; }
       const c = P.car; if (!c) { C.showMsg('SUBITE A UN AUTO (REMÍS) O A UNA MOTO (REPARTO)', 3); return; }
-      if (c.type === 'police' || c.type === 'bus') { C.showMsg('CON ESTE NO, CHAMIGO', 2); return; }
-      if (c.type === 'moto') {
+      const f = C.VTYPE[c.type] || {}; if (c.cop || c.agua || c.fly || c.type === 'police' || c.type === 'bus' || f.masa > 2.2) { C.showMsg('CON ESTE NO, CHAMIGO', 2); return; }
+      if (f.moto) {
         job = { kind: 'reparto', left: 5, total: 5, t: 0, pay: 0 }; nextDrop();
         card('CHANGA', 'Reparto de chipá', 'Cinco pedidos. Cuanto más rápido, más propina. <b style="display:inline;font-size:14px">T</b> para dejar.', 5);
       } else {
@@ -415,7 +415,7 @@
     // aviso al pasar por un taller o una picada
     let avisoT = 0;
     function avisos(dt) {
-      avisoT -= dt; if (avisoT <= 0 && !P.car && !busy() && !job && !C.wantedLevel()) { const p = PUERTAS.find(p => d2(P.x, P.y, p.x, p.y) < ((p.r || 34) + 10) ** 2); if (p) { avisoT = 6; C.showMsg('ENTER: ' + p.name, 2.4); } }
+      avisoT -= dt; if (avisoT <= 0 && !P.car && !P.bus && !busy() && !job && !C.wantedLevel()) { const p = PUERTAS.find(p => d2(P.x, P.y, p.x, p.y) < ((p.r || 34) + 10) ** 2); if (p) { avisoT = 6; C.showMsg('ENTER: ' + p.name, 2.4); } }
       if (avisoT > 0 || job || race || busy() || !P.car || Math.hypot(P.car.vx, P.car.vy) > 90) return;
       const t = cercaDe(TALLERES, 60), p = cercaDe(PICADAS, 70);
       if (t && (P.car.hp < 97 || C.wantedLevel())) { avisoT = 6; C.showMsg('ENTER: TALLER · $' + (60 + Math.round((100 - P.car.hp) * 1.2) + C.wantedLevel() * 90), 2.4); }

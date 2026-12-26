@@ -203,6 +203,19 @@
   }), { repeat: false, mips: false });
   U.person = (o = {}) => {
     const g = new T.Group();
+    if (window.GENTE) { // el mismo modelo que en la ciudad (gente.js), con una malla por hueso
+      o = window.GENTE.normal(o); const R = window.GENTE.geometrias(o), mt = U.mat({ color: '#ffffff', rough: 0.95, vc: true }), ex = o.extras || [];
+      const malla = (k, x, y, padre) => { const h = new T.Group(); h.position.set(x, y, 0); padre.add(h); const b = new T.Mesh(R[k], mt); b.castShadow = b.receiveShadow = true; h.add(b); return h; };
+      const legL = malla('legL', -0.13, 0.9, g), legR = malla('legR', 0.13, 0.9, g), torso = malla('torso', 0, 0.9, g), armL = malla('armL', -R.by, 0.6, torso), armR = malla('armR', R.by, 0.6, torso);
+      const head = new T.Group(); head.position.y = 0.66; torso.add(head);
+      const skin = U.mat({ color: o.skin || '#d8a878', rough: 0.95 }), cara = U.mat({ map: U.faceTex({ skin: o.skin, hair: o.hair, eyes: o.ojos, beard: false, mustache: ex.includes('bigote') }), rough: 0.95 });
+      const hb = new T.Mesh(new T.BoxGeometry(0.36, 0.38, 0.36), [skin, skin, skin, skin, cara, skin]); hb.position.y = 0.195; hb.castShadow = true; head.add(hb);
+      const pelo = new T.Mesh(R.head, mt); pelo.castShadow = true; head.add(pelo); head.scale.setScalar(R.cab);
+      if (R.pose.a1 !== undefined) armR.rotation.x = R.pose.a1; if (R.pose.a2 !== undefined) armL.rotation.x = R.pose.a2;
+      if (R.alto < 0.9) g.scale.setScalar(R.alto); // chicos y petisos; los altos quedan a escala de la escena
+      g.userData = { legL, legR, armL, armR, torso, head, phase: Math.random() * 6 };
+      return g;
+    }
     const M = c => U.mat({ color: c, rough: 0.95 });
     const skin = M(o.skin || '#d8a878'), shirt = M(o.shirt || '#30c0e8'), pants = M(o.pants || '#2a3a6a'), hair = M(o.hair || '#1a1a1a'), shoes = M(o.shoes || '#2a201a');
     const box = (w, h, d, m, x, y, z, parent) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; (parent || g).add(b); return b; };
@@ -226,6 +239,8 @@
     g.userData = { legL, legR, armL, armR, torso, head, phase: 0 };
     return g;
   };
+  // quien juega: el personaje elegido en el menú, o la ropa propia de la escena
+  U.jugador = def => U.person(window.GENTE ? window.GENTE.enEscena(def) : def);
   // anima caminata: speed en m/s
   U.animPerson = (p, speed, dt) => {
     const d = p.userData; d.phase += dt * (2 + speed * 3.2);

@@ -208,7 +208,7 @@ ChipaScenes.register('santuario', {
     const spotOf = o => SPOTS.find(s => s.re.test(o.lugar || '')) || SPOTS[0];
 
     // ============================================================ jugador
-    const pl = U.person({ shirt: '#e0c070', pants: '#3a4a6a', hair: '#2a1a10', skin: '#d8a070' });
+    const pl = U.jugador({ shirt: '#e0c070', pants: '#3a4a6a', hair: '#2a1a10', skin: '#d8a070' });
     pl.traverse(o => { if (o.isMesh) o.castShadow = true; });
     pl.position.set(0.4, 0, 4.2); pl.rotation.y = Math.PI; st.scene.add(pl);
     const coll = new U.Collider(null, 1);

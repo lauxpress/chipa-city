@@ -54,7 +54,7 @@ ChipaScenes.register('cementerio', {
     const L = { cd: 3, carga: 0, tipo: 0, aturd: 0 };
 
     // ============================================================ jugador, estado y textos
-    const pl = U.person({ shirt: '#30c0e8', pants: '#2a3a6a' }); pl.position.set(0, 0, 15.4); pl.rotation.y = Math.PI; scene.add(pl); const linterna = new T.PointLight(C('#ffd8a0'), 0.8, 6, 1.5); scene.add(linterna);
+    const pl = U.jugador({ shirt: '#30c0e8', pants: '#2a3a6a' }); pl.position.set(0, 0, 15.4); pl.rotation.y = Math.PI; scene.add(pl); const linterna = new T.PointLight(C('#ffd8a0'), 0.8, 6, 1.5); scene.add(linterna);
     const ctl = st.thirdPerson({ obj: pl, collider: col, radius: 0.28, speed: 3.5, run: 1.45, dist: 11.5, pitch: 0.82, lookH: 0.8, bounds: [-21.4, -17.4, 21.4, 17.4] });
     const S = { fase: 'ir', vidas: 3, inv: 0, n: 0, fin: 0, golpes: 0 };
     const hud = () => st.status('CINTAS ' + [0, 1, 2].map(i => `<span style="color:${i < S.vidas ? '#ff4a3a' : '#555'}">▮</span>`).join(' ') + '<br>VELAS ' + VEL.map(v => `<span style="color:${v.on ? '#555' : v.c}">●</span>`).join(' ')); const obj = t => st.objective('<b>La Luz Mala</b><br>' + t); hud(); obj('Seguí los tambores hasta la ronda');

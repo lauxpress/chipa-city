@@ -168,7 +168,7 @@
   function gente() {
     const C = window.Chipa; if (!C || !C.pedSprites) return;
     const PIEL = ['#c98a5c', '#a0673e', '#e0b088', '#8a5a3a'], PELO = ['#1a1410', '#3a2a20', '#4a3020'], centro = px(C1), cerca2 = 900 * 900, u = [Math.cos(GIRO), Math.sin(GIRO)], mundo = (o, s, t) => { const q = px(o); return [q[0] + u[0] * s - u[1] * t, q[1] + u[1] * s + u[0] * t]; };
-    const jugador = (i, camiseta, short) => ({ x: 0, y: 0, vx: 0, vy: 0, z: 0, a: 0, dead: true, stand: true, camina: true, vida: true, anim: 0, state: 'walk', t: 1e9, flee: 0, fx: 0, fy: 0, spr: C.pedSprites({ shirt: camiseta, pants: short, skin: PIEL[i % 4], hair: PELO[i % 3] }) });
+    const jugador = (i, camiseta, short) => ({ x: 0, y: 0, vx: 0, vy: 0, z: 0, a: 0, dead: true, stand: true, camina: true, vida: true, anim: 0, state: 'walk', t: 1e9, flee: 0, fx: 0, fy: 0, spr: C.pedSprites({ shirt: camiseta, pants: short, skin: PIEL[i % 4], hair: PELO[i % 3], abajo: 'short', medias: camiseta, cuerpo: ['flaco', 'medio', 'grande', 'medio', 'alto'][i % 5], pelo: ['corto', 'rulos', 'rapado', 'cresta', 'afro'][(i * 3 + (camiseta === '#d8402f')) % 5], zapatos: ['#f0e040', '#1a1a1a', '#ff6a3a'][i % 3] }) });
     const LL = CL * TS - 12, WW = CW * TS - 7, BASE = [[-0.9, 0], [-0.5, -0.45], [-0.45, 0.5], [0.05, -0.3], [0.3, 0.35]];
     const eq = []; for (const m of [1, -1]) BASE.forEach(([s, t], i) => eq.push({ p: jugador(i + (m < 0 ? 2 : 0), i ? (m > 0 ? '#e8e8e0' : '#d8402f') : '#e8b526', m > 0 ? '#1f3a78' : '#22242a'), m, i, hs: s * m, ht: t * m, s: s * m * LL, t: t * m * WW, enfria: 0 }));
     const pen = [jugador(1, '#30b050', '#22242a'), jugador(3, '#2a7ad0', '#e8e8e0'), jugador(0, '#f08a30', '#22242a'), jugador(2, '#8040b0', '#e8e8e0')];

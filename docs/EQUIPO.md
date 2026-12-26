@@ -5,13 +5,16 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 ## El juego hoy
 
 - Estilo GTA 1/2 sobre el mapa real de Corrientes (OSM + Microsoft + Google Open Buildings), dibujado en 3D de bloques con la cámara inclinada 31° desde el sur. Corre en el navegador sin build ni dependencias externas (Three.js r149 está en `game/vendor/three.min.js`).
-- Autos, motos, colectivos, policía y peatones son cubos de un solo `InstancedMesh` (no sprites).
+- Los vehículos son mallas de baja poligonal, una `InstancedMesh` por tipo (`game/vehiculos.js`). Los colectivos tienen modelo propio (`game/colectivos.js`) y la gente también (`game/gente.js`).
 - `game/map.js` — datos generados por `tools/build_map.py` (`window.MAPDATA`: tiles RLE, red vial, edificios, props, puentes, recorridos de colectivos).
 - `game/game.js` — lógica (IIFE): tiles de 2,25 m = 12 px (`TS = 12`, 5,33 px por metro en horizontal), autos, peatones, policía, armas, HUD, minimapa, chunks de piso dibujados en canvas 2D.
 - `game/render3d.js` — render 3D con Three.js (cámara perspectiva inclinada 31° desde el sur, FOV 32): piso = canvases de chunk como textura, edificios extruidos, landmarks, puente, faroles, props. Escala vertical: `FLOOR = 10` px por 3 m (`MPX = 10/3` px por metro en altura).
 - `game/vida.js` — vida de ciudad: reloj (un día = 24 min) con siesta y noche, 28 lugares con historia, 40 chipás de oro, vendedoras de chipá, changas libres (T) y cuaderno (G). Se carga después de game.js y usa solo `window.Chipa`.
 - `game/zonas.js` — lo que se arma con datos del mapa: medias sombras, pista y plataforma del aeropuerto, tribunas y portales del corsódromo. `ZONAS.ocupa(x, y)` dice dónde no crecen árboles.
 - `game/terraza.js` — terraza y escalera del Paseo del Puerto. `TERRAZA.nivel(e)` da la altura de quien anda a pie (`e.arriba`). Ojo al poner a alguien de una misión: `snapWalk` mira el tile, no si hay un edificio encima.
+- `game/puerto.js` — puerto comercial y astillero (contenedores, grúa, galpones, barcos). `J(u, v)` pasa píxeles de la satelital a tiles; suma el Pasaje Mantilla a la red vial (en las aristas, 3 es doble mano y 1 mano única). Los cascos frenan (`L.walls`), también a quien ande en lancha.
+- `game/piletas.js` — piletas flotantes de Regatas, caminables: suma su `nivel` al de `TERRAZA`. `game/ioscor.js` — base y torres del IOSCor.
+- `game/kit3d.js` — herramientas para modelar a mano (`KIT3D(A)`: caños, cajas, barandas, cascos de barco, láminas pintadas con luces de noche).
 - `game/avion.js` — aviones (`C.cars` con `c.fly`): física, paracaídas, vuelo de bautismo. `game/corsos.js` — público, comparsas, batucada y baile (`player.baile`).
 - `game/landmarks.js` — fichas de edificios emblemáticos (por nombre de OSM o puestos a mano en build_map.py).
 - `game/index.html` — canvases `#screen` (2D) y `#screen3d` (WebGL), HUD en DOM, título.
@@ -35,7 +38,7 @@ Se crea al final de game.js (evento `chipa-ready`). Los módulos nuevos se carga
 | `graph` | red vial: `nx, ny` (nodos en px), `ea, eb, ef, edx, edy, elen, out, DRIVE_EDGES` (aristas) |
 | `tileAt, tileAtPx, solidPx, SOLID, T` | tiles |
 | `makeCar(x, y, a, {type, color, spr, mode, npc})`, `makePed`, `killPed`, `explode`, `damageCar`, `crime(n)`, `wantedLevel()`, `clearPolice()`, `showMsg(text, secs, big)`, `sfx`, `respawn` | acciones |
-| `carSprite, busSprite, sportSprite, motoSprite, pedSprites, randomOutfit` | sprites (canvas) |
+| `carSprite, busSprite, pedSprites, randomOutfit` | sprites (canvas) |
 | `nearestDriveEdge, nearestNode, findPath(sx,sy,tx,ty), streetName(x,y), lanePoint, laneInfo` | navegación |
 | `ll2px(lat, lon)` → `[x, y]`, `px2ll(x, y)`, `metersToPx(m)` | coordenadas |
 | `isDown(...codes)`, `wasHit(...codes)` | teclado (KeyboardEvent.code) |
@@ -46,11 +49,13 @@ Vehículos nuevos: agregá la entrada a `Chipa.VTYPE` (`{w, l, maxv, acc, grip}`
 
 ### Convenciones nuevas del render
 
+- **La gente la dibuja `game/gente.js`** (`window.GENTE`). Un aspecto (`look`) es `{ skin, hair, shirt, pants }` más lo que se quiera: `cuerpo`, `figura`, `pelo`, `arriba`, `abajo`, `gorro`, `extras`… (la lista está al principio del archivo). El mismo aspecto sirve en la ciudad, en las escenas (`U.person`; para quien juega, `U.jugador(ropaDeLaEscena)`) y en los retratos (`GENTE.foto`). Vecinos al azar: `GENTE.TIPOS` y las mezclas por zona y hora en `MEZCLA`. Personajes jugables: `GENTE.JUGADORES`. Policías a pie: `GENTE.policia(rol)`.
+- `p.aro = color` le dibuja a un peatón el aro giratorio y el signo de quien da una misión.
 - Un peatón se dibuja como muñeco 3D si su `spr` tiene el campo `o` (colores: `shirt`, `pants`, `skin`, `hair`) y no tiene `mission: true`.
 - Los peatones con `mission: true` se dibujan como cartelito parado, mirando a la cámara.
 - `stand: true` en un peatón `dead` lo dibuja de pie (así están hechas las vendedoras de chipá).
 - `canasto: true` le agrega un canasto al peatón.
-- Un auto creado con `makeCar(..., {spr})` queda con `custom: true` y se dibuja como camión genérico con su sprite en el techo, salvo los tipos conocidos (sedan, pickup, police, sport, zcar, moto, bus, remis).
+- Un vehículo nuevo se registra con `VEHICULOS.tipo(id, ficha, modelo)` (ver la cabecera de `game/vehiculos.js`) y se crea con `makeCar(..., {type: id})`. Con `c.agua = true` navega (`game/lanchas.js`). Con `{spr}` propio queda `custom: true` y el taller no lo pinta.
 - `R3.setDay(h)` cambia la luz según la hora (0 a 24). Lo llama `vida.js`.
 
 ## Reparto de archivos (para no pisarnos)

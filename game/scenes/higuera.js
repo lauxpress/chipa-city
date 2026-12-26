@@ -311,7 +311,7 @@ ChipaScenes.register('higuera', {
     }
 
     // ============================================================ jugador
-    const pl = U.person({ shirt: '#e0c070', pants: '#3a4a6a', hair: '#2a1a10', skin: '#d8a070' });
+    const pl = U.jugador({ shirt: '#e0c070', pants: '#3a4a6a', hair: '#2a1a10', skin: '#d8a070' });
     pl.traverse(o => { if (o.isMesh) o.castShadow = true; });
     const lantern = new T.Group();
     { const fr = U.mat({ color: 0x2a2420, metal: 0.6, rough: 0.5 });

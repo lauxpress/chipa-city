@@ -21,6 +21,8 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | Espacio | disparar (a pie) · freno de mano (en auto) |
 | Q / E | cambiar arma |
 | T | changa: en auto, remís · en moto, reparto de chipá |
+| ENTER en una parada | elige qué línea esperar; con el colectivo frenado, del lado de la puerta, paga el boleto ($20) y sube de pasajero. Del lado del chofer lo robás |
+| Arriba del colectivo | ENTER toca el timbre (bajás en la próxima parada, o ahí mismo si está frenado); ESPACIO adelanta el viaje |
 | ENTER (a pie, junto a una vendedora) | comprar chipá ($50, cura) |
 | G | cuaderno de la ciudad |
 | En un avión | ↑ acelera, ↓ frena, ← → dobla, ESPACIO sube, SHIFT baja; ENTER en el aire salta en paracaídas |
@@ -34,6 +36,8 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | R | radio del auto: cambiar de tema o apagarla |
 | ESC / P | menú: minijuegos, opciones, guardar y cargar la partida |
 | H | ayuda |
+
+**Con quién jugás:** en el menú (ESC), *Personaje* deja elegir entre diez. Cambia el aspecto, no las reglas, y queda guardado.
 
 **En el celular:** aparecen un joystick (apoyá el pulgar en la mitad izquierda) y botones a la derecha que cambian según
 dónde estés (ciudad, escena 3D o fútbol). El botón 🎮 los prende y apaga; la primera vez que los prendés pasa a pantalla
@@ -61,24 +65,50 @@ Milagros, las cuevas bajo el gomero del Parque Mitre, el santuario del Gauchito 
 de Gobierno y una oficina con tablero eléctrico. Y hay un partido de fútbol en la cancha de Huracán
 (ESPACIO/J patea, X/K pasa, C barre, Q cambia de jugador). Los personajes políticos son inventados.
 
+## Armas y destrucción
+
+Pistola, uzi, escopeta, fusil, granadas, molotov y lanzamisiles: se juntan en las cajas de la calle y se cambian con Q / E. Los datos
+están en `WEAPONS` (`game/game.js`); lo que vuela y explota, en `game/armas.js`.
+
+Hay once tanques de agua que se rompen con física (`game/destruccion.js`, sobre el motor cannon-es, licencia MIT, incluido en
+`game/vendor/`): el de La Unidad, que existe, y diez de chapa en lugares inventados. En la vereda más cómoda cerca de cada uno hay un
+lanzamisiles. Cada tanque está armado con las mismas piezas en las que se parte; el motor corre solo mientras hay escombros, que se van a
+los 45 segundos, y el tanque vuelve a estar en pie cuando te alejás. Para sumar otro objeto rompible: un modelo en `MODELOS` y una
+línea en `SITIOS`. No funciona en el modo plano (`#2d`).
+
 ## Policía
 
-Cada delito suma "calor" y prende estrellas (hasta 5):
+Cada delito suma "calor" y prende estrellas (hasta 5, a 1, 4, 9, 16 y 25 de calor), pero ahora importa quién te ve y qué hiciste:
 
-| Delito | Calor |
+| Delito | Calor | Hasta |
+|---|---|---|
+| Voltear una columna | +0.35 | ★ |
+| Robar un auto con conductor | +0.5 | ★★ |
+| Chocar un patrullero a propósito | +0.4 a +1 | ★★ |
+| Matar un peatón (más si son varios seguidos) | +1 | ★★★ |
+| Hacer explotar un auto | +1.5 | ★★★★ |
+| Tirotear un patrullero o robarlo | +0.4 · +2 a +3 | ★★★★ |
+| Matar a un policía | +3 | ★★★★★ |
+| Volar un patrullero | +4 | ★★★★★ |
+
+- **Testigos:** si no hay nadie cerca, un robo o una muerte no suman. Si alguien te ve, llama al 911 (aparece el cartelito) y la
+  estrella se prende a los pocos segundos, salvo que el testigo no llegue a llamar. Con un policía mirando es al instante.
+- **De a una:** las estrellas suben de a una, con unos segundos en el medio. Escaparse también suma, hasta tres.
+- **Te buscan donde te vieron:** si te pierden de vista van al último lugar donde te vieron (la zona que titila en el minimapa) y
+  rastrillan alrededor. La última estrella se va vaciando: tarda de 6 segundos con una a 11 con cinco, menos si saliste
+  de la zona o cambiaste de auto sin que te vean, y mucho más si te quedás ahí. En un taller (T en el mapa) te los sacás de encima.
+
+| Nivel | Quién sale |
 |---|---|
-| Matar un peatón | +1 |
-| Robar un auto con conductor | +0.5 |
-| Hacer explotar un auto | +1.5 |
-| Robar un patrullero | +2 a +3 |
-| Matar a un policía | +3 |
-| Volar un patrullero | +4 |
+| ★ | un patrullero o una moto |
+| ★★ | dos patrulleros y una moto; los de a pie empiezan a tirar |
+| ★★★ | patrullero, camioneta, interceptor y controles que cortan la calle más adelante |
+| ★★★★ | camioneta, dos interceptores, el furgón de Infantería (cuatro con casco y chaleco) y el helicóptero |
+| ★★★★★ | interceptores, furgón, y Gendarmería con camioneta verde y dos blindados, además del helicóptero |
 
-Las estrellas se prenden a 1, 4, 9, 16 y 25 de calor.
-
-- **Patrulleros:** salen fuera de pantalla y te persiguen calculando la ruta (A*) por la red de calles real, sin respetar la mano. De cerca te encaran y te chocan. Hay 1, 2, 3, 5 o 7 según las estrellas, y cada vez son más rápidos.
-- **Policías a pie:** cuando el patrullero llega y estás quieto, se bajan dos. Desde 2 estrellas disparan. Si te alcanzan a pie o con el auto parado: **¡TE AGARRÓ LA CANA!** Perdés las armas y el 30% de la plata.
-- **Perderlos:** 6 segundos sin ningún policía cerca baja una estrella; en un taller (T en el mapa) te los sacás de encima.
+Cuando un móvil llega y estás quieto, se baja la dotación; si te escapás, vuelven a subirse y siguen. Al helicóptero se lo puede
+bajar a tiros, o esperar a que se quede sin nafta. Si te alcanzan a pie o con el auto parado: **¡TE AGARRÓ LA CANA!** Perdés las armas y parte de la plata.
+A veces pasa un patrullero de ronda entre el tránsito: ojo con lo que hacés adelante de él.
 
 ## Cosas para hacer en la ciudad
 
@@ -195,16 +225,29 @@ la obra al norte y el **Complejo Costa Sur**, con dos canchitas de fútbol 5 que
 
 ## Tránsito
 
-- **Colectivos** rojos y blancos (un diseño por línea, con número y ramal en el techo) que recorren las líneas
-  104, 105, 108 y 109: los recorridos están en [`data/colectivos.txt`](data/colectivos.txt) y `tools/routes.py` los
-  convierte en caminos sobre la red de calles (empareja nombres aunque estén abreviados). Paran cada tanto.
-- **Autos** comunes, camionetas, deportivos rápidos, **motos** y un deportivo negro con una Z en el techo (diseño
-  propio). Cada tipo tiene su velocidad, aceleración y agarre.
+- **Colectivos**: 28 ramales de las líneas 101 a 106, 108, 109 y 110, más el Aerobus, con ida y vuelta completas dentro del mapa. Los
+  recorridos están en [`data/colectivos.txt`](data/colectivos.txt) (trazas de la Municipalidad) y `tools/make_recorridos.py` los
+  convierte en caminos sobre la red de calles y escribe `game/recorridos.js`; hay que correrlo si cambian los recorridos o `map.js`.
+  `game/colectivos.js` tiene el modelo 3D, los colores de cada línea (101 a 106 según fotos de 2005 a 2016; 108, 109, 110 y Aerobus, inventados) y las paradas: poste
+  con cartel, refugio donde entra y gente esperando, que sube cuando frena el colectivo.
+  El viaje de pasajero está en el mismo archivo (`COLECTIVOS.viaje`): el jugador queda en `player.bus`, no en `player.car`, y el
+  colectivo lo sigue manejando el tráfico. Si en la parada no viene ninguno cerca, el más lejano de esa línea se acomoda unas cuadras antes.
+- **Vehículos** (`game/vehiculos.js`): sedán, chico, fitito, clásico de los setenta, rural, SUV, pickup, doble cabina, utilitario,
+  furgón, combi escolar, fletero, camión, deportivo, el negro con la Z, moto, motito, cuatri y remís, más los de las misiones
+  (recolector y camioneta de la DPEC). Cada uno tiene su velocidad, aceleración, agarre, peso y giro. Diseños propios, sin marcas.
 - La IA sigue el carril con "persecución pura" (apunta a un punto un poco más adelante), así no pega saltos.
 - **Tendidos de cables**: postes de madera con cables colgando a un costado de las calles y cruzándolas.
 
+## En el río
+
+`game/lanchas.js` suma lanchas, cruceros, canoas y motos de agua amarradas en los muelles, y botes de remo olímpico (single, doble,
+cuatro y ocho con timonel) en la bajada de Regatas. Se suben con ENTER desde el muelle o la orilla, y para bajar hay que
+arrimarse a la costa. Otras salen solas de los muelles, dan una vuelta por el río y vuelven. Al remar, el bote avanza con cada palada.
+
 ## Estructura
 
+- `game/vehiculos.js`: fichas y modelos 3D de los vehículos, con el kit para sumar otros (la cabecera explica cómo).
+- `game/lanchas.js`: embarcaciones, física del agua, amarras y recorridos.
 - `tools/fetch_osm.py`: descarga calles, edificios, plazas, río y puente.
 - `tools/fetch_buildings.py`: descarga las siluetas de edificios de Microsoft para el área.
 - `tools/build_map.py`: rasteriza todo a una grilla de tiles, más la red vial (con mano única/doble) para el tráfico.
@@ -212,6 +255,8 @@ la obra al norte y el **Complejo Costa Sur**, con dos canchitas de fútbol 5 que
 - `game/centro.js`: la Peatonal Junín (piso, locales con nombres inventados y mobiliario), el Poder Judicial y el Museo de Arte Contemporáneo.
 - `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`, `game/plazas_centro.js`, `game/vera-italia-mitre.js`, `game/entradas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano, las plazas, el Parque Mitre y la bajada del puente con la Rotonda Poncho Verde.
 - `game/distrito.js`: el boulevard detrás del Marriott, su estacionamiento y las canchitas de Costa Sur (el partido está en `game/futbol.js`, opción `canchita`).
+- `game/policia.js`: delitos, testigos, estrellas, unidades por nivel, controles y helicóptero.
+- `game/vehiculos_policia.js`: modelos de la moto, camioneta, interceptor, furgón, camioneta de Gendarmería, blindado y helicóptero.
 - `game/camara.js`: girar e inclinar la cámara.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 

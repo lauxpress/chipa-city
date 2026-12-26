@@ -130,7 +130,7 @@ ChipaScenes.register('trabajo', {
     const playLight = new T.PointLight(U.C(0xfff0c0), 0, 8, 1.4); playLight.position.set(21.8, 2.2, 5.5); scene.add(playLight);
 
     // ============================================================ personajes
-    const player = U.person({ skin: '#c8956a', hair: '#2a1a10', shirt: '#e8a020', pants: '#2a3a6a' }); scene.add(player);
+    const player = U.jugador({ skin: '#c8956a', hair: '#2a1a10', shirt: '#e8a020', pants: '#2a3a6a' }); scene.add(player);
     const Pl = { x: 6.5, z: 9.8, yaw: Math.PI, speed: 0 };
     const LK = [Object.assign({ skin: '#d8a880', hair: '#5a4a3a', shirt: '#3a6ab8', pants: '#5a5a5a' }, INGE.look || {}), { skin: '#c89a70', hair: '#6a2a1a', shirt: '#d860a0', pants: '#2a2a3a' }, { skin: '#e0b090', hair: '#1a1a1a', shirt: '#f4f4f4', pants: '#2a3a6a' }];
     const POS = [[10.2, 2.2, 0], [8, 3.2, Math.PI], [12.6, 8.6, -Math.PI / 2]];
