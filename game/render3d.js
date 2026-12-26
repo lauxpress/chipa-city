@@ -355,24 +355,25 @@ window.createRender3D = function (G) {
     return t; };
   // "ventana" hacia el jugador: lo que queda entre la cámara y él (paredes y techos del lado de la cámara) se cala con un tramado
   // lit = { w, m }: la textura tiene un emissiveMap con las ventanas; de noche se prende cada módulo (m unidades de ancho,
-  // de las w que mide la textura) según un azar que depende del color del edificio, el módulo y el piso
+  // de las w que mide la textura) según un azar que depende del edificio (aSem, un entero que sale de su color), el módulo y el piso.
+  // El azar parte siempre de enteros: con el color interpolado, el redondeo cambiaba de un píxel a otro y la ventana titilaba.
   function seeThrough(m, lit) {
     m.onBeforeCompile = sh => {
       sh.uniforms.uPly = U_PLY; sh.uniforms.uAtras = U_ATRAS;
       sh.vertexShader = 'varying vec3 vSeeW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vSeeW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = 'uniform vec3 uPly;\nuniform vec2 uAtras;\nvarying vec3 vSeeW;\n' + sh.fragmentShader.replace('void main() {', `void main() {
+      if (lit) sh.vertexShader = 'attribute float aSem;\nvarying float vSem;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSem = aSem;');
+      sh.fragmentShader = (lit ? 'varying float vSem;\n' : '') + 'uniform vec3 uPly;\nuniform vec2 uAtras;\nvarying vec3 vSeeW;\n' + sh.fragmentShader.replace('void main() {', `void main() {
         if (vSeeW.z > uPly.z + 5.0 && dot(vSeeW.xy - uPly.xy, uAtras) > 2.0) {
           vec3 rd = vSeeW - cameraPosition; float tt = (uPly.z + 5.0 - cameraPosition.z) / rd.z;
           vec2 hit = cameraPosition.xy + rd.xy * tt - uPly.xy; float dp = length(vec2(dot(hit, vec2(uAtras.y, -uAtras.x)), dot(hit, uAtras) * 0.8));
           if (dp < 30.0) { float k = 1.0 - smoothstep(15.0, 30.0, dp);
             if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < k * 0.9) discard; } }`);
       if (lit) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        #if defined( USE_EMISSIVEMAP ) && defined( USE_COLOR )
-        { vec3 lc = vColor / max(max(vColor.r, max(vColor.g, vColor.b)), 0.01);
-          float sd = dot(lc, vec3(12.9898, 78.233, 37.719));
+        #ifdef USE_EMISSIVEMAP
+        { float sem = floor(vSem + 0.5);
           vec2 cell = floor(vec2(vUv.x * ${(lit.w / lit.m).toFixed(1)}, vUv.y));
-          float hh = fract(sin(dot(cell + sd, vec2(127.1, 311.7))) * 43758.5453);
-          float bias = fract(sin(sd * 3.7) * 9371.1);
+          vec3 p3 = fract(vec3(cell.x + sem, cell.y + sem * 3.0, cell.x + sem) * 0.1031); p3 += dot(p3, p3.yzx + 33.33);
+          float hh = fract((p3.x + p3.y) * p3.z), bias = fract(sem * 0.61803);
           totalEmissiveRadiance *= step(0.3 + 0.45 * bias, hh); }
         #endif`);
     };
@@ -434,6 +435,11 @@ window.createRender3D = function (G) {
     geo.setAttribute('position', new T.Float32BufferAttribute(g.pos, 3));
     geo.setAttribute('uv', new T.Float32BufferAttribute(g.uv, 2));
     geo.setAttribute('color', new T.Float32BufferAttribute(g.col, 3));
+    if (mat.emissiveMap) { // semilla del azar de las ventanas: la misma en las tres puntas de cada triángulo
+      const c = g.col, sem = new Float32Array(c.length / 3);
+      for (let i = 0; i < c.length; i += 9) { const k = 199.3 / Math.max(c[i], c[i + 1], c[i + 2], 0.01); sem.fill((Math.round(c[i] * k) * 7 + Math.round(c[i + 1] * k) * 157 + Math.round(c[i + 2] * k) * 313) % 1021, i / 3, i / 3 + 3); }
+      geo.setAttribute('aSem', new T.BufferAttribute(sem, 1));
+    }
     geo.computeVertexNormals(); // sin índices: normal plana por triángulo (look facetado)
     geo.computeBoundingSphere();
     const m = new T.Mesh(geo, mat); m.matrixAutoUpdate = false; m.updateMatrix();
@@ -582,8 +588,17 @@ window.createRender3D = function (G) {
   }
   const lmFacade = spec => hd(48, 24, lmDraw(spec), 8);
   const lmMats = {};
-  const lmMat = name => lmMats[name] || (lmMats[name] = nightWin(new T.MeshLambertMaterial({ map: smooth(lmFacade(LM[name])), vertexColors: true, side: T.DoubleSide }),
-    LM[name].style === 'canopy' ? null : maskOf(48, 24, lmDraw(LM[name])), 48, 16));
+  // ancho del módulo que se prende entero: el primero que no parte ninguna ventana (hay fachadas con ventanas cada 16, 12 o 24)
+  const moduloDe = m => {
+    const d = m.getContext('2d').getImageData(0, 0, m.width, m.height).data, e = m.width / 48;
+    const luz = x => { for (let y = 0; y < m.height; y++) if (d[4 * (y * m.width + x)] > 90) return true; return false; };
+    return [16, 12, 24].find(w => { for (let x = w; x < 48; x += w) if (luz(x * e - 1) && luz(x * e)) return false; return true; }) || 48;
+  };
+  const lmMat = name => {
+    if (lmMats[name]) return lmMats[name];
+    const mask = LM[name].style === 'canopy' ? null : maskOf(48, 24, lmDraw(LM[name]));
+    return lmMats[name] = nightWin(new T.MeshLambertMaterial({ map: smooth(lmFacade(LM[name])), vertexColors: true, side: T.DoubleSide }), mask, 48, mask ? moduloDe(mask) : 16);
+  };
   function obbOf(bd) { // rectángulo orientado mínimo que contiene al edificio
     const p = bd.pts, n = bd.n; let best = null;
     for (let k = 0, j = n - 1; k < n; j = k++) {

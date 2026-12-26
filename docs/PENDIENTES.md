@@ -215,3 +215,6 @@ alambrado (sin laterales ni córners); `goles` hace que termine al llegar a esa 
 Cuadros negros que parpadeaban sobre las canchitas (26/12/2026): los hilos verticales de las redes salían como triángulos sin superficie,
 sin normal, y en algunas placas eso da píxeles inválidos (NaN) que el bloom agranda. `toMesh` ahora descarta esos triángulos (había en
 muchos otros lugares) y el bloom y la gradación limpian cualquier NaN que quede.
+Ventanas que titilaban de noche (26/12/2026): el azar de qué ventana se prende salía del color interpolado, y el redondeo lo cambiaba de un
+píxel a otro. Ahora sale de un entero por edificio (`aSem`, en `toMesh`). Además el módulo que se prende se mide en cada fachada
+(`moduloDe`), así ninguna ventana queda prendida a medias.
