@@ -1670,7 +1670,7 @@ const BRIDGES = (MD.bridges || []).map(b => {
   const px = b.pts.map(v => (v + 0.5) * TS), cum = [0];
   for (let i = 2; i < px.length; i += 2) cum.push(cum[cum.length - 1] + Math.hypot(px[i] - px[i - 2], px[i + 1] - px[i - 1]));
   const L = cum[cum.length - 1];
-  return { name: b.name, px, cum, L, wpx: b.w * TS, deckPx: b.deck * VS, pylons: b.pylons, pylonPx: 83 * VS, R: L * 0.3 };
+  return { name: b.name, px, cum, L, wpx: b.w * TS, deckPx: b.deck * VS, pylons: b.pylons, pylonPx: 83 * VS, R: L * (b.pylons ? 0.25 : 0.3) }; // el Belgrano baja algo más empinado: el estribo queda a unos 6 m, como el real
 });
 function bridgeZ(b, s) { const u = clamp(Math.min(s, b.L - s) / b.R, 0, 1); return b.deckPx * u * u * (3 - 2 * u); }
 function bridgePoint(b, s) {

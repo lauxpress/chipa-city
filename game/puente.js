@@ -6,11 +6,13 @@
 (function () {
   'use strict';
   const LANE = 245 / 2, SIDE = 163.5, PIER = 80.5, SHORE = 517; // m; SHORE: del agua (lado Corrientes) al centro del puente
-  const P3 = window.PUENTE3D = { lamps: [], pylons: [] };
+  const ESTRIBO = 150, MURAL = 60, LUZ = 29; // m desde el final del tablero: dónde termina el viaducto, dónde nacen los murales; luz entre pilas en tierra
+  // murales: lo que entradas.js viste con dibujos (los dos muros de la bajada y las columnas pintadas)
+  const P3 = window.PUENTE3D = { lamps: [], pylons: [], murales: { largo: 0, lados: [], columnas: [] } };
   // A: { G, T, TT, TS, HPM, VS, Geo, rgb, mul, quad4, tri3, obox, leg3, toMesh, toLines, plainMat, deckMat, group }
   P3.build = function (A) {
     const { G, TT, TS, HPM, VS, Geo, rgb, mul, quad4, tri3, obox, leg3 } = A, m = v => v * HPM, z = v => v * VS;
-    const conc = rgb('#a19b8f'), concD = rgb('#827c71'), pyl = rgb('#c9bfae'), brown = rgb('#7d5f50'), rail = rgb('#b4b3ad'), steel = rgb('#8d929a'), lampC = rgb('#eef0f0');
+    const conc = rgb('#a19b8f'), concD = rgb('#827c71'), pyl = rgb('#c9bfae'), brown = rgb('#7d5f50'), rail = rgb('#e2a8aa'), steel = rgb('#8d929a'), lampC = rgb('#eef0f0');
     const isla = rgb('#85554a'), amar = rgb('#e6b422'), negro = rgb('#26262a'), cableC = rgb('#3a3d45');
     // la geometría se parte en tramos: cada malla se descarta sola cuando no está en cuadro
     const parts = new Map(), get = (s, k) => { const id = Math.floor(s / 900) + k; let g = parts.get(id); if (!g) parts.set(id, g = { k, g: Geo() }); return g.g; };
@@ -24,11 +26,18 @@
       let shore = null; for (let k = 0; k <= b.L && shore === null; k += 8) { const s = eastEnd ? b.L - k : k; if (wet(s)) shore = s; }
       const C = shore === null ? b.L / 2 : shore + (eastEnd ? -1 : 1) * m(SHORE), PY = main ? [C - m(LANE), C + m(LANE)] : [];
       // pilas del viaducto: del final de los vanos laterales hacia afuera
-      const piers = []; if (main) { for (const d of [-1, 1]) for (let s = C + d * m(LANE + SIDE); s > 0 && s < b.L; s += d * m(PIER)) piers.push(s); piers.sort((p, q) => p - q); } else for (let s = m(20); s < b.L; s += m(30)) piers.push(s);
+      const piers = [], tierra = []; if (main) { for (const d of [-1, 1]) for (let s = C + d * m(LANE + SIDE); s > 0 && s < b.L; s += d * m(PIER)) piers.push(s); piers.sort((p, q) => p - q);
+        if (shore !== null) { // sobre la tierra de Corrientes las pilas van más juntas, esquivando las calles que pasan por abajo
+          const dir = eastEnd ? 1 : -1, fin = eastEnd ? b.L : 0, d = s => (fin - s) * dir; for (let i = piers.length; i--;) if (d(piers[i]) < d(shore) - m(12)) piers.splice(i, 1);
+          const libre = s => { const f = at(s); for (const v of [-0.46, 0.46]) for (const e of [-1, 0, 1]) { const q = off(f, v * hw + e * m(1.9), 0); if ([1, 9].includes(G.tileAt(Math.floor(q[0] / TS), Math.floor(q[1] / TS)))) return false; } return true; };
+          for (let k = m(ESTRIBO + LUZ); k < d(shore) - m(12); k += m(LUZ)) for (const o of [0, 5, -5, 9, -9]) if (libre(fin - (k + m(o)) * dir)) { tierra.push(fin - (k + m(o)) * dir); break; }
+          piers.push(...tierra); }
+      } else for (let s = m(20); s < b.L; s += m(30)) piers.push(s);
       const stayed = s => main && s > C - m(LANE + SIDE) && s < C + m(LANE + SIDE);
       // alto de la viga: constante en el tramo atirantado, con arquitos entre las pilas del viaducto
       const depth = s => {
         if (stayed(s)) return z(3.4);
+        if (shore !== null && main && (s - shore) * (eastEnd ? 1 : -1) > 0) return z(2.2);
         let d = Infinity; for (const p of piers) d = Math.min(d, Math.abs(p - s)); const u = Math.min(1, d / m(PIER / 2)); return z(1.9 + 2.9 * (1 - u) * (1 - u));
       };
       // ---- tablero, viga, veredas y barandas
@@ -45,11 +54,11 @@
           quad4(gp, off(f, e(in0), d0), off(h, e(in0), d1), off(h, e(in0), z1 - 2.4), off(f, e(in0), z0 - 2.4), mul(conc, sh * 0.78));                // alma de la viga
           quad4(gp, off(f, e(in0), z0 - 2.4), off(h, e(in0), z1 - 2.4), off(h, e(hw), z1 - 2.4), off(f, e(hw), z0 - 2.4), mul(concD, 0.6));
           // guardarraíl entre calzada y vereda, y baranda de caños con postes
-          for (const [d, lo, hi, c] of [[hw - m(2.1), 0, 2.2, conc], [hw - 0.6, 3.6, 4.5, rail], [hw - 0.6, 1.8, 2.3, rail]]) {
+          for (const [d, lo, hi, c] of [[hw - m(2.1), 0, 2.2, conc], [hw - 0.6, 3.9, 4.5, rail], [hw - 0.6, 2.7, 3.2, rail], [hw - 0.6, 1.5, 2, rail]]) {
             quad4(gp, off(f, e(d), z0 + lo), off(h, e(d), z1 + lo), off(h, e(d), z1 + hi), off(f, e(d), z0 + hi), mul(c, sh));
             quad4(gp, off(f, e(d - 0.45), z0 + hi), off(h, e(d - 0.45), z1 + hi), off(h, e(d + 0.45), z1 + hi), off(f, e(d + 0.45), z0 + hi), c);
           }
-          const q = off(f, e(hw - 0.6), 0); obox(gp, q[0], q[1], f.ux, f.uy, 0.4, 0.4, z0, z0 + 4.6, rail, mul(rail, 0.8));
+          const q = off(f, e(hw - 0.6), 0); obox(gp, q[0], q[1], f.ux, f.uy, 0.75, 0.55, z0, z0 + 4.9, rail, mul(rail, 0.8));
         }
         quad4(gp, off(f, -in0, d0), off(f, in0, d0), off(h, in0, d1), off(h, -in0, d1), mul(concD, 0.55)); // fondo de la viga
       }
@@ -65,6 +74,23 @@
         for (const sg of [1, -1]) { const q = off(f, sg * hw * 0.46, 0); obox(g, q[0], q[1], f.nx, f.ny, m(1.7), m(1.1), 0, top - z(1), conc, concD); }
         obox(g, f.x, f.y, f.nx, f.ny, hw * 0.86, m(1.35), top - z(1.6), top + 0.4, conc, concD);
         if (wet(s)) obox(g, f.x, f.y, f.nx, f.ny, hw * 0.95, m(3.2), 0, z(1.3), mul(brown, 1.1), mul(brown, 0.8));
+      }
+      // ---- la bajada a Corrientes: muros de contención, talud del estribo, columnas pintadas y guardarraíles
+      if (main && shore !== null) {
+        const dir = eastEnd ? 1 : -1, fin = eastEnd ? b.L : 0, S = d => fin - m(d) * dir, M = P3.murales, paso = 4; M.largo = m(ESTRIBO - MURAL); M.alto = at(S(ESTRIBO)).z;
+        for (const sg of [1, -1]) {
+          const tramos = [], sur = sg * dir > 0; // yendo hacia el este, el lado sur queda a la derecha
+          for (let d = ESTRIBO; d > 8; d -= paso) {
+            const d1 = Math.max(4, d - paso), f = at(S(d)), h = at(S(d1)), g = get(S(d), 'p'), o = sg * (hw + 0.5), za = f.z + 0.6, zb = h.z + 0.6;
+            quad4(g, off(f, o, 0), off(h, o, 0), off(h, o, zb), off(f, o, za), mul(conc, sur ? 0.95 : 0.75)); quad4(g, off(f, o, za), off(h, o, zb), off(h, o - sg * 3, zb), off(f, o - sg * 3, za), mul(conc, 1.12));
+            if (d1 >= MURAL) tramos.push({ a: off(f, o + sg * 0.5, 0).slice(0, 2), b: off(h, o + sg * 0.5, 0).slice(0, 2), za: za - 1, zb: zb - 1, da: m(ESTRIBO - d), db: m(ESTRIBO - d1) });
+            const q = off(f, sg * (hw + 0.4), 0); if (f.z < 9) { quad4(g, off(f, sg * (hw - 0.6), za + 2), off(h, sg * (hw - 0.6), zb + 2), off(h, sg * (hw - 0.6), zb + 3.6), off(f, sg * (hw - 0.6), za + 3.6), steel); obox(g, q[0], q[1], f.ux, f.uy, 0.5, 0.5, za - 1, za + 3.4, steel, mul(steel, 0.8)); }
+          }
+          M.lados.push({ tramos, inv: !sur });
+        }
+        { const f = at(S(ESTRIBO)), h = at(S(ESTRIBO + 7)), g = get(S(ESTRIBO), 'p'), top = f.z - depth(S(ESTRIBO)); quad4(g, off(h, -hw * 0.95, 0), off(h, hw * 0.95, 0), off(f, hw, top), off(f, -hw, top), mul(rgb('#5a8a6c'), 0.8)); }
+        tierra.forEach((s, i) => { const f = at(s), z1 = f.z - depth(s) - z(1.1); if (f.z < 14 || i > 7) return; for (const sg of [1, -1]) { const v = sg * hw * 0.46, a = m(1.7) + 0.3, u = m(1.1) + 0.3, P = (x, y) => [f.x + f.ux * x + f.nx * y, f.y + f.uy * x + f.ny * y];
+          for (const [p, q, k, l] of [[P(-u, v + a), P(u, v + a), 0, 1], [P(u, v + a), P(u, v - a), 1, 0.85], [P(u, v - a), P(-u, v - a), 2, 0.8], [P(-u, v - a), P(-u, v + a), 3, 0.9]]) M.columnas.push([p, q, Math.max(6, z1), (k + i + (sg > 0 ? 1 : 0)) % 4, l]); } });
       }
       // ---- pilonas
       const HP = z(84), base = z(5), lat = hw + m(1.3);
