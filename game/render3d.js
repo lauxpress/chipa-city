@@ -41,14 +41,15 @@ window.createRender3D = function (G) {
   const _v = new T.Vector3(), _r = new T.Vector3(), _u = new T.Vector3();
   // La cámara de sombras sigue a la vista: cubre solo lo visible (más lo que puede tirar sombra adentro)
   // y se mueve de a un texel para que los bordes no "titilen" al andar.
-  function aimSun(cx, cy, gw, gh, maxH) {
+  // pts: [x, y, z] del volumen que se ve (las esquinas de la pantalla a ras del piso y a la altura de los edificios)
+  function aimSun(cx, cy, pts) {
     const D = 3000, sc = sun.shadow.camera;
     sun.target.position.set(cx, cy, 0); sun.position.set(cx + SUNDIR.x * D, cy + SUNDIR.y * D, SUNDIR.z * D);
     sc.position.copy(sun.position); sc.lookAt(sun.target.position); sc.updateMatrixWorld(true);
     const inv = sc.matrixWorldInverse;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const dx of [-0.5, 0.5]) for (const dy of [-0.5, 0.5]) for (const z of [0, maxH]) {
-      _v.set(cx + dx * gw, cy + dy * gh, z).applyMatrix4(inv);
+    for (const p of pts) {
+      _v.set(p[0], p[1], p[2]).applyMatrix4(inv);
       x0 = Math.min(x0, _v.x); x1 = Math.max(x1, _v.x); y0 = Math.min(y0, _v.y); y1 = Math.max(y1, _v.y);
     }
     // tamaño cuantizado (para que el texel no cambie cuadro a cuadro) y centro pegado a la grilla de texels
@@ -63,7 +64,16 @@ window.createRender3D = function (G) {
   // escena -> target de baja resolución (pixel nítido) -> neblina + nubes + luz volumétrica + bloom + gradación -> pantalla
   const RT_TYPE = GL2 ? T.HalfFloatType : T.UnsignedByteType;
   const POST = { pixel: 1, bloom: 0.32, vol: 0.10, clouds: 0.16, vignette: 0.18, exposure: 1.04, enabled: true, msaa: 4 };
-  const TILT = 31 * Math.PI / 180; // la cámara mira desde el sur, inclinada: se ven las fachadas (3D de los 2000)
+  // la cámara arranca mirando desde el sur, inclinada: se ven las fachadas (3D de los 2000). El giro y la inclinación
+  // los mueve camara.js (cam.giro, cam.tilt); acá quedan los de este cuadro y las rotaciones "de cara a la cámara".
+  const AX_GIRO = new T.Vector3(0, 0, 1), AX_TILT = new T.Vector3(1, 0, 0), qGiro = new T.Quaternion();
+  const qCam = new T.Quaternion(), qParado = new T.Quaternion(); // qParado: cartel parado (vertical) mirando a la cámara
+  const U_ATRAS = { value: new T.Vector2(0, -1) };                // hacia dónde queda la cámara, visto desde el jugador
+  function orientar(giro, tilt) {
+    qGiro.setFromAxisAngle(AX_GIRO, -giro);
+    qCam.setFromAxisAngle(AX_TILT, tilt).premultiply(qGiro); qParado.setFromAxisAngle(AX_TILT, Math.PI / 2 - tilt).premultiply(qGiro);
+    U_ATRAS.value.set(-Math.sin(giro), -Math.cos(giro));
+  }
   function rt(w, h, nearestF) {
     const f = nearestF ? T.NearestFilter : T.LinearFilter;
     return new T.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { minFilter: f, magFilter: f, type: RT_TYPE, depthBuffer: false, stencilBuffer: false });
@@ -339,17 +349,17 @@ window.createRender3D = function (G) {
   const smooth = c => { const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter;
     if (GL2) { t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); } else { t.minFilter = T.LinearFilter; t.generateMipmaps = false; }
     return t; };
-  // "ventana" hacia el jugador: lo que queda entre la cámara y él (paredes y techos al sur) se cala con un tramado
+  // "ventana" hacia el jugador: lo que queda entre la cámara y él (paredes y techos del lado de la cámara) se cala con un tramado
   // lit = { w, m }: la textura tiene un emissiveMap con las ventanas; de noche se prende cada módulo (m unidades de ancho,
   // de las w que mide la textura) según un azar que depende del color del edificio, el módulo y el piso
   function seeThrough(m, lit) {
     m.onBeforeCompile = sh => {
-      sh.uniforms.uPly = U_PLY;
+      sh.uniforms.uPly = U_PLY; sh.uniforms.uAtras = U_ATRAS;
       sh.vertexShader = 'varying vec3 vSeeW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vSeeW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = 'uniform vec3 uPly;\nvarying vec3 vSeeW;\n' + sh.fragmentShader.replace('void main() {', `void main() {
-        if (vSeeW.z > uPly.z + 5.0 && vSeeW.y < uPly.y - 2.0) {
+      sh.fragmentShader = 'uniform vec3 uPly;\nuniform vec2 uAtras;\nvarying vec3 vSeeW;\n' + sh.fragmentShader.replace('void main() {', `void main() {
+        if (vSeeW.z > uPly.z + 5.0 && dot(vSeeW.xy - uPly.xy, uAtras) > 2.0) {
           vec3 rd = vSeeW - cameraPosition; float tt = (uPly.z + 5.0 - cameraPosition.z) / rd.z;
-          vec2 hit = cameraPosition.xy + rd.xy * tt; float dp = length((hit - uPly.xy) * vec2(1.0, 0.8));
+          vec2 hit = cameraPosition.xy + rd.xy * tt - uPly.xy; float dp = length(vec2(dot(hit, vec2(uAtras.y, -uAtras.x)), dot(hit, uAtras) * 0.8));
           if (dp < 30.0) { float k = 1.0 - smoothstep(15.0, 30.0, dp);
             if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < k * 0.9) discard; } }`);
       if (lit) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -889,7 +899,8 @@ window.createRender3D = function (G) {
       const ax = p[2 * j], ay = p[2 * j + 1], bx = p[2 * k], by = p[2 * k + 1];
       const len = Math.hypot(bx - ax, by - ay); if (len < 1) continue;
       const nxo = (by - ay) / len * bd.sign, nyo = -(bx - ax) / len * bd.sign;
-      const t = G.tileAtPx((ax + bx) / 2 + nxo * 4, (ay + by) / 2 + nyo * 4);
+      // a qué da la pared: el tile del propio edificio puede asomar hasta 12 px (sobre todo al norte y al oeste), por eso se mira hasta 16
+      let t = 0; for (const d of [4, 10, 16]) { t = G.tileAtPx((ax + bx) / 2 + nxo * d, (ay + by) / 2 + nyo * d); if (t !== TT.BLOCK && t !== TT.OSMB) break; }
       const light = 0.8 + 0.2 * Math.max(0, -(nxo * 0.6 + nyo * 0.8));
       const hu = G.hash(id, k, 5), u0 = Math.floor(hu * 4) / 4;
       const uOf = t => { const nm = FAC[t].w / (FACMOD[t] || 16); return Math.floor(hu * nm) / nm; }; // el corrimiento cae en un módulo entero (no parte ventanas)
@@ -1008,7 +1019,12 @@ window.createRender3D = function (G) {
       g.fillRect(ax - 1, ay, 3, 5); g.fillRect(ax - 4, ay + 5, 9, 1); g.fillRect(ax - 3, ay + 6, 7, 1); g.fillRect(ax - 2, ay + 7, 5, 1); g.fillRect(ax - 1, ay + 8, 3, 1);
     });
   }
-  const signMat = c => new T.MeshLambertMaterial({ map: nearest(new T.CanvasTexture(c)), side: T.DoubleSide });
+  // con la cámara girada un cartel se puede ver de atrás: ahí se espeja la textura, así el texto se lee de los dos lados
+  function dosCaras(m) {
+    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('void main() {', '#define vUv (gl_FrontFacing ? vUv : vec2(1.0 - vUv.x, vUv.y))\nvoid main() {'); };
+    m.customProgramCacheKey = () => 'dosCaras'; return m;
+  }
+  const signMat = c => dosCaras(new T.MeshLambertMaterial({ map: nearest(new T.CanvasTexture(c)), side: T.DoubleSide }));
   function panel(group, mat, cx, cy, ux, uy, nx, ny, w, ztop, depth, drop) {
     const g = Geo(), wh = w / 2;
     quad4(g, [cx - nx * wh - ux * depth, cy - ny * wh - uy * depth, ztop - drop], [cx + nx * wh - ux * depth, cy + ny * wh - uy * depth, ztop - drop],
@@ -1053,7 +1069,7 @@ window.createRender3D = function (G) {
       g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = fg; g.lineWidth = H * 0.05; g.strokeRect(H * 0.07, H * 0.07, W - H * 0.14, H - H * 0.14);
       g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 ' + Math.round(H * 0.62) + 'px "Arial Narrow", Arial, sans-serif'; g.fillText(texto, W / 2, H * 0.54, W - H * 0.5);
     })), m = new T.MeshLambertMaterial({ map: t, emissive: 0x6e6e6e, emissiveMap: t, emissiveIntensity: 0, side: T.DoubleSide }), g = Geo();
-    NIGHTMATS.push(m);
+    dosCaras(m); NIGHTMATS.push(m);
     quad4(g, [x - ux * w / 2, y - uy * w / 2, z], [x + ux * w / 2, y + uy * w / 2, z], [x + ux * w / 2 + uy * h * 0.7, y + uy * w / 2 - ux * h * 0.7, z + h * 0.72], [x - ux * w / 2 + uy * h * 0.7, y - uy * w / 2 - ux * h * 0.7, z + h * 0.72], [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
     scene.add(toMesh(g, m));
   }
@@ -1228,7 +1244,7 @@ window.createRender3D = function (G) {
   // halos: un brillo chico alrededor de cada foco encendido, siempre de cara a la cámara
   const HALON = 400, haloMesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: radial, transparent: true, blending: T.AdditiveBlending, depthWrite: false }), HALON);
   haloMesh.setColorAt(0, new T.Color(1, 1, 1)); haloMesh.frustumCulled = false; haloMesh.count = 0; haloMesh.renderOrder = 4; scene.add(haloMesh);
-  let haloK = 0; const qCam = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), TILT), mH = new T.Matrix4();
+  let haloK = 0; const mH = new T.Matrix4();
   function halo(x, y, z, r, col, k) { if (haloK >= HALON || k <= 0.01) return; mH.compose(vP.set(x, -y, z), qCam, vS.set(r * 2, r * 2, 1)); haloMesh.setMatrixAt(haloK, mH); haloMesh.setColorAt(haloK++, cTmp.copy(col).multiplyScalar(k)); }
   const C_POLE = colOf('#5d646e'), C_YEL = colOf('#e0b428'), C_LAMP = colOf('#fff0cc'), C_LAMPOFF = colOf('#c9cbc8'), C_BLACK = colOf('#24262b'),
     C_SODIO = colOf('#ffb45c'), C_LED = colOf('#ffe3b4'), SEMA = [colOf('#30e060'), colOf('#ffb020'), colOf('#ff3020')], qF = new T.Quaternion(), axF = new T.Vector3();
@@ -1375,7 +1391,7 @@ window.createRender3D = function (G) {
     let m = ESTAND[i];
     if (!m) { const t = smooth(cv(512, 128, q => { q.fillStyle = g.c[0]; q.fillRect(0, 0, 512, 128); q.strokeStyle = g.c[2]; q.lineWidth = 12; q.strokeRect(8, 8, 496, 112); q.fillStyle = '#fff'; q.strokeStyle = 'rgba(0,0,0,.55)'; q.lineWidth = 8; q.font = '900 76px "Arial Narrow", Arial, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.strokeText(g.n, 256, 68, 460); q.fillText(g.n, 256, 68, 460); }));
       m = ESTAND[i] = new T.Mesh(unitPlane, new T.MeshLambertMaterial({ map: t, emissive: 0x555555, emissiveMap: t, side: T.DoubleSide })); m.scale.set(38, 10, 1); scene.add(m); }
-    m.visible = true; m.seen = frame; m.position.set(p[0], -p[1], 23); m.rotation.set(Math.PI / 2 - TILT, 0, 0);
+    m.visible = true; m.seen = frame; m.position.set(p[0], -p[1], 23); m.quaternion.copy(qParado);
   };
   // paracaídas de gajos, con las cuerdas hasta los hombros
   function drawParacaidas(p) {
@@ -1421,6 +1437,24 @@ window.createRender3D = function (G) {
     camera.aspect = devW / devH; camera.updateProjectionMatrix();
     makeTargets(); makeFx();
   }
+  // las 4 esquinas de la pantalla proyectadas sobre el plano z (en 2D: y hacia el sur)
+  const ESQ = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  function esquinas(z) {
+    return ESQ.map(([nx, ny]) => {
+      _v.set(nx, ny, 0.5).unproject(camera).sub(camera.position);
+      const t = _v.z < -1e-4 ? (z - camera.position.z) / _v.z : 4000;
+      return [camera.position.x + _v.x * t, -(camera.position.y + _v.y * t)];
+    });
+  }
+  // ¿el rectángulo toca lo que se ve del piso (cuadrilátero convexo q), con m de margen? Con la cámara girada evita dibujar las puntas del rectángulo que lo contiene.
+  function toca(q, x0, y0, x1, y1, m) {
+    for (let i = 0; i < 4; i++) {
+      const a = q[i], b = q[(i + 1) & 3], c = q[(i + 2) & 3]; let nx = b[1] - a[1], ny = a[0] - b[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+      if ((c[0] - a[0]) * nx + (c[1] - a[1]) * ny > 0) { nx = -nx; ny = -ny; } // que la normal apunte para afuera
+      if (((nx > 0 ? x0 : x1) - a[0]) * nx + ((ny > 0 ? y0 : y1) - a[1]) * ny > m) return false;
+    }
+    return true;
+  }
   const CAR_H = 1.5 * FLOOR / 3, PED_H = 1.7 * FLOOR / 3, PLY_O = { shirt: '#30c0e8', pants: '#2a3a6a', skin: '#d8a878', hair: '#1a1a1a' };
   function render() {
     frame++; builtBlocks = 0;
@@ -1428,28 +1462,30 @@ window.createRender3D = function (G) {
     const cam = G.cam, player = G.player, zoom = cam.zoom, view = G.view;
     view.w = iw / zoom; view.h = ih / zoom; view.scale = G.baseScale * zoom;
     const baseZ = (player.car ? player.car.z : player.z) || 0;
-    const camD = view.h / 2 / TAN, camH = camD * Math.cos(TILT) + baseZ;
+    const giro = cam.giro, tilt = cam.tilt, sg = Math.sin(giro), cg = Math.cos(giro);
+    const camD = view.h / 2 / TAN, camH = camD * Math.cos(tilt) + baseZ;
+    orientar(giro, tilt);
     const sh = G.shake() > 0 ? G.shake() * 8 : 0;
     const cx = cam.x + (sh ? (Math.random() * 2 - 1) * sh : 0), cy = cam.y + (sh ? (Math.random() * 2 - 1) * sh : 0);
-    camera.position.set(cx, -cy - camD * Math.sin(TILT), camH); camera.up.set(0, 1, 0); camera.lookAt(cx, -cy, baseZ);
+    camera.position.set(cx - camD * Math.sin(tilt) * sg, -cy - camD * Math.sin(tilt) * cg, camH); camera.up.set(sg, cg, 0); camera.lookAt(cx, -cy, baseZ);
     camera.near = 8; camera.far = camD * 3 + 400 + baseZ * 2.5; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
     CAM_R.setFromMatrixColumn(camera.matrixWorld, 0); CAM_U.setFromMatrixColumn(camera.matrixWorld, 1); CAM_F.setFromMatrixColumn(camera.matrixWorld, 2).negate();
     // zona visible a nivel del suelo: se proyectan las 4 esquinas de la pantalla sobre el piso (trapecio) y se toma su rectángulo
     let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
-    for (const [nx, ny] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      _v.set(nx, ny, 0.5).unproject(camera).sub(camera.position);
-      const t = _v.z < -1e-4 ? -camera.position.z / _v.z : 4000;
-      const px = camera.position.x + _v.x * t, py = -(camera.position.y + _v.y * t);
+    const piso = esquinas(0);
+    for (const [px, py] of piso) {
       gx0 = Math.min(gx0, px); gx1 = Math.max(gx1, px); gy0 = Math.min(gy0, py); gy1 = Math.max(gy1, py);
     }
-    gy1 += 60; // lo alto que asoma por abajo de la pantalla
+    // lo alto que asoma por abajo de la pantalla (del lado de la cámara)
+    if (sg > 0) gx0 -= 60 * sg; else gx1 -= 60 * sg;
+    if (cg > 0) gy1 += 60 * cg; else gy0 += 60 * cg;
     const gw = gx1 - gx0, gh = gy1 - gy0, vcx = gx0 + gw / 2, vcy = gy0 + gh / 2;
     view.cx = vcx; view.cy = vcy; view.gw = gw; view.gh = gh;
     water.follow(vcx, vcy);
     for (const c of G.chunks.values()) { if (c.mesh) c.mesh.visible = false; if (c.veg) c.veg.visible = false; }
     const c0x = Math.floor((gx0 - 32) / CPX), c1x = Math.floor((gx0 + gw + 32) / CPX), c0y = Math.floor((gy0 - 32) / CPX), c1y = Math.floor((gy0 + gh + 32) / CPX);
     for (let y = c0y; y <= c1y; y++) for (let x = c0x; x <= c1x; x++) {
-      if (!G.inMap(x, y)) continue;
+      if (!G.inMap(x, y) || !toca(piso, x * CPX, y * CPX, (x + 1) * CPX, (y + 1) * CPX, 90)) continue;
       const c = G.getChunk(x, y);
       if (!c.mesh) {
         c.tex = groundTex(c.cv);
@@ -1469,7 +1505,7 @@ window.createRender3D = function (G) {
     const b0x = Math.floor((gx0 - m) / CPX), b1x = Math.floor((gx0 + gw + m) / CPX), b0y = Math.floor((gy0 - m) / CPX), b1y = Math.floor((gy0 + gh + m) / CPX);
     // primero las manzanas del centro, después las de los bordes
     const order = [];
-    for (let y = b0y; y <= b1y; y++) for (let x = b0x; x <= b1x; x++) if (G.inMap(x, y)) order.push([x, y, (x * CPX + CPX / 2 - vcx) ** 2 + (y * CPX + CPX / 2 - vcy) ** 2]);
+    for (let y = b0y; y <= b1y; y++) for (let x = b0x; x <= b1x; x++) if (G.inMap(x, y) && toca(piso, x * CPX, y * CPX, (x + 1) * CPX, (y + 1) * CPX, m)) order.push([x, y, (x * CPX + CPX / 2 - vcx) ** 2 + (y * CPX + CPX / 2 - vcy) ** 2]);
     order.sort((a, b) => a[2] - b[2]);
     for (const [x, y] of order) getBlock(x, y);
     // autos y peatones
@@ -1495,7 +1531,7 @@ window.createRender3D = function (G) {
       const img = p.dead ? p.spr.dead : p.spr.frames[Math.floor(p.anim) % 4];
       // objetos de misión (bolsas, íconos, dadores): cartelitos parados mirando a la cámara
       const o2 = sprites.get(sprMat(img)); o2.position.set(p.x, -p.y, (p.z || 0) + img.height * 0.5 * 0.86 + 0.4);
-      o2.rotation.set(Math.PI / 2 - TILT, 0, 0); o2.scale.set(img.width, img.height, 1);
+      o2.quaternion.copy(qParado); o2.scale.set(img.width, img.height, 1);
     }
     if (!player.car && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para, false);
     if (player.para) drawParacaidas(player);
@@ -1512,7 +1548,9 @@ window.createRender3D = function (G) {
     sprites.finish(); shadows.finish(); casters.finish();
     // efectos (balas, partículas, pickups) en una capa 2D a la altura del jugador
     const bw = Math.min(G.fxCanvas.width, Math.ceil(gw) + 1), bh = Math.min(G.fxCanvas.height, Math.ceil(gh) + 1);
-    const ox = Math.round(vcx - bw / 2), oy = Math.round(Math.min(gy0, cy - bh * 0.62));
+    // si no entra todo lo que se ve, que el jugador quede adentro y sobre más hacia el fondo que hacia la cámara
+    const ox = Math.round(bw >= gw ? gx0 : cx - bw * (0.5 - 0.12 * sg));
+    const oy = Math.round(bh >= gh ? gy0 : cy - bh * (0.5 + 0.12 * cg));
     G.drawFX(ox, oy, bw, bh, true);
     fxTex.needsUpdate = true;
     fxTex.repeat.set(bw / G.fxCanvas.width, bh / G.fxCanvas.height);
@@ -1520,7 +1558,9 @@ window.createRender3D = function (G) {
     fxMesh.position.set(ox + bw / 2, -(oy + bh / 2), baseZ + 6.5); fxMesh.scale.set(bw, bh, 1);
     updateWorld(vcx, vcy, gw, gh, camH);
     // sombras: la cámara del sol cubre lo visible (con margen por los edificios altos)
-    aimSun(vcx, -vcy, gw + 80, gh + 80, Math.max(160, baseZ + 50));
+    const alto = Math.min(Math.max(160, baseZ + 50), camH * 0.8), vol = [];
+    for (const [q, z] of [[piso, 0], [esquinas(alto), alto]]) for (const [x, y] of q) for (const d of [-40, 40]) vol.push([x + d, -y, z], [x, -y + d, z]);
+    aimSun(vcx, -vcy, vol);
     if (!POST.enabled) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
     renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
     post(camH);

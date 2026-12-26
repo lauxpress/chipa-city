@@ -146,3 +146,13 @@ del mapa, así que la de la Escuela Nacional lo corría; ahora solo cuenta las r
 
 A confirmar: el frente del Teatro Vera, la Casa de Gobierno y la Escuela Sarmiento miran al oeste o al este, y la cámara del juego
 mira desde el sur, así que se ven de costado. El convento de al lado de La Merced y la Legislatura están hechos solo con la toma aérea.
+
+## Girar la cámara (26/12/2026)
+
+Hecho en `camara.js`, que mueve `cam.giro` (0 = mira desde el sur, crece en sentido horario) y `cam.tilt`. Arrastrar con el mouse o el dedo
+gira e inclina; X / C giran; V o la brújula vuelven a la vista normal. Caminar, el joystick y el minimapa acompañan el giro.
+- Lo que tenga que quedar de cara a la cámara en `render3d.js` usa `qCam` (de frente) o `qParado` (vertical), no un ángulo fijo.
+- Los edificios ahora se ven por los cuatro lados: al modelar uno, no dejar sin terminar el norte ni los costados.
+- Las casas comunes tenían lisas muchas paredes al norte y al oeste (la muestra caía en su propio tile): ya llevan ventanas y toldos.
+
+Falta: probarlo en un celular real.

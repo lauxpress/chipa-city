@@ -28,6 +28,8 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | M | mapa del centro; otra vez M, el mapa entero hasta Santa Ana |
 | N | sonido on/off |
 | Shift | correr |
+| Arrastrar con el mouse, o X / C | girar la cámara; arrastrando para arriba o para abajo se inclina |
+| V | volver a la vista normal |
 | B | bocina |
 | R | radio del auto: cambiar de tema o apagarla |
 | ESC / P | menú: minijuegos, opciones, guardar y cargar la partida |
@@ -35,7 +37,8 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 
 **En el celular:** aparecen un joystick (apoyá el pulgar en la mitad izquierda) y botones a la derecha que cambian según
 dónde estés (ciudad, escena 3D o fútbol). El botón 🎮 los prende y apaga; la primera vez que los prendés pasa a pantalla
-completa. Con `#touch` al final de la URL se fuerzan en una compu (para probar).
+completa. Arrastrando un dedo fuera del joystick se gira e inclina la cámara, y la brújula del minimapa la vuelve a la vista normal.
+Con `#touch` al final de la URL se fuerzan en una compu (para probar).
 
 ## Misiones
 
