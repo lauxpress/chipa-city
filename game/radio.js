@@ -39,7 +39,7 @@
       if (!au) { au = new Audio(); au.preload = 'auto'; au.addEventListener('ended', () => { O.tema = (O.tema + 1) % TEMAS.length; save(); cargar(); if (auto) anunciar(); }); }
       au.src = 'musica/' + TEMAS[O.tema][0] + '.mp3';
     }
-    const suena = () => O.on && !!C.player.car && !C.player.dead && C.state === 'play' && !C.modal && !C.paused && !C.sfx.muted && !document.hidden;
+    const suena = () => O.on && !!C.player.car && !(C.VTYPE[C.player.car.type] || {}).remo && !C.player.dead && C.state === 'play' && !C.modal && !C.paused && !C.sfx.muted && !document.hidden;
     // R recorre los temas y termina en "apagada"
     function siguiente() {
       if (!O.on) { O.on = true; O.tema = 0; } else if (O.tema === TEMAS.length - 1) O.on = false; else O.tema++;

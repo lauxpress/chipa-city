@@ -601,7 +601,7 @@ window.MISSIONS = [
         { who: 'Chiquito Mbareté', text: '¡Me voy a Resistencia! ¡Chau, perdedores ganadores!' },
       ] },
       { type: 'chase', goal: 'catch', time: 150,
-        target: { kind: 'auto', name: 'Camioneta de Chiquito', color: '#4a8a3a', from: 'huracan', to: 'subida_puente' },
+        target: { kind: 'doblecab', name: 'Camioneta de Chiquito', color: '#4a8a3a', from: 'huracan', to: 'subida_puente' },
         hint: 'ALCANZÁ A CHIQUITO ANTES DEL PUENTE',
         onFail: 'Chiquito cruzó el puente. Ahora la llave es problema del Chaco.' },
       { type: 'talk', lines: [
@@ -730,7 +730,7 @@ window.MISSIONS = [
         { who: 'Profe Galarza', text: '¡Sin esa orden no pueden tocar el árbol! ¡Quitesela, joven!' },
       ] },
       { type: 'chase', goal: 'catch', time: 120,
-        target: { kind: 'auto', name: 'Camioneta oficial del Ministro', color: '#2a2a3a', from: 'parque_mitre', to: 'casa_gobierno' },
+        target: { kind: 'suv', name: 'Camioneta oficial del Ministro', color: '#2a2a3a', from: 'parque_mitre', to: 'casa_gobierno' },
         hint: 'ALCANZÁ LA CAMIONETA DEL MINISTRO Y FRENALA',
         onFail: 'El Ministro llegó a la Casa de Gobierno con la orden. La topadora arranca.' },
       { type: 'talk', look: LOOK.ministro, lines: [
