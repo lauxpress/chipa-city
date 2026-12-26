@@ -12,6 +12,9 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 - `game/vida.js` — vida de ciudad: reloj (un día = 24 min) con siesta y noche, 28 lugares con historia, 40 chipás de oro, vendedoras de chipá, changas libres (T) y cuaderno (G). Se carga después de game.js y usa solo `window.Chipa`.
 - `game/zonas.js` — lo que se arma con datos del mapa: medias sombras, pista y plataforma del aeropuerto, tribunas y portales del corsódromo. `ZONAS.ocupa(x, y)` dice dónde no crecen árboles.
 - `game/terraza.js` — terraza y escalera del Paseo del Puerto. `TERRAZA.nivel(e)` da la altura de quien anda a pie (`e.arriba`). Ojo al poner a alguien de una misión: `snapWalk` mira el tile, no si hay un edificio encima.
+- `game/puerto.js` — puerto comercial y astillero (contenedores, grúa, galpones, barcos). `J(u, v)` pasa píxeles de la satelital a tiles; suma el Pasaje Mantilla a la red vial (en las aristas, 3 es doble mano y 1 mano única). Los cascos frenan (`L.walls`), también a quien ande en lancha.
+- `game/piletas.js` — piletas flotantes de Regatas, caminables: suma su `nivel` al de `TERRAZA`. `game/ioscor.js` — base y torres del IOSCor.
+- `game/kit3d.js` — herramientas para modelar a mano (`KIT3D(A)`: caños, cajas, barandas, cascos de barco, láminas pintadas con luces de noche).
 - `game/avion.js` — aviones (`C.cars` con `c.fly`): física, paracaídas, vuelo de bautismo. `game/corsos.js` — público, comparsas, batucada y baile (`player.baile`).
 - `game/landmarks.js` — fichas de edificios emblemáticos (por nombre de OSM o puestos a mano en build_map.py).
 - `game/index.html` — canvases `#screen` (2D) y `#screen3d` (WebGL), HUD en DOM, título.
