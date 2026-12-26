@@ -210,7 +210,7 @@
     const E = c.estela || (c.estela = []), ux = Math.cos(c.a), uy = Math.sin(c.a), px = c.x - ux * c.l * 0.45, py = c.y - uy * c.l * 0.45, u = E[E.length - 1];
     if (v > 12 && (!u || Math.hypot(u[0] - px, u[1] - py) > (f.remo ? 13 : 8))) { E.push([px, py, c.a, t, f.remo ? 0.55 * Math.min(1, v / 70) : Math.min(1, v / 100)]); if (E.length > 34) E.shift(); }
     while (E.length && t - E[0][3] > 2.6) E.shift();
-    for (const [x, y, a, t0, k] of E) { const q = (t - t0) / 2.6, s = c.w * 0.4 + q * 20 * Math.min(1, k + 0.3), al = k * (1 - q) * (1 - q); D.estela(x, y, a, 16, c.w * (0.9 + q), al * 0.62); for (const w of [1, -1]) D.estela(x + Math.sin(a) * s * w, y - Math.cos(a) * s * w, a, 14 + q * 8, 5 + q * 5, al * 0.7); }
+    for (const [x, y, a, t0, k] of E) { const q = (t - t0) / 2.6, s = c.w * 0.4 + q * 20 * Math.min(1, k + 0.3), al = k * (1 - q) * (1 - q); D.estela(x, y, a, 30, c.w * (0.9 + q), al * 0.62); for (const w of [1, -1]) D.estela(x + Math.sin(a) * s * w, y - Math.cos(a) * s * w, a, 26 + q * 8, 5 + q * 5, al * 0.5); }
     if (g > 0.2) for (const w of [1, -1]) D.estela(c.x + ux * c.l * 0.2 + uy * c.w * 0.62 * w, c.y + uy * c.l * 0.2 - ux * c.w * 0.62 * w, c.a, c.l * 0.6, 5, g * 0.8);
     if (f.remo && tri && v > 8) { const p = c.palada || 0; if (p < 0.5) for (const [i, x] of f.remo.entries()) for (const w of f.uno ? [i % 2 ? 1 : -1] : [1, -1]) { const th = 0.88 - 1.5 * p / 0.44, R = f.uno ? 14.5 : 12, X = x - 2.4 + Math.sin(th) * R, Y = w * (4.4 + Math.cos(th) * R); D.estela(c.x + ux * X + uy * Y, c.y + uy * X - ux * Y, c.a, 7, 6, 0.5 * (1 - p)); } }
     if (D.K > 0.05 && tri) D.halo(c.x + ux * c.l * 0.4, c.y + uy * c.l * 0.4, 7, 5, D.colOf('#fff6d8'), 0.6 * D.K);

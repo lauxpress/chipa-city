@@ -142,7 +142,7 @@
       sh.vertexShader = 'attribute float aMat; attribute vec3 aColA, aColB; attribute vec4 aEst; varying float vEmi, vBri;\n' + sh.vertexShader.replace('#include <color_vertex>', `
         vColor = color; vEmi = 0.0; vBri = 0.05; int mt = int(aMat + 0.5);
         if (mt == 1) { vColor *= aColA; vBri = 0.32; } else if (mt == 2) { vColor *= aColB; vBri = 0.2; } else if (mt == 3) vEmi = aEst.y; else if (mt == 4) vEmi = aEst.z;
-        else if (mt == 5) vEmi = aEst.w > 0.5 && aEst.w < 1.5 ? 2.2 : 0.0; else if (mt == 6) vEmi = aEst.w > 1.5 && aEst.w < 2.5 ? 2.2 : 0.0; else if (mt == 7) vEmi = aEst.w > 2.5 ? 1.6 : 0.0; else if (mt == 8) vBri = 0.85; else if (mt == 9) vBri = 0.6;
+        else if (mt == 5) vEmi = aEst.w > 0.5 && aEst.w < 1.5 ? 2.2 : 0.0; else if (mt == 6) vEmi = aEst.w > 1.5 && aEst.w < 2.5 ? 2.2 : 0.0; else if (mt == 7) vEmi = aEst.w > 2.5 ? 1.6 : 0.0; else if (mt == 8) vBri = 0.55; else if (mt == 9) vBri = 0.6;
         vColor *= aEst.x; vBri *= aEst.x * aEst.x;`);
       sh.fragmentShader = 'varying float vEmi, vBri;\n' + sh.fragmentShader.replace('#include <specularmap_fragment>', 'float specularStrength = vBri;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * vEmi;');
     };

@@ -198,13 +198,22 @@ la obra al norte y el **Complejo Costa Sur**, con dos canchitas de fútbol 5 que
 - **Colectivos** rojos y blancos (un diseño por línea, con número y ramal en el techo) que recorren las líneas
   104, 105, 108 y 109: los recorridos están en [`data/colectivos.txt`](data/colectivos.txt) y `tools/routes.py` los
   convierte en caminos sobre la red de calles (empareja nombres aunque estén abreviados). Paran cada tanto.
-- **Autos** comunes, camionetas, deportivos rápidos, **motos** y un deportivo negro con una Z en el techo (diseño
-  propio). Cada tipo tiene su velocidad, aceleración y agarre.
+- **Vehículos** (`game/vehiculos.js`): sedán, chico, fitito, clásico de los setenta, rural, SUV, pickup, doble cabina, utilitario,
+  furgón, combi escolar, fletero, camión, deportivo, el negro con la Z, moto, motito, cuatri y remís, más los de las misiones
+  (recolector y camioneta de la DPEC). Cada uno tiene su velocidad, aceleración, agarre, peso y giro. Diseños propios, sin marcas.
 - La IA sigue el carril con "persecución pura" (apunta a un punto un poco más adelante), así no pega saltos.
 - **Tendidos de cables**: postes de madera con cables colgando a un costado de las calles y cruzándolas.
 
+## En el río
+
+`game/lanchas.js` suma lanchas, cruceros, canoas y motos de agua amarradas en los muelles, y botes de remo olímpico (single, doble,
+cuatro y ocho con timonel) en la bajada de Regatas. Se suben con ENTER desde el muelle o la orilla, y para bajar hay que
+arrimarse a la costa. Otras salen solas de los muelles, dan una vuelta por el río y vuelven. Al remar, el bote avanza con cada palada.
+
 ## Estructura
 
+- `game/vehiculos.js`: fichas y modelos 3D de los vehículos, con el kit para sumar otros (la cabecera explica cómo).
+- `game/lanchas.js`: embarcaciones, física del agua, amarras y recorridos.
 - `tools/fetch_osm.py`: descarga calles, edificios, plazas, río y puente.
 - `tools/fetch_buildings.py`: descarga las siluetas de edificios de Microsoft para el área.
 - `tools/build_map.py`: rasteriza todo a una grilla de tiles, más la red vial (con mano única/doble) para el tráfico.
