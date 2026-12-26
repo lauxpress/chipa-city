@@ -1374,8 +1374,8 @@ function boot() {
   // escape: perder a la policía
   // st.auto: deja un auto abierto cerca si estás a pie; st.ventaja: segundos hasta que aparece el primer patrullero
   STEPS.escape = (st, run) => {
-    const want = clamp((st.stars || 2) - run.fallos, 1, 5), TH = [1, 4, 9, 16, 25];
-    if (C.wantedLevel() < want) C.crime(TH[want - 1]);
+    const want = clamp((st.stars || 2) - run.fallos, 1, 5);
+    C.buscar(want);
     C.ventaja((st.ventaja != null ? st.ventaja : 5) + run.fallos * 2);
     run.hint = st.hint || 'Perdé a la policía';
     let t = 0, auto = null, mk = null;

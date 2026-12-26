@@ -34,8 +34,11 @@
   #wanted { top: 44px; right: 14px; display: flex; gap: 3px; filter: drop-shadow(0 2px 0 #000); }
   .star { display: inline-block; width: 16px; height: 16px; background: #4a4650;
           clip-path: polygon(50% 0, 62% 36%, 100% 36%, 69% 58%, 81% 96%, 50% 73%, 19% 96%, 31% 58%, 0 36%, 38% 36%); }
-  .star.on { background: var(--accent); }
-  #wanted.chase .on { animation: blink .5s steps(2) infinite; }
+  .star.on { background: linear-gradient(to right, var(--accent) calc(100% - var(--v, 0%)), #4a4650 0); }
+  #wanted.chase .on { animation: sirena .7s steps(1) infinite; } #wanted.chase .on:nth-child(even) { animation-delay: -.35s; }
+  #wanted.busca .on { animation: blink 1.1s steps(2) infinite; }
+  @keyframes sirena { 0% { background: var(--accent); } 50% { background: #ff5a4a; } }
+  .fono { font: 700 11px/16px system-ui, sans-serif; color: #fff; background: #d23a2a; padding: 0 5px; border-radius: 3px; margin-right: 3px; animation: blink .6s steps(2) infinite; }
   #weapon { bottom: 62px; left: 16px; font-size: 18px; font-weight: 600; line-height: 1.5; }
   /* firma: logo de Baresand abajo a la izquierda, con link a su página */
   #baresand { position: fixed; left: 12px; bottom: 10px; z-index: 20; display: block; line-height: 0; padding: 6px 10px;
@@ -186,7 +189,7 @@
     <b>FLECHAS / WASD</b> caminar · manejar &nbsp; <b>SHIFT</b> correr<br>
     <b>ENTER / F</b> subir a un auto · bajarse · hablar<br>
     <b>ESPACIO</b> disparar (apunta solo) · freno de mano (en auto) &nbsp; <b>B</b> bocina · <b>R</b> radio<br>
-    <b>CANA</b> si hacés lío te busca: perdelos 6 segundos o pintá el auto en un taller<br>
+    <b>CANA</b> si hacés lío y te ven, te busca: escondete hasta que se apaguen las estrellas o pintá el auto en un taller<br>
     <b>T</b> changa (remís en auto, reparto en moto) · <b>G</b> cuaderno · <b>TAB</b> misiones<br>
     <b>ARRASTRAR</b> o <b>X / C</b> girar la cámara · <b>V</b> volver a la vista normal<br>
     <b>M</b> mapa · <b>ESC</b> menú y minijuegos · <b>H</b> esta ayuda
@@ -215,6 +218,7 @@
 <script src="avion.js"></script>
 <script src="corsos.js"></script>
 <script src="render3d.js"></script>
+<script src="policia.js"></script>
 <script src="game.js"></script>
 <script src="missions_data.js"></script>
 <script src="scenes.js"></script>
