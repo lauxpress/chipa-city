@@ -264,8 +264,8 @@
     function startJob() {
       if (busy()) { C.showMsg('TERMINÁ LA MISIÓN PRIMERO', 2); return; }
       const c = P.car; if (!c) { C.showMsg('SUBITE A UN AUTO (REMÍS) O A UNA MOTO (REPARTO)', 3); return; }
-      if (c.type === 'police' || c.type === 'bus') { C.showMsg('CON ESTE NO, CHAMIGO', 2); return; }
-      if (c.type === 'moto') {
+      const f = C.VTYPE[c.type] || {}; if (c.cop || c.agua || c.fly || c.type === 'police' || c.type === 'bus' || f.masa > 2.2) { C.showMsg('CON ESTE NO, CHAMIGO', 2); return; }
+      if (f.moto) {
         job = { kind: 'reparto', left: 5, total: 5, t: 0, pay: 0 }; nextDrop();
         card('CHANGA', 'Reparto de chipá', 'Cinco pedidos. Cuanto más rápido, más propina. <b style="display:inline;font-size:14px">T</b> para dejar.', 5);
       } else {
