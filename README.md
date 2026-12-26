@@ -186,8 +186,8 @@ edificios que la rodean (Casa de Gobierno, Legislatura, Jefatura de Policía, Es
 **Teatro Vera** con el balcón de la esquina de San Juan y 25 de Mayo. Los frentes son "láminas": dibujos en alta hechos por
 código sobre la pared, con molduras, columnas y balcones en volumen por delante. No se usan las fotos de referencia en el juego.
 `game/plazas_centro.js` suma la **Plaza Cabral** (el sargento, las letras CORRIENTES, la Catedral y la Escuela Belgrano), la
-**Plaza Libertad** (el monumento con su fuente y la vieja Estación) y la **Plaza de la Cruz** (la cruz de piedra, el escenario y el
-templo). La planta está calcada de tomas aéreas: las coordenadas son píxeles de la toma y `marco()` las lleva al mapa.
+**Plaza Libertad** (el monumento con su fuente y la vieja Estación) y la **Plaza de la Cruz** (el Dr. José Ramón Vidal, el monumento a la Cruz,
+la glorieta y el templo). La planta está calcada de tomas aéreas: las coordenadas son píxeles de la toma y `marco()` las lleva al mapa.
 Para sumar otra plaza: `L.tiles` para el piso, `L.sembrados` para que solo crezca lo plantado a mano, `cara(a, b)` y
 `lamina()` para un frente.
 

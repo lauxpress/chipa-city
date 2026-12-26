@@ -166,9 +166,10 @@ del Poder Judicial si aparecen fotos de esos lados.
 Hecho en `plazas_centro.js` con las 21 fotos de Lau: las tres plazas, la Catedral, la Escuela N° 1 Belgrano, la vieja Estación y el
 templo de la Cruz de los Milagros. Los cuatro frentes miran al norte, hacia su plaza.
 
+Plaza de la Cruz, corregida con la captura de Lau: el Dr. José Ramón Vidal va en el centro, el monumento a la Cruz del lado de
+Belgrano, frente al templo, y la glorieta sobre Buenos Aires.
+
 A confirmar con Lau:
-- Plaza de la Cruz: a quién representa la estatua del pedestal rojo y dónde está hoy. Se puso al este de la cruz de piedra, en el cruce de senderos.
-- El escenario rojo con almenas está ubicado por la toma aérea (sobre Buenos Aires); no se ve con claridad entre los árboles.
 - Plaza Cabral: en la toma aérea el jardín del este estaba en obra; se dibujó terminado, con césped y senderos.
 
 ## Girar la cámara (26/12/2026)
