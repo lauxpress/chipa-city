@@ -14,6 +14,8 @@
   function p3(tipo, x, y, z, vx, vy, vz, vida, tam, col) { if (!scene) return; if (PS.length >= MAXP) PS.splice(0, 1); PS.push({ tipo, x, y, z, vx, vy, vz, vida, max: vida, tam, col, g: rnd(0, 6) }); }
   const polvo = (x, y, z, n, r) => { for (let i = 0; i < (MOVIL ? n / 2 : n); i++) { const a = rnd(0, 6.28), v = rnd(4, 26); p3('humo', x + Math.cos(a) * rnd(0, r), y + Math.sin(a) * rnd(0, r), z + rnd(0, 4), Math.cos(a) * v, Math.sin(a) * v, rnd(2, 14), rnd(0.6, 1.3), rnd(1.8, 4.6), Math.random() < 0.5 ? '#b8ac98' : '#cfc5b2'); } };
   const gota = (x, y, z, vx, vy, vz) => p3('agua', x, y, z, vx, vy, vz, 3, rnd(0.8, 2.3), Math.random() < 0.3 ? '#dff2ff' : '#6fb4e8');
+  const papel = (x, y, z, vx, vy) => p3('papel', x, y, z, vx + rnd(-45, 45), vy + rnd(-45, 45), rnd(20, 75), rnd(2.5, 5), rnd(1.2, 2), ['#f4f0e4', '#e8e4d8', '#e23c3c', '#2a6ad8', '#f0b020'][Math.floor(rnd(0, 5))]);
+  const trozo = (x, y, z, col) => p3('cascote', x, y, z, rnd(-45, 45), rnd(-45, 45), rnd(15, 60), rnd(2, 5), rnd(0.7, 1.5), col);
   // el estallido que se ve: bola de fuego, humo, chispas y cascotes
   function estallido(x, y, z, r) {
     const k = r / 40, n = MOVIL ? 0.5 : 1;
@@ -28,6 +30,7 @@
       const p = PS[i]; p.vida -= dt; if (p.vida <= 0) { PS.splice(i, 1); continue; }
       const pesa = p.tipo === 'agua' || p.tipo === 'cascote' || p.tipo === 'chispa'; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       if (pesa) { p.vz -= 130 * dt; if (p.z < 0.4) { p.z = 0.4; if (p.tipo === 'agua') { if (p.max === 3) { p.vida = p.max = 0.3; p.vx *= 0.4; p.vy *= 0.4; p.vz = rnd(10, 32); p.tam *= 0.6; } else p.vz = 0; } else { p.vz *= -0.4; p.vx *= 0.55; p.vy *= 0.55; } } }
+      else if (p.tipo === 'papel') { p.vx *= 1 - 1.8 * dt; p.vy *= 1 - 1.8 * dt; p.vz = Math.max(p.vz - 80 * dt, -9); if (p.z < 0.4) { p.z = 0.4; p.vx = p.vy = p.vz = 0; } else { p.x += Math.sin(p.vida * 5 + p.g) * 9 * dt; p.y += Math.cos(p.vida * 4 + p.g) * 9 * dt; } }
       else { const f = Math.exp(-(p.tipo === 'fuego' ? 4.5 : 1.8) * dt); p.vx *= f; p.vy *= f; p.vz = p.vz * f + (p.tipo === 'humo' ? 7 : 26) * dt; if (p.z < 1) p.z = 1; }
     }
     for (let i = luces.length - 1; i >= 0; i--) if ((luces[i].t -= dt) <= 0) luces.splice(i, 1);
@@ -58,7 +61,7 @@
   // puntería del lanzamisiles: además de los de siempre, los objetos rompibles y el helicóptero
   function blanco(a, best, bs) {
     const P = C.player, prueba = (o, R, w) => { const d = dist(o, P); if (d > R || d < 20) return; const off = Math.abs(angDif(Math.atan2(o.y - P.y, o.x - P.x), a)); if (off > 0.5) return; const s = (d + off * 130) * w; if (s < bs) { bs = s; best = o; } };
-    if (D()) for (const o of D().objetos) if (!o.roto) prueba(o, 420, 0.6);
+    if (D()) for (const o of D().objetos) if (!o.roto) o.alto > 45 ? prueba(o, 420, 0.6) : prueba(o, 230, 1.2);
     const H = C.poli && C.poli.heli; if (H) prueba(H, 420, 0.4);
     return best;
   }
@@ -101,16 +104,16 @@
     else if (m.vida - dt <= 0) { m.vida = 0; boom(m.x, m.y, m.z + 1, { r: 44, dano: 80, mio: true }); }
   }
   // charco de fuego de la molotov
-  function prender(x, y, z) {
-    fuegos.push({ x, y, z, t: 9, r: 21, q: 0 }); X.scorch(x, y); X.sfxAt(x, y, v => { C.sfx.burst(0.5, 0.4 * v, 2600); C.sfx.burst(0.9, 0.3 * v, 700); }); C.crime(0.6, 'danios');
+  function prender(x, y, z, mio = true) {
+    fuegos.push({ mio, x, y, z, t: 9, r: 21, q: 0 }); X.scorch(x, y); X.sfxAt(x, y, v => { C.sfx.burst(0.5, 0.4 * v, 2600); C.sfx.burst(0.9, 0.3 * v, 700); }); if (mio) C.crime(0.6, 'danios');
     for (let i = 0; i < 24; i++) { const a = rnd(0, 6.28), v = rnd(15, 70); p3('fuego', x, y, z + 2, Math.cos(a) * v, Math.sin(a) * v, rnd(5, 40), rnd(0.4, 0.8), rnd(2.5, 5)); }
   }
   function arder(f, dt) {
     f.t -= dt; const r = f.r * Math.min(1, f.t / 2, (9 - f.t) * 4 + 0.3), n = MOVIL ? 1 : 2, P = C.player;
     for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), q = Math.sqrt(Math.random()) * r, x = f.x + Math.cos(a) * q, y = f.y + Math.sin(a) * q; p3('fuego', x, y, f.z + 1.5, rnd(-4, 4), rnd(-4, 4), rnd(14, 34), rnd(0.35, 0.7), rnd(2, 4.4)); if (Math.random() < 0.12) p3('humo', x, y, f.z + 12, rnd(-4, 4), rnd(-4, 4), rnd(12, 24), rnd(0.8, 1.6), rnd(2, 4), '#3a3638'); if (!scene) X.parts.push({ x, y, vx: 0, vy: -12, life: 0.4, max: 0.4, kind: 'fire', size: 2 }); }
     f.q -= dt; if (f.q > 0) return; f.q = 0.25;
-    for (const p of C.peds) if (!p.dead && !p.mission && Math.hypot(p.x - f.x, p.y - f.y) < r && Math.abs((p.z || 0) - f.z) < 10) C.killPed(p, true);
-    for (const c of C.cars) if (!c.wreck && Math.hypot(c.x - f.x, c.y - f.y) < r + c.w / 2 && Math.abs((c.z || 0) - f.z) < 10) { c.culpa = X.simT; C.damageCar(c, 6); }
+    for (const p of C.peds) if (!p.dead && !p.mission && Math.hypot(p.x - f.x, p.y - f.y) < r && Math.abs((p.z || 0) - f.z) < 10) C.killPed(p, f.mio);
+    for (const c of C.cars) if (!c.wreck && Math.hypot(c.x - f.x, c.y - f.y) < r + c.w / 2 && Math.abs((c.z || 0) - f.z) < 10) { if (f.mio) c.culpa = X.simT; C.damageCar(c, 6); }
     if (!P.car && !P.bus && !P.dead && Math.hypot(P.x - f.x, P.y - f.y) < r && Math.abs((P.z || 0) - f.z) < 10) X.herir(5);
   }
   function paso(dt) {
@@ -136,21 +139,22 @@
     scene.add(g); return g;
   }
   function frame(XF) {
-    if (!scene) return; if (D()) D().dibujar();
+    if (!scene) return; if (D()) D().dibujar(XF);
     const us = { misil: 0, granada: 0, molotov: 0 };
     for (const m of tiros) { const l = modelos[m.tipo], g = l[us[m.tipo]] || (l.push(armar(m.tipo)), l[us[m.tipo]]); us[m.tipo]++; g.visible = true; g.position.set(m.x, -m.y, m.z);
       if (m.tipo === 'misil') { vA.set(Math.cos(m.a) * Math.cos(m.inc), -Math.sin(m.a) * Math.cos(m.inc), Math.sin(m.inc)); g.quaternion.setFromUnitVectors(vB.set(1, 0, 0), vA); XF.halo(m.x, m.y, m.z, 12, color('#ffb060'), 0.9); XF.addLight(m.x, m.y, 0, 90, 1.6, 0.9, 0.4, 0, 1, 0, 1, m.z); } else g.rotation.set(0.4, m.giro, m.giro * 0.7); }
     for (const t in modelos) for (let i = us[t]; i < modelos[t].length; i++) modelos[t][i].visible = false;
     let a = 0, b = 0, c = 0;
     for (const p of PS) {
-      const f = p.vida / p.max, luz = p.tipo === 'fuego' || p.tipo === 'chispa', cub = p.tipo === 'cascote'; let s = p.tam;
+      const f = p.vida / p.max, luz = p.tipo === 'fuego' || p.tipo === 'chispa', cub = p.tipo === 'cascote' || p.tipo === 'papel'; let s = p.tam;
       if (p.tipo === 'humo') s *= Math.min(1, (1 - f) * 5 + 0.35) * (f < 0.45 ? f / 0.45 : 1) * (1.5 - f * 0.5); else if (p.tipo === 'fuego') s *= f < 0.6 ? f / 0.6 : 1; else if (p.tipo === 'agua') s *= p.max < 1 ? f : 1; else if (f < 0.2) s *= f * 5;
       if (s < 0.05) continue; const m = luz ? brilla : cub ? cubos : opaca, i = luz ? b++ : cub ? c++ : a++;
       qT.setFromEuler(eu.set(p.g + (cub ? p.vida * 7 : 0), p.g * 2, p.g)); vB.set(s, s, s); if (p.tipo === 'agua') { const v = clamp(Math.abs(p.vz) / 60, 1, 2); qT.identity(); vB.set(s * 0.8, s * 0.8, s * v); }
+      if (p.tipo === 'papel') vB.set(s, s * 1.3, 0.12);
       mT.compose(vA.set(p.x, -p.y, p.z), qT, vB); m.setMatrixAt(i, mT); m.setColorAt(i, cA.copy(color(luz ? FUEGO[Math.min(4, Math.floor((1 - f) * (p.tipo === 'chispa' ? 3 : 5)))] : p.col)));
     }
     for (const [m, n] of [[opaca, a], [brilla, b], [cubos, c]]) { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
-    for (const l of luces) { const k = l.t / l.max; XF.addLight(l.x, l.y, 0, l.r, 3.4 * k, 2.1 * k, 0.9 * k, 0, 1, 0, 1, Math.max(10, l.z)); XF.halo(l.x, l.y, l.z, l.r * 0.32, color('#ffc070'), k); }
+    for (const l of luces) { const k = l.t / l.max; XF.addLight(l.x, l.y, 0, l.r, 3.4 * k, 2.1 * k, 0.9 * k, 0, 1, 0, 1, Math.max(62, l.z)) /* más de 60: ver lightMat, así no se corta en línea recta */; const h = l.r * 0.27; XF.halo(l.x, l.y, Math.max(l.z, h * 0.8), h, color('#ffc070'), k); /* que el piso no corte el halo */ }
     for (const f of fuegos) { const k = Math.min(1, f.t / 2) * (0.85 + Math.random() * 0.25); XF.addLight(f.x, f.y, f.z, 110, 2.2 * k, 1.1 * k, 0.35 * k, 0, 1, 0, 1, 12); }
   }
   // el arma en la mano: la palma está en (4, 3.05, 7.4), con x hacia adelante
@@ -172,7 +176,7 @@
     const tipo = X.PICK_TYPES.find(t => t.id === 'misil'); if (!D()) return;
     // la mejor vereda es la que queda cerca, sin un edificio alto en el medio y con la torre a la vista (la cámara mira desde el sur)
     for (const o of D().objetos) {
-      let m = null, mp = Infinity;
+      if (o.alto < 45) continue; let m = null, mp = Infinity;
       for (let r = 6; r < 40; r++) for (let k = 0; k < 48; k++) {
         const u = Math.cos(k * 0.1309), v = Math.sin(k * 0.1309), x = o.x + u * r * 12, y = o.y + v * r * 12; if (r * 12 + (v < 0 ? 90 : 0) >= mp || C.tileAtPx(x, y) !== C.T.SIDE || C.solidPx(x, y) || X.pickups.some(p => Math.hypot(p.x - x, p.y - y) < 30)) continue;
         let h = 0; for (let q = 3; q < r; q++) h = Math.max(h, techo(o.x + u * q * 12, o.y + v * q * 12)); h = Math.max(h, techo(x, y + 20), techo(x, y + 45) - 15);
@@ -181,6 +185,6 @@
       if (m) { o.caja = m; X.pickups.push({ x: m[0], y: m[1], type: tipo, respawn: 0 }); }
     }
   }
-  window.ARMAS = { build3d, frame, mano, tirar, blanco, boom, estallido, polvo, gota, tiros, get particulas() { return PS.length; } };
+  window.ARMAS = { build3d, frame, mano, tirar, blanco, boom, estallido, polvo, gota, papel, trozo, prender, tiros, get particulas() { return PS.length; } };
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot, { once: true });
 })();
