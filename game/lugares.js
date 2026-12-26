@@ -162,10 +162,10 @@
     L.remove.push([1840, 345], [1827.6, 356], [1850, 335]); L.tiles.push([[[1819, 345], [1851, 326], [1863, 338], [1846, 360], [1842, 367]], T.SIDE, [T.BLOCK, 8, T.YARD]]); // el estadio, el edificio, la bajada techada, el galpón y los veleros están en regatas.js
     LM['Regatas (quincho)'] = { height: 7, storey: 3.5, wall: '#c8bca6', trim: '#8a5a44', style: 'moderno', roof: { shape: 'gable', color: '#9a6f5c', rise: 7, tex: 'chapa' } }; add('Regatas (quincho)', 2, q([[456, 454], [540, 438], [584, 548], [520, 584]]));
     const pl = K(1195, 350); pl[1] += 7.6; L.playon = pl; L.courts.push({ x: pl[0], y: pl[1], a: G0 + 0.4, l: 12.6, w: 7, river: 1 }); L.tiles.push([caja(pl[0], pl[1], G0 + 0.4, 17, 11), T.SIDE, [T.GRASS, T.YARD, T.PATH]]); L.clear.push([pl[0], pl[1], 10]);
-    // playa con sombrillas de paja, muelles y piletas
-    L.piletas = [[...K(533, 76), 12, 5.8, G0 + 0.13], [...K(620, 92), 12, 5.8, G0 + 0.13]]; L.tiles.push([q([[492, 98], [632, 116], [628, 130], [490, 116]]), T.SIDE, [T.WATER]]); L.paja = [];
+    // playa con sombrillas de paja y muelles (las piletas flotantes están en piletas.js)
+    L.paja = [];
     for (const [x, y] of [[545, 190], [560, 212], [585, 170], [610, 185], [622, 205], [640, 225], [655, 200], [672, 212], [690, 235], [706, 225], [720, 246], [745, 240], [600, 230], [570, 245], [665, 250]]) L.paja.push(K(x, y));
-    for (const g of [S(503, 112, 503, 205), S(872, 224, 872, 268), S(845, 225, 895, 225), S(1190, 235, 1455, 338), S(1262, 262, 1297, 178, 1256, 170), S(1460, 345, 1500, 234, 1450, 220)]) { strip(g, 0.75, T.PEAT); N.docks.push(g); }
+    for (const g of [S(872, 224, 872, 268), S(845, 225, 895, 225), S(1190, 235, 1455, 338), S(1262, 262, 1297, 178, 1256, 170), S(1460, 345, 1500, 234, 1450, 220)]) { strip(g, 0.75, T.PEAT); N.docks.push(g); }
     for (const [u, v] of [[463, 98], [768, 172]]) N.boats.push([...K(u, v), G0 + 1.35, 6]);
     L.carteles.push({ x: K(640, 508)[0], y: K(640, 508)[1], a: G0 - 0.25, w: 96, z: 14, h: 12, t: 'CLUB DE REGATAS CORRIENTES', bg: '#2a5aa8', fg: '#ffffff' });
   }
@@ -217,7 +217,7 @@
   if (DX || DY) {
     const hechos = new Set(), pt = p => { if (!hechos.has(p)) { hechos.add(p); p[0] += DX; p[1] += DY; } }, pares = p => { if (!hechos.has(p)) { hechos.add(p); for (let i = 0; i + 1 < p.length; i += 2) { p[i] += DX; p[i + 1] += DY; } } }, linea = p => { if (!hechos.has(p)) { hechos.add(p); p.forEach(pt); } }, obj = o => { o.x += DX; o.y += DY; };
     for (const t of L.tiles) linea(t[0]); for (const l of [L.walls, L.zonas, L.cascos]) l.forEach(linea); for (const d of L.defensas) { linea(d.R); pt(d.dentro); } for (const d of L.decks) linea(d.p); linea(L.subest); linea(L.vela);
-    for (const l of [L.remove, L.names, L.clear, L.round, L.globos, L.lights, L.bulbs, L.trafos, L.piletas, L.paja, L.terminal.cols, L.terrazaU]) l.forEach(pt); for (const l of [L.courts, L.carteles]) l.forEach(obj); pt(L.playon); pt(L.tanque);
+    for (const l of [L.remove, L.names, L.clear, L.round, L.globos, L.lights, L.bulbs, L.trafos, L.paja, L.terminal.cols, L.terrazaU]) l.forEach(pt); for (const l of [L.courts, L.carteles]) l.forEach(obj); pt(L.playon); pt(L.tanque);
     for (const a of L.arboles) { a[1] += DX; a[2] += DY; } for (const p of L.pergolas) for (const i of [0, 2]) { p[i] += DX; p[i + 1] += DY; } for (const l of [L.claustro, L.linternas, L.porticos]) l.forEach(pares); pares(L.muelle.eje); pt(L.muelle.cabezal); pt(L.muelle.medio); pares(L.espigon);
     L.terminal.x += DX * 12; L.terminal.y += DY * 12; N.docks.forEach(pares); N.fences.forEach(f => { f[0] += DX; f[1] += DY; f[2] += DX; f[3] += DY; }); for (const l of [N.boats, N.parasols, N.flags, N.turrets]) l.forEach(pt); pt(L.tanqueU); L.caras.forEach(obj); obj(L.nac); obj(L.quincho); L.donBosco.forEach(pt); obj(L.porton); pt(M.poi.patagonia);
   }
@@ -305,8 +305,7 @@
     if (window.TERRAZA) window.TERRAZA.build3d({ ...A, bar, rail });
     for (const H of L.cascos) { const q = H.map(([x, y]) => [X(x), X(y)]), steel = rgb('#34506a'); quad4(g, [...q[0], 2.6], [...q[1], 2.6], [...q[2], 2.6], [...q[3], 2.6], rgb('#846c54')); for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; bar(a[0], a[1], b[0], b[1], 1.6, -1, 3.2, steel); rail([a, b], white, 5, 3); } }
     { const E = L.espigon.map(X), c = [rgb('#8a8276'), rgb('#9c9486'), rgb('#746c62')]; let n = 0; for (let i = 0; i + 3 < E.length; i += 2) { const [a, b, d, f] = E.slice(i, i + 4), l = Math.hypot(d - a, f - b), ux = (d - a) / l, uy = (f - b) / l; for (let k = 0; k < l; k += 7) for (const s of [-1, 1]) for (const o of [27, 34]) { const h = Math.abs(Math.sin(n++ * 12.9898) * 43758.5453) % 1, r = 3.4 + h * 2.6, k2 = k + h * 4; obox(g, a + ux * k2 - uy * s * (o + h * 3), b + uy * k2 + ux * s * (o + h * 3), Math.cos(h * 6), Math.sin(h * 6), r, r * 0.75, -1, o === 27 ? 4 : 2.2, c[n % 3], mul(c[n % 3], 0.7)); } } }
-    // Regatas: piletas flotantes y sombrillas de paja de la playa
-    for (const [x, y, w, h, an] of L.piletas) { const a = X(x), b = X(y), W = w * 6, D = h * 6, ux = Math.cos(an), uy = Math.sin(an), e = (s, t) => [a + ux * s - uy * t, b + uy * s + ux * t]; obox(g, a, b, ux, uy, W + 9, D + 9, 0, 2.6, rgb('#e8e4da'), rgb('#9a968c')); obox(g, a, b, ux, uy, W, D, 2.6, 2.8, rgb('#55c4e2'), rgb('#4fc3e8')); for (let k = 1; k < 4; k++) { const p = e(-W, -D + k * D / 2), q = e(W, -D + k * D / 2); bar(p[0], p[1], q[0], q[1], 0.3, 2.8, 3.1, rgb('#e2452e')); } rail([e(-W - 9, -D - 9), e(W + 9, -D - 9), e(W + 9, D + 9)], white, 5, 2.6); for (let k = -2; k <= 2; k++) { const p = e(k * W * 0.4, D + 5.5); obox(g, p[0], p[1], -uy, ux, 3, 1.4, 2.6, 3.6, rgb('#2a6ab8'), rgb('#1f4f8a')); } }
+    // Regatas: sombrillas de paja de la playa
     for (const [x, y] of L.paja) { const a = X(x), b = X(y); post(a, b, 0.5, 8, wood); prism8(g, a, b, 7.8, 6.2, 7, mul(paja, 0.9), mul(paja, 0.6)); prism8(g, a, b, 5, 7, 8.2, paja, mul(paja, 0.75)); prism8(g, a, b, 2, 8.2, 9.2, mul(paja, 1.1), paja); }
     // aros de básquet
     for (const c of L.courts) for (const s of [-1, 1]) { const ux = Math.cos(c.a) * s, uy = Math.sin(c.a) * s, x = X(c.x) + ux * (c.l * 6 + 2), y = X(c.y) + uy * (c.l * 6 + 2); post(x, y, 0.9, 13, iron); obox(g, x - ux * 5, y - uy * 5, -uy, ux, 5, 0.4, 10.4, 15, white, white); prism8(g, x - ux * 8, y - uy * 8, 2, 11.2, 11.6, rgb('#f06a20'), rgb('#f06a20')); bar(x, y, x - ux * 5, y - uy * 5, 0.4, 12, 12.8, iron); }
