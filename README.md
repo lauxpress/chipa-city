@@ -21,6 +21,8 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | Espacio | disparar (a pie) · freno de mano (en auto) |
 | Q / E | cambiar arma |
 | T | changa: en auto, remís · en moto, reparto de chipá |
+| ENTER en una parada | elige qué línea esperar; con el colectivo frenado, del lado de la puerta, paga el boleto ($20) y sube de pasajero. Del lado del chofer lo robás |
+| Arriba del colectivo | ENTER toca el timbre (bajás en la próxima parada, o ahí mismo si está frenado); ESPACIO adelanta el viaje |
 | ENTER (a pie, junto a una vendedora) | comprar chipá ($50, cura) |
 | G | cuaderno de la ciudad |
 | En un avión | ↑ acelera, ↓ frena, ← → dobla, ESPACIO sube, SHIFT baja; ENTER en el aire salta en paracaídas |
@@ -198,8 +200,10 @@ la obra al norte y el **Complejo Costa Sur**, con dos canchitas de fútbol 5 que
 - **Colectivos**: 28 ramales de las líneas 101 a 106, 108, 109 y 110, más el Aerobus, con ida y vuelta completas dentro del mapa. Los
   recorridos están en [`data/colectivos.txt`](data/colectivos.txt) (trazas de la Municipalidad) y `tools/make_recorridos.py` los
   convierte en caminos sobre la red de calles y escribe `game/recorridos.js`; hay que correrlo si cambian los recorridos o `map.js`.
-  `game/colectivos.js` tiene el modelo 3D, los colores de cada línea (inventados, menos la base roja y blanca) y las paradas: poste
+  `game/colectivos.js` tiene el modelo 3D, los colores de cada línea (101 a 106 según fotos de 2005 a 2016; 108, 109, 110 y Aerobus, inventados) y las paradas: poste
   con cartel, refugio donde entra y gente esperando, que sube cuando frena el colectivo.
+  El viaje de pasajero está en el mismo archivo (`COLECTIVOS.viaje`): el jugador queda en `player.bus`, no en `player.car`, y el
+  colectivo lo sigue manejando el tráfico. Si en la parada no viene ninguno cerca, el más lejano de esa línea se acomoda unas cuadras antes.
 - **Autos** comunes, camionetas, deportivos rápidos, **motos** y un deportivo negro con una Z en el techo (diseño
   propio). Cada tipo tiene su velocidad, aceleración y agarre.
 - La IA sigue el carril con "persecución pura" (apunta a un punto un poco más adelante), así no pega saltos.

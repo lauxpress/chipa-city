@@ -1560,7 +1560,7 @@ window.createRender3D = function (G) {
       const o2 = sprites.get(sprMat(img)); o2.position.set(p.x, -p.y, (p.z || 0) + img.height * 0.5 * 0.86 + 0.4);
       o2.quaternion.copy(qParado); o2.scale.set(img.width, img.height, 1);
     }
-    if (!player.car && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para, false);
+    if (!player.car && !player.bus && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para, false);
     if (player.para) drawParacaidas(player);
     for (const m of ESTAND) if (m) m.visible = false;
     if (window.CORSOS && window.CORSOS.dibujar && window.ZONAS && window.ZONAS.corso) window.CORSOS.dibujar(COMP(vis, vcx, vcy, Math.max(gw, gh) / 2));
