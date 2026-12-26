@@ -42,11 +42,11 @@
     const p = []; for (let i = 0; i < B.pts.length; i += 2) p.push([B.pts[i], B.pts[i + 1]]); if (p[0][0] > p[p.length - 1][0]) p.reverse();
     const lados = [[], []]; let d = 0;
     for (let i = p.length - 1; i > 0 && d < ESTRIBO; i--) { const a = p[i], b = p[i - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = l * MD.tileMeters, ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
-      for (let s = 0; s < m; s += 4) { const q = d + s; if (q < 74 || q > ESTRIBO) continue; const x = a[0] + ux * s / MD.tileMeters, y = a[1] + uy * s / MD.tileMeters, w = B.w / 2 + 0.1; lados[0].push([x - uy * w, y + ux * w]); lados[1].push([x + uy * w, y - ux * w]); } d += m; }
+      for (let s = 0; s < m; s += 4) { const q = d + s; if (q > ESTRIBO) continue; const x = a[0] + ux * s / MD.tileMeters, y = a[1] + uy * s / MD.tileMeters, w = B.w / 2 + 0.1; lados[0].push([x - uy * w, y + ux * w]); lados[1].push([x + uy * w, y - ux * w]); } d += m; }
     if (lados[0].length > 1) L.walls.push([...lados[0], ...lados[1].reverse()]);
   }
   const TORRES = [[745, 455], [812, 456], [1177, 450], [1025, 269], [1145, 248], [1273, 256], [1080, 347], [1232, 326]].map(p => Q(...p));
-  TORRES.push(N(721.6, 1968.6), N(758.7, 1974), N(798.8, 1980.3), N(870.2, 2036.2), N(898.5, 2040)); // las tres primeras son las del Paseo Arazaty; todas con la base en el pasto, nunca en la calzada
+  TORRES.push(N(721.6, 1968.6), N(758.7, 1974), N(798.8, 1980.3), N(870.2, 2037.4), N(898.5, 2041.2)); // las tres primeras son las del Paseo Arazaty; todas con la base en el pasto, nunca en la calzada
   for (const [x, y] of TORRES) { L.round.push([x, y, 0.5]); L.lights.push([x, y, 150, 1.5, 1.5, 1.4]); for (let i = 0; i < 3; i++) L.bulbs.push([x + Math.cos(i * 2.09) * 0.5, y + Math.sin(i * 2.09) * 0.5, 118]); }
   L.pergolas.push([...Q(440, 303), ...Q(453, 348), 2.2], [...Q(640, 336), ...Q(692, 344), 2.2], [...Q(463, 416), ...Q(490, 422), 2]);
   // el parterre de Alvear es corto: sale de la senda de la Costanera, se ensancha en el monumento y termina ahí nomás; después la avenida sigue sin parterre
@@ -192,7 +192,7 @@
     // torres de iluminación: fuste blanco con la base azul y la corona de reflectores
     { const w = rgb('#e6e6e2'), az2 = rgb('#24306e'), os = rgb('#4a4e54'); for (const t of TORRES) { const [x, y] = px(t); cil(g2, x, y, 4.6, 3, 0, 2, rgb('#8fa3b4')); cil(g2, x, y, 2.5, 2.4, 2, 13, az2); cil(g2, x, y, 2.4, 1.3, 13, 120, w); cil(g2, x, y, 5.6, 7.4, 116, 118, os); cil(g2, x, y, 7.4, 7.4, 118, 119, mul(os, 1.3)); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, u = Math.cos(a), v = Math.sin(a); obox(g2, x + u * 8.6, y + v * 8.6, u, v, 1.1, 1.5, 114.6, 117.6, os, rgb('#cfd4d6')); } } }
     // pórticos verdes: a = hacia dónde va el tránsito que los lee
-    const portico = (p, a, med, carteles) => { const [x, y] = px(p), ux = Math.cos(a), uy = Math.sin(a), rx = -uy, ry = ux, ox = rgb('#8a6a58'), Pp = (s, z, o = 0) => [x + rx * s + ux * o, y + ry * s + uy * o, z];
+    const portico = (p, a, med, carteles) => { const [x, y] = px(p), ux = Math.cos(a), uy = Math.sin(a), rx = -uy, ry = ux, ox = rgb('#8a6a58'), Pp = (s, z, o = 0) => [x + rx * s + ux * o, y + ry * s + uy * o, z > 20 ? z + 20 : z]; // la calzada pasa elevada (rampas.js)
       for (const s of [-1, 1]) for (const o of [-6, 6]) tubo(g2, Pp(s * med, 0, o), Pp(s * (med - 2), 34, o * 0.2), 1, 0.8, ox, 6); for (const z of [30, 35]) for (const o of [-1.4, 1.4]) tubo(g2, Pp(-med, z, o), Pp(med, z, o), 0.5, 0.5, ox, 5); const n = Math.round(med / 3); for (let i = 0; i < n; i++) { const q = s => -med + 2 * med * s / n; tubo(g2, Pp(q(i), i % 2 ? 30 : 35, -1.4), Pp(q(i + 1), i % 2 ? 35 : 30, -1.4), 0.35, 0.35, ox, 4); }
       for (const [s, w, h, l] of carteles) { const f = -2.4, c = lienzo(w, h, 12, cartel(l)); lamina(c, [[Pp(s - w / 2, 26, f), Pp(s + w / 2, 26, f), Pp(s + w / 2, 26 + h, f), Pp(s - w / 2, 26 + h, f), [[0, 0], [1, 0], [1, 1], [0, 1]]]]); quad4(g2, Pp(s - w / 2, 26, f + 0.5), Pp(s + w / 2, 26, f + 0.5), Pp(s + w / 2, 26 + h, f + 0.5), Pp(s - w / 2, 26 + h, f + 0.5), rgb('#7f8890')); } };
     portico(N(905, 2037), 0.09, 40, [[-16, 26, 13, ['AV. COSTANERA', '↖']], [15, 26, 15, ['AV. 3 DE ABRIL', 'RUTA 12  ↓']]]);

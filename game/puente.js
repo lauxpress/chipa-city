@@ -8,7 +8,7 @@
   const LANE = 245 / 2, SIDE = 163.5, PIER = 80.5, SHORE = 517; // m; SHORE: del agua (lado Corrientes) al centro del puente
   const ESTRIBO = 150, MURAL = 60, LUZ = 29; // m desde el final del tablero: dónde termina el viaducto, dónde nacen los murales; luz entre pilas en tierra
   // murales: lo que entradas.js viste con dibujos (los dos muros de la bajada y las columnas pintadas)
-  const P3 = window.PUENTE3D = { lamps: [], pylons: [], murales: { largo: 0, lados: [], columnas: [] } };
+  const P3 = window.PUENTE3D = Object.assign(window.PUENTE3D || {}, { lamps: [], pylons: [], murales: { largo: 0, lados: [], columnas: [] } }); // rampas.js ya puede haber dejado lo suyo
   // A: { G, T, TT, TS, HPM, VS, Geo, rgb, mul, quad4, tri3, obox, leg3, toMesh, toLines, plainMat, deckMat, group }
   P3.build = function (A) {
     const { G, TT, TS, HPM, VS, Geo, rgb, mul, quad4, tri3, obox, leg3 } = A, m = v => v * HPM, z = v => v * VS;
@@ -18,6 +18,7 @@
     const parts = new Map(), get = (s, k) => { const id = Math.floor(s / 900) + k; let g = parts.get(id); if (!g) parts.set(id, g = { k, g: Geo() }); return g.g; };
     const cables = { pos: [], col: [] };
     for (const b of G.BRIDGES) {
+      if (b.ramp) continue; // rampas.js
       const hw = b.wpx / 2, main = b.pylons;
       const at = s => { const q = G.bridgePoint(b, s), a = G.bridgePoint(b, Math.max(0, s - 6)), c = G.bridgePoint(b, Math.min(b.L, s + 6)), l = Math.hypot(c.x - a.x, c.y - a.y) || 1, ux = (c.x - a.x) / l, uy = (c.y - a.y) / l; return { x: q.x, y: q.y, ux, uy, nx: -uy, ny: ux, z: G.bridgeZ(b, s) }; };
       const off = (f, d, z0) => [f.x + f.nx * d, f.y + f.ny * d, z0];
@@ -63,10 +64,10 @@
         quad4(gp, off(f, -in0, d0), off(f, in0, d0), off(h, in0, d1), off(h, -in0, d1), mul(concD, 0.55)); // fondo de la viga
       }
       // ---- faroles: columnas blancas altas, una de cada lado alternadas cada 40 m
-      for (let s = m(20), k = 0; s < b.L - m(20); s += m(40), k++) {
-        const f = at(s); if (f.z < 12) continue; const sg = k % 2 ? 1 : -1, q = off(f, sg * (hw - m(1.1)), 0), g = get(s, 'p'), H = z(9);
-        obox(g, q[0], q[1], f.ux, f.uy, 0.55, 0.55, f.z, f.z + H, lampC, mul(lampC, 0.8)); const e = off(f, sg * (hw - m(2.6)), 0);
-        obox(g, (q[0] + e[0]) / 2, (q[1] + e[1]) / 2, f.nx, f.ny, m(0.9), 0.5, f.z + H - 0.8, f.z + H, lampC, mul(lampC, 0.8)); P3.lamps.push([e[0], e[1], f.z, H]);
+      for (let s = m(20), k = 0; s < b.L - m(b.fin ? 6 : 20); s += m(40), k++) {
+        const f = at(s); if (f.z < 12) continue; const sg = k % 2 ? 1 : -1, q = off(f, sg * (hw - m(0.7)), 0), g = get(s, 'p'), H = z(9);
+        obox(g, q[0], q[1], f.ux, f.uy, 0.55, 0.55, f.z, f.z + H, lampC, mul(lampC, 0.8)); const e = off(f, sg * (hw - m(3.6)), 0), c = off(f, sg * (hw - m(5.4)), 0);
+        obox(g, (q[0] + e[0]) / 2, (q[1] + e[1]) / 2, f.nx, f.ny, m(1.45), 0.5, f.z + H - 0.8, f.z + H, lampC, mul(lampC, 0.8)); obox(g, e[0], e[1], f.nx, f.ny, 2.6, 1.2, f.z + H - 1.5, f.z + H - 0.3, lampC, steel); P3.lamps.push([e[0], e[1], f.z, H, c[0], c[1], f.nx, f.ny]);
       }
       // ---- pilas: dos columnas anchas, viga dintel arriba y zapata a ras del agua
       for (const s of piers) {
@@ -80,8 +81,8 @@
         const dir = eastEnd ? 1 : -1, fin = eastEnd ? b.L : 0, S = d => fin - m(d) * dir, M = P3.murales, paso = 4; M.largo = m(ESTRIBO - MURAL); M.alto = at(S(ESTRIBO)).z;
         for (const sg of [1, -1]) {
           const tramos = [], sur = sg * dir > 0; // yendo hacia el este, el lado sur queda a la derecha
-          for (let d = ESTRIBO; d > 8; d -= paso) {
-            const d1 = Math.max(4, d - paso), f = at(S(d)), h = at(S(d1)), g = get(S(d), 'p'), o = sg * (hw + 0.5), za = f.z + 0.6, zb = h.z + 0.6;
+          for (let d = ESTRIBO, piso = b.fin ? 0 : 8; d > piso; d -= paso) {
+            const d1 = Math.max(piso / 2, d - paso), f = at(S(d)), h = at(S(d1)), g = get(S(d), 'p'), o = sg * (hw + 0.5), za = f.z + 0.6, zb = h.z + 0.6;
             quad4(g, off(f, o, 0), off(h, o, 0), off(h, o, zb), off(f, o, za), mul(conc, sur ? 0.95 : 0.75)); quad4(g, off(f, o, za), off(h, o, zb), off(h, o - sg * 3, zb), off(f, o - sg * 3, za), mul(conc, 1.12));
             if (d1 >= MURAL) tramos.push({ a: off(f, o + sg * 0.5, 0).slice(0, 2), b: off(h, o + sg * 0.5, 0).slice(0, 2), za: za - 1, zb: zb - 1, da: m(ESTRIBO - d), db: m(ESTRIBO - d1) });
             const q = off(f, sg * (hw + 0.4), 0); if (f.z < 9) { quad4(g, off(f, sg * (hw - 0.6), za + 2), off(h, sg * (hw - 0.6), zb + 2), off(h, sg * (hw - 0.6), zb + 3.6), off(f, sg * (hw - 0.6), za + 3.6), steel); obox(g, q[0], q[1], f.ux, f.uy, 0.5, 0.5, za - 1, za + 3.4, steel, mul(steel, 0.8)); }
@@ -116,7 +117,7 @@
           for (const [p1, p2] of [[t, M], [M, q]]) { cables.pos.push(p1[0], -p1[1], p1[2], p2[0], -p2[1], p2[2]); cables.col.push(...cableC, ...cableC); }
           if (k === 0) for (const [p1, p2] of [[t, M], [M, q]]) { const w = 0.55; quad4(g, [p1[0] - f.ux * w, p1[1] - f.uy * w, p1[2]], [p1[0] + f.ux * w, p1[1] + f.uy * w, p1[2]], [p2[0] + f.ux * w, p2[1] + f.uy * w, p2[2]], [p2[0] - f.ux * w, p2[1] - f.uy * w, p2[2]], cableC); }
         }
-        P3.pylons.push({ x: f.x, y: f.y, z: f.z, H: HP, tops: [P(0, lat, HP), P(0, -lat, HP)] });
+        P3.pylons.push({ x: f.x, y: f.y, z: f.z, H: HP, nx: f.nx, ny: f.ny, tops: [P(0, lat, HP), P(0, -lat, HP)] });
       }
       // ---- defensas: islas en forma de barrilete, con la punta contra la corriente
       const defensa = (s, dist, wide, len) => {
@@ -137,11 +138,12 @@
     }
     for (const { k, g } of parts.values()) if (g.pos.length) A.group.add(A.toMesh(g, k === 'd' ? A.deckMat : A.plainMat));
     if (cables.pos.length) A.group.add(A.toLines(cables));
+    if (P3.rampas) P3.rampas(A);
   };
   // de noche: faroles del tablero, pilonas bañadas de rojo y balizas arriba
   P3.frame = function (F) {
     if (F.K < 0.1) return;
-    for (const [x, y, z, H] of P3.lamps) if (F.vis(x, y)) { F.halo(x, y, z + H - 0.4, 6, F.led, 0.8 * F.K); F.addLight(x, y, z, 64, 1.35, 1.3, 1.15, 0, 1, 0, 1, 26); }
-    for (const p of P3.pylons) if (F.vis(p.x, p.y)) { F.addLight(p.x, p.y, 0, 190, 2.6, 0.22, 0.2, 0, 1, 0, 1, p.H + 30); for (const t of p.tops) F.halo(t[0], t[1], t[2] + 8, 8, F.red, 0.9 * F.K); }
+    for (const [x, y, z, H, cx, cy, nx, ny] of P3.lamps) if (F.vis(x, y)) { F.halo(x, y, z + H - 1.6, 6, F.led, 0.6 * F.K); F.addLight(cx, cy, z, 155, 1.02, 0.96, 0.82, 0, nx, ny, 1.7, 26); } // charco ancho y parejo a lo largo de la calzada, angosto a lo ancho
+    for (const p of P3.pylons) if (F.vis(p.x, p.y)) { for (const t of p.tops) F.addLight(t[0], t[1], 0, 84, 2.1, 0.2, 0.18, 0, p.nx, p.ny, 1.5, p.H + 30); for (const t of p.tops) F.halo(t[0], t[1], t[2] + 8, 8, F.red, 0.9 * F.K); }
   };
 })();

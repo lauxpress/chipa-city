@@ -159,23 +159,14 @@
   // El estadio a cielo abierto con el parquet entre cuatro tribunas, el quincho de chapa, la playa, las piletas flotantes,
   // el playón junto al río y la marina. K pasa de píxeles de la captura (girada ~30°) a tiles.
   { const K = (u, v) => { const a = u - 525, b = v - 585; return [1842 + 0.143 * (0.8704 * a + 0.4924 * b), 367 + 0.143 * (-0.4924 * a + 0.8704 * b)]; }, q = l => l.map(p => K(...p)), G0 = -0.515, S = (...a) => { const r = []; for (let i = 0; i < a.length; i += 2) r.push(...K(a[i], a[i + 1])); return r; };
-    L.remove.push([1840, 345], [1827.6, 356], [1850, 335]); L.tiles.push([[[1819, 345], [1851, 326], [1863, 338], [1846, 360], [1842, 367]], T.SIDE, [T.BLOCK, 8, T.YARD]]);
-    const cen = K(661, 443); // centro de la cancha
-    const trib = (n, h, col) => { LM[n] = { height: h, storey: 4, wall: '#dcd8cc', trim: '#2a5aa8', style: 'moderno', roof: { shape: 'flat', color: '#b4b0a4' }, tribuna: { low: 0.12, seats: col, block: 5, rim: '#e4e2d8', hacia: [cen[0] + DX, cen[1] + DY] } }; };
-    trib('Club de Regatas Corrientes', 9, ['#c9c5b8', '#2a5aa8']); trib('Regatas (cabecera)', 6, ['#c9c5b8', '#bdb8aa']);
-    add('Club de Regatas Corrientes', 2, q([[543, 384], [706, 344], [714, 372], [574, 408]])); add('Regatas (cabecera)', 2, q([[578, 412], [592, 409], [620, 500], [590, 512]]));
-    add('Regatas (cabecera)', 2, q([[712, 380], [728, 376], [752, 462], [736, 466]])); 
-    L.courts.push({ x: cen[0], y: cen[1], a: G0 - 0.25, l: 14, w: 7.6, parquet: 1 }); L.clear.push([...cen, 11]);
+    L.remove.push([1840, 345], [1827.6, 356], [1850, 335]); L.tiles.push([[[1819, 345], [1851, 326], [1863, 338], [1846, 360], [1842, 367]], T.SIDE, [T.BLOCK, 8, T.YARD]]); // el estadio, el edificio, la bajada techada, el galpón y los veleros están en regatas.js
     LM['Regatas (quincho)'] = { height: 7, storey: 3.5, wall: '#c8bca6', trim: '#8a5a44', style: 'moderno', roof: { shape: 'gable', color: '#9a6f5c', rise: 7, tex: 'chapa' } }; add('Regatas (quincho)', 2, q([[456, 454], [540, 438], [584, 548], [520, 584]]));
-    LM['Regatas (gimnasio)'] = { height: 8, storey: 4, wall: '#e8e6dc', trim: '#2a5aa8', style: 'moderno', roof: { shape: 'vault', color: '#c9cac4', rise: 9 } }; add('Regatas (gimnasio)', 2, q([[420, 364], [534, 360], [536, 430], [448, 438]]));
-    const pl = K(1195, 350); L.playon = pl; L.courts.push({ x: pl[0], y: pl[1], a: G0 + 0.4, l: 12.6, w: 7, river: 1 }); L.tiles.push([caja(pl[0], pl[1], G0 + 0.4, 17, 11), T.SIDE, [T.GRASS, T.YARD, T.PATH]]); L.clear.push([pl[0], pl[1], 10]);
-    { const a = G0 + 0.4, u = [Math.cos(a), Math.sin(a)], e = (s, t) => [pl[0] + u[0] * s - u[1] * t, pl[1] + u[1] * s + u[0] * t], c = [e(-8.4, -5.4), e(8.4, -5.4), e(8.4, 5.4)]; N.fences.push([...c[0], ...c[1], 'cancha'], [...c[1], ...c[2], 'cancha']); }
+    const pl = K(1195, 350); pl[1] += 7.6; L.playon = pl; L.courts.push({ x: pl[0], y: pl[1], a: G0 + 0.4, l: 12.6, w: 7, river: 1 }); L.tiles.push([caja(pl[0], pl[1], G0 + 0.4, 17, 11), T.SIDE, [T.GRASS, T.YARD, T.PATH]]); L.clear.push([pl[0], pl[1], 10]);
     // playa con sombrillas de paja, muelles y piletas
     L.piletas = [[...K(533, 76), 12, 5.8, G0 + 0.13], [...K(620, 92), 12, 5.8, G0 + 0.13]]; L.tiles.push([q([[492, 98], [632, 116], [628, 130], [490, 116]]), T.SIDE, [T.WATER]]); L.paja = [];
     for (const [x, y] of [[545, 190], [560, 212], [585, 170], [610, 185], [622, 205], [640, 225], [655, 200], [672, 212], [690, 235], [706, 225], [720, 246], [745, 240], [600, 230], [570, 245], [665, 250]]) L.paja.push(K(x, y));
     for (const g of [S(503, 112, 503, 205), S(872, 224, 872, 268), S(845, 225, 895, 225), S(1190, 235, 1455, 338), S(1262, 262, 1297, 178, 1256, 170), S(1460, 345, 1500, 234, 1450, 220)]) { strip(g, 0.75, T.PEAT); N.docks.push(g); }
-    for (const [u, v] of [[1204, 222], [1218, 228], [1232, 234], [1288, 256], [1312, 266], [1340, 272], [1354, 280], [1366, 284], [1378, 290], [1392, 294], [1406, 300], [1420, 306], [1288, 292], [1316, 300], [1464, 238], [1462, 256], [1460, 272], [1454, 306], [463, 98], [768, 172], [1428, 218]]) N.boats.push([...K(u, v), G0 + (v > 230 && u > 1430 ? 0 : 1.35), 6]);
-    LM['Guardería de Regatas'] = { height: 5, storey: 5, wall: '#cdd0d8', trim: '#4a5688', style: 'paneles', roof: { shape: 'gable', color: '#565f8c', rise: 4, tex: 'chapa' } }; L.names.push([1813, 332.6, 'Guardería de Regatas']);
+    for (const [u, v] of [[463, 98], [768, 172]]) N.boats.push([...K(u, v), G0 + 1.35, 6]);
     L.carteles.push({ x: K(640, 508)[0], y: K(640, 508)[1], a: G0 - 0.25, w: 96, z: 14, h: 12, t: 'CLUB DE REGATAS CORRIENTES', bg: '#2a5aa8', fg: '#ffffff' });
   }
 
@@ -238,7 +229,7 @@
   L.ground = function (g, cxp, cyp, size) {
     for (const c of L.courts) {
       const x = (c.x + 0.5) * 12 - cxp, y = (c.y + 0.5) * 12 - cyp, l = c.l * 6, w = c.w * 6; if (x < -l - 20 || y < -l - 20 || x > size + l + 20 || y > size + l + 20) continue;
-      const [borde, piso, area] = c.parquet ? ['#3a5f9a', '#b07c44', '#2a5aa8'] : c.river ? ['#8f9498', '#2f6fae', '#c8452e'] : c.rojo ? ['#a8685a', '#9c4f42', '#b5653c'] : c.gris ? ['#a6a8a6', '#8b9094', '#7d8488'] : ['#8f9498', '#3b7d58', '#b5653c'];
+      const [borde, piso, area] = c.parquet ? ['#3a5f9a', '#b07c44', '#2a5aa8'] : c.river ? ['#9c4634', '#3f78a8', '#a84a36'] : c.rojo ? ['#a8685a', '#9c4f42', '#b5653c'] : c.gris ? ['#a6a8a6', '#8b9094', '#7d8488'] : ['#8f9498', '#3b7d58', '#b5653c'];
       g.save(); g.translate(x, y); g.rotate(c.a); g.fillStyle = borde; g.fillRect(-l - 6, -w - 6, 2 * l + 12, 2 * w + 12); g.fillStyle = piso; g.fillRect(-l, -w, 2 * l, 2 * w);
       if (c.parquet) { g.strokeStyle = 'rgba(120,74,30,.3)'; g.lineWidth = 0.4; g.beginPath(); for (let k = -w + 2; k < w; k += 2) { g.moveTo(-l, k); g.lineTo(l, k); } g.stroke(); }
       g.fillStyle = area; for (const s of [-1, 1]) g.fillRect(s < 0 ? -l : l - 31, -13, 31, 26);
