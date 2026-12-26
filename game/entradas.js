@@ -37,12 +37,12 @@
   // ================================================================ BAJADA DEL PUENTE: planta
   // Q pasa de la captura satelital (px) al mapa: está girada unos 7 grados
   const Q = (x, y) => { x -= 1195; y -= 320; return N(938.7 + 0.267 * (0.9925 * x - 0.122 * y), 2007.8 + 0.267 * (0.122 * x + 0.9925 * y)); };
-  const B = MD.bridges && MD.bridges.find(b => b.pylons), ESTRIBO = 150; // m desde el final del tablero hasta donde empieza el muro con murales
-  if (B) { // el muro no se atraviesa: sigue los dos bordes del tablero y cierra en el estribo (puente.js lo dibuja en el mismo lugar)
+  const B = MD.bridges && MD.bridges.find(b => b.pylons), ESTRIBO = 35, PIE = 8; // m desde el final del tablero hasta donde empieza el muro con murales, a la altura del Monumento Fundacional; más atrás va sobre columnas. PIE: el arranque en diagonal
+  if (B) { B.estribo = ESTRIBO; // lo leen puente.js y game.js. El muro no se atraviesa: sigue los dos bordes del tablero y cierra en el estribo (puente.js lo dibuja en el mismo lugar)
     const p = []; for (let i = 0; i < B.pts.length; i += 2) p.push([B.pts[i], B.pts[i + 1]]); if (p[0][0] > p[p.length - 1][0]) p.reverse();
     const lados = [[], []]; let d = 0;
-    for (let i = p.length - 1; i > 0 && d < ESTRIBO; i--) { const a = p[i], b = p[i - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = l * MD.tileMeters, ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
-      for (let s = 0; s < m; s += 4) { const q = d + s; if (q > ESTRIBO) continue; const x = a[0] + ux * s / MD.tileMeters, y = a[1] + uy * s / MD.tileMeters, w = B.w / 2 + 0.1; lados[0].push([x - uy * w, y + ux * w]); lados[1].push([x + uy * w, y - ux * w]); } d += m; }
+    for (let i = p.length - 1; i > 0 && d < ESTRIBO + PIE; i--) { const a = p[i], b = p[i - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = l * MD.tileMeters, ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
+      for (let s = 0; s < m; s += 4) { const q = d + s; if (q > ESTRIBO + PIE * 0.6) continue; const x = a[0] + ux * s / MD.tileMeters, y = a[1] + uy * s / MD.tileMeters, w = B.w / 2 + 0.1; lados[0].push([x - uy * w, y + ux * w]); lados[1].push([x + uy * w, y - ux * w]); } d += m; }
     if (lados[0].length > 1) L.walls.push([...lados[0], ...lados[1].reverse()]);
   }
   const TORRES = [[745, 455], [812, 456], [1177, 450], [1025, 269], [1145, 248], [1273, 256], [1080, 347], [1232, 326]].map(p => Q(...p));
@@ -118,6 +118,34 @@
     persona(g, 172, 21, 8, '#c8442e', '#26344e', '#8a5434', '#d8b060'); persona(g, 181, 21, 7.4, '#e8c03a', '#5c4632'); lapacho(g, 194, 21, 9, '#d8508e'); persona(g, 206, 21, 6.6, '#efe6cc', '#2f6f9c', '#8a5434', '#c8a058'); palmera(g, 217, 21, 7);
     for (let i = 0; i < 16; i++) { const x = 224 + i * 6; pol(g, ['#e8b83a', '#c8442e', '#3f8a5c', '#2f6f9c'][i % 4], x, 21, x + 3, 17.4 - (i % 2), x + 6, 21); } manchas(g, 165, W, 16, H, ['#4f9a3c', '#e8c03a', '#2a6a4a', '#d85a34'], 70, 1.2, 80); juntas(g, W, H);
   }
+  // el arranque del muro: camalotes y hojas que se arremolinan en el agua, y arriba el cielo azul y rojo con los juncos blancos
+  function camalotes(g, W, H) {
+    g.fillStyle = '#2456a8'; g.fillRect(0, 0, W, H); manchas(g, 0, W, 0, H * 0.55, ['#8e2f2a', '#2f6fc4', '#a63a30', '#1d468e'], 90, 3, 200); pol(g, '#7d2c28', 0, 0, W * 0.3, 0, W * 0.22, H * 0.5, 0, H * 0.7);
+    g.fillStyle = '#3f6f86'; g.fillRect(0, H * 0.62, W, H * 0.38); manchas(g, 0, W, H * 0.6, H, ['#2f62a0', '#5f8a4a', '#a86a34', '#8a3a30'], 120, 2, 220);
+    for (let i = 0; i < 95; i++) { const x = az(i, 231) * W, y = H * (0.62 + az(i, 232) * 0.36), l = 5 + az(i, 233) * 9, a = (az(i, 234) - 0.5) * 1.1; g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = ['#e6c84a', '#8fbfe0', '#d8a03c', '#f0e6b0', '#5f9a4c'][i % 5]; g.lineWidth = 0.7; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(-l, k * 0.7); g.quadraticCurveTo(0, -2.4 + k * 1.6, l, k * 0.6); g.stroke(); } g.restore(); }
+    for (let i = 0; i < 34; i++) { const x = 14 + az(i, 241) * (W - 20), h = H * (0.35 + az(i, 242) * 0.42); g.strokeStyle = i % 4 ? '#efe9d2' : '#c8402e'; g.lineWidth = 0.55; g.beginPath(); g.moveTo(x, H * 0.72); g.quadraticCurveTo(x + (az(i, 243) - 0.5) * 6, H * 0.72 - h * 0.6, x + (az(i, 244) - 0.5) * 11, H * 0.72 - h); g.stroke(); }
+    for (const [x, y, k] of [[46, 0.7, 1], [96, 0.74, 1.3], [150, 0.68, 1.1], [205, 0.75, 1]]) { for (let i = 0; i < 7; i++) { const a = -2.7 + i * 0.4; ov(g, i % 2 ? '#a88ad0' : '#c9b2e8', x + Math.cos(a) * 2.6 * k, H * y + Math.sin(a) * 2.6 * k, 1.6 * k, 0.8 * k, a); } ov(g, '#f0d860', x, H * y - 0.6, 0.8, 0.8); } // la flor del camalote
+    pol(g, '#f2f0e6', 118, H * 0.42, 126, H * 0.3, 131, H * 0.36, 140, H * 0.27, 134, H * 0.42, 127, H * 0.47); juntas(g, W, H);
+  }
+  // el paño verde del pajonal, con la placa y el mate
+  function pajonal(g, W, H) {
+    g.fillStyle = '#5f8f5c'; g.fillRect(0, 0, W, H); manchas(g, 0, W, 0, H, ['#7aa86a', '#4a7a4c', '#86b07a'], 60, 3, 260); for (let i = 0; i < 90; i++) { const x = az(i, 271) * W, h = H * (0.25 + az(i, 272) * 0.5); lin(g, ['#2f5a34', '#b8c87a', '#3f7a44', '#c8562e'][i % 4], 0.45, x, H, x + (az(i, 273) - 0.5) * 7, H - h); }
+    pol(g, '#7a3324', W * 0.2, H * 0.2, W * 0.8, H * 0.24, W * 0.8, H * 0.9, W * 0.2, H * 0.86); g.fillStyle = '#e6c890'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 4.6px Georgia, serif'; g.fillText('CORRIENTES', W * 0.45, H * 0.38, W * 0.42); g.font = '700 3.6px Georgia, serif'; g.fillText('TIENE PAYÉ', W * 0.45, H * 0.6, W * 0.4);
+    ov(g, '#c8843c', W * 0.71, H * 0.62, 3.2, 3.6); ov(g, '#4a2a1a', W * 0.71, H * 0.5, 2.4, 0.8); lin(g, '#e0e0dc', 0.6, W * 0.715, H * 0.52, W * 0.745, H * 0.3); juntas(g, W, H);
+  }
+  // el paño final, que baja con la curva hasta el piso: fiesta, carnaval y costa. alto(x) es lo que queda de muro en cada punto
+  function fiesta(g, W, H, alto) {
+    const c = g.createLinearGradient(0, 0, W, 0); [['#2f6fa8', 0], ['#d8a03c', 0.18], ['#3f86a8', 0.38], ['#a8462e', 0.58], ['#2f7f6c', 0.8], ['#c8842c', 1]].forEach(([a, b]) => c.addColorStop(b, a)); g.fillStyle = c; g.fillRect(0, 0, W, H); manchas(g, 0, W, 4, H, ['#5fa3c8', '#e8c05a', '#b8442c', '#2f6f8c', '#7a3a6c', '#4f9a4c'], 320, 2, 300);
+    const col = ['#b8342c', '#efe6cc', '#2f62a8', '#e8b83a', '#3f8a5c', '#a03a7c'], pie = ['#8a5434', '#a0673e', '#6a3a22'];
+    for (let x = 12, i = 0; x < W - 60; i++) { const h = alto(x), t = h * 0.62, n = i % 6; if (h < 3.4) break;
+      if (n === 0) { ov(g, '#b86f30', x + t * 0.5, H - t * 0.45, t * 0.42, t * 0.5, 0.4); ov(g, '#3a1d10', x + t * 0.5, H - t * 0.45, t * 0.12, t * 0.12); lin(g, '#5a3420', t * 0.12, x + t * 0.7, H - t * 0.8, x + t * 1.1, H - t * 1.35); }                                  // guitarra
+      else if (n === 1 || n === 4) { persona(g, x + t * 0.3, H - 0.6, t, col[i % 6], '#26344e', pie[i % 3], '#d8b060'); persona(g, x + t * 0.85, H - 0.6, t * 0.92, col[(i + 2) % 6], '#7a2a3c', pie[(i + 1) % 3]); pol(g, col[(i + 3) % 6], x + t * 0.5, H - 0.5, x + t * 0.75, H - t * 0.5, x + t * 0.95, H - t * 0.5, x + t * 1.25, H - 0.5); } // la pareja que baila
+      else if (n === 2) { for (let k = 0; k < 11; k++) { const a = -Math.PI + k * Math.PI / 10; ov(g, col[k % 6], x + t * 0.6 + Math.cos(a) * t * 0.5, H - t * 0.62 + Math.sin(a) * t * 0.5, t * 0.24, t * 0.08, a); } persona(g, x + t * 0.6, H - 0.6, t * 0.85, '#e8b83a', '#a03a7c', pie[i % 3]); }                       // carnaval
+      else if (n === 3) { pol(g, '#7a4a2a', x, H - t * 0.45, x + t * 1.5, H - t * 0.45, x + t * 1.2, H - t * 0.1, x + t * 0.25, H - t * 0.1); pol(g, '#f0e8d0', x + t * 0.75, H - t * 1.25, x + t * 0.75, H - t * 0.5, x + t * 1.3, H - t * 0.5); for (let k = 0; k < 3; k++) lin(g, '#cfe6ee', 0.5, x - t * 0.2, H - t * (0.05 + k * 0.05), x + t * 1.7, H - t * (0.08 + k * 0.05)); } // canoa
+      else palmera(g, x + t * 0.5, H, t * 1.2);
+      x += t * 1.55 + 3; }
+    juntas(g, W, H);
+  }
   // columnas: cuatro caras distintas en una sola tira
   function columnas(g, W, H) {
     const w = W / 4; for (let i = 0; i < 4; i++) { g.save(); g.translate(i * w, 0); g.beginPath(); g.rect(0, 0, w, H); g.clip(); g.fillStyle = ['#2f7f9c', '#c8782c', '#2a6a58', '#7a3a5c'][i]; g.fillRect(0, 0, w, H); manchas(g, 0, w, 0, H, [['#8fd0d8', '#1f4f7c'], ['#f0c050', '#a8402c'], ['#8fc04a', '#1c4a4a'], ['#e88a5c', '#40285c']][i], 40, 1.7, i * 9 + 3);
@@ -183,12 +211,12 @@
 
     // ================================================================ bajada del puente
     { const M = window.PUENTE3D && window.PUENTE3D.murales; if (M && M.lados.length) { // cada lado: tramos { a, b: [x, y], za, zb, da, db }, da = px desde el estribo
-        const W = M.largo / 2, H = Math.ceil(M.alto), S = 2048 / W, caras = [[], []], e1 = H / 21, e2 = 0.78; // e1 y e2: escala de cada paño; el segundo es más bajo y lleva figuras más chicas
-        for (const { tramos, inv } of M.lados) for (const t of tramos) { const k = Math.min(1, Math.floor((t.da + t.db) / 2 / W)), u = d => { const v = Math.min(1, Math.max(0, d / W - k)); return inv ? 1 - v : v; }; caras[k].push([[...t.a, 0], [...t.b, 0], [...t.b, t.zb], [...t.a, t.za], [[u(t.da), 0], [u(t.db), 0], [u(t.db), t.zb / H], [u(t.da), t.za / H]], inv ? 0.9 : 1]); }
-        // del lado norte se ve al revés: se espeja el recorrido, no el dibujo
-        lamina(lienzo(W, H, S, g => { g.scale(e1, e1); granaderos(g, W / e1, 21); }), caras[0]);
-        lamina(lienzo(W, H, S, g => { g.translate(0, H - 21 * e2); g.scale(e2, e2); g.fillStyle = '#3b8fc0'; g.fillRect(0, -20, W / e2, 21); pueblo(g, W / e2, 21); }), caras[1]);
-        if (M.columnas.length) lamina(lienzo(72, 40, 10, columnas), M.columnas.map(([a, b, z, k, s]) => [[...a, 0], [...b, 0], [...b, z], [...a, z], [[k / 4, 0], [(k + 1) / 4, 0], [(k + 1) / 4, 1], [k / 4, 1]], s])); } }
+        const H = M.alto, L0 = M.total || M.largo, e = H / 21, alto = d => { let z = 0; for (const t of M.lados.find(q => !q.inv).tramos) if (d >= t.da && d <= t.db) z = Math.max(z, t.za); return z; };
+        const PAÑOS = [[0, 230, camalotes], [230, 330, pajonal], [330, 560, (g, w) => { g.scale(e, e); granaderos(g, w / e, 21); }], [560, 900, (g, w) => { g.scale(e, e); pueblo(g, w / e, 21); }], [900, Math.max(960, L0), (g, w, h) => fiesta(g, w, h, x => alto(900 + x))]].filter(p => p[0] < L0);
+        PAÑOS.forEach(([p0, p1, pinta], k) => { const cara = [], W = p1 - p0, u = d => Math.min(1, Math.max(0, (d - p0) / W)); // del lado norte se ve al revés: se espeja el recorrido, no el dibujo
+          for (const { tramos, inv } of M.lados) for (const t of tramos) { const q = (t.da + t.db) / 2; if (q < p0 || (q >= p1 && k < PAÑOS.length - 1)) continue; const v = d => inv ? 1 - u(d) : u(d); cara.push([[...t.a, 0], [...t.b, 0], [...t.b, t.zb], [...t.a, t.za], [[v(t.da), 0], [v(t.db), 0], [v(t.db), t.zb / H], [v(t.da), t.za / H]], inv ? 0.9 : 1]); }
+          if (cara.length) lamina(lienzo(W, H, Math.min(8, 2048 / W), pinta), cara); });
+        if (M.columnas.length) for (const [h0, h1, HC] of [[0, 24, 18], [24, 999, 40]]) { const cs = M.columnas.filter(q => q[2] >= h0 && q[2] < h1); if (cs.length) lamina(lienzo(72, HC, 10, columnas), cs.map(([a, b, z, k, s]) => [[...a, 0], [...b, 0], [...b, z], [...a, z], [[k / 4, 0], [(k + 1) / 4, 0], [(k + 1) / 4, 1], [k / 4, 1]], s])); } } }
     // torres de iluminación: fuste blanco con la base azul y la corona de reflectores
     { const w = rgb('#e6e6e2'), az2 = rgb('#24306e'), os = rgb('#4a4e54'); for (const t of TORRES) { const [x, y] = px(t); cil(g2, x, y, 4.6, 3, 0, 2, rgb('#8fa3b4')); cil(g2, x, y, 2.5, 2.4, 2, 13, az2); cil(g2, x, y, 2.4, 1.3, 13, 120, w); cil(g2, x, y, 5.6, 7.4, 116, 118, os); cil(g2, x, y, 7.4, 7.4, 118, 119, mul(os, 1.3)); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, u = Math.cos(a), v = Math.sin(a); obox(g2, x + u * 8.6, y + v * 8.6, u, v, 1.1, 1.5, 114.6, 117.6, os, rgb('#cfd4d6')); } } }
     // pórticos verdes: a = hacia dónde va el tránsito que los lee
@@ -196,6 +224,9 @@
       for (const s of [-1, 1]) for (const o of [-6, 6]) tubo(g2, Pp(s * med, 0, o), Pp(s * (med - 2), 34, o * 0.2), 1, 0.8, ox, 6); for (const z of [30, 35]) for (const o of [-1.4, 1.4]) tubo(g2, Pp(-med, z, o), Pp(med, z, o), 0.5, 0.5, ox, 5); const n = Math.round(med / 3); for (let i = 0; i < n; i++) { const q = s => -med + 2 * med * s / n; tubo(g2, Pp(q(i), i % 2 ? 30 : 35, -1.4), Pp(q(i + 1), i % 2 ? 35 : 30, -1.4), 0.35, 0.35, ox, 4); }
       for (const [s, w, h, l] of carteles) { const f = -2.4, c = lienzo(w, h, 12, cartel(l)); lamina(c, [[Pp(s - w / 2, 26, f), Pp(s + w / 2, 26, f), Pp(s + w / 2, 26 + h, f), Pp(s - w / 2, 26 + h, f), [[0, 0], [1, 0], [1, 1], [0, 1]]]]); quad4(g2, Pp(s - w / 2, 26, f + 0.5), Pp(s + w / 2, 26, f + 0.5), Pp(s + w / 2, 26 + h, f + 0.5), Pp(s - w / 2, 26 + h, f + 0.5), rgb('#7f8890')); } };
     portico(N(905, 2037), 0.09, 40, [[-16, 26, 13, ['AV. COSTANERA', '↖']], [15, 26, 15, ['AV. 3 DE ABRIL', 'RUTA 12  ↓']]]);
+    { // el cartel verde del control, antes del paso bajo nivel, a la derecha de los que entran al puente
+      const [x, y] = px(N(946.8, 1999.4)), rx = 0.377, ry = 0.926, e = (s, z, o) => [x + rx * s + ry * o, y + ry * s - rx * o, z], ac = rgb('#a9adb0'), q = (o, m) => [e(-10 * m, 8, o), e(10 * m, 8, o), e(10 * m, 21, o), e(-10 * m, 21, o)];
+      tubo(g2, e(0, 0, 0), e(0, 20, 0), 0.7, 0.7, ac, 6); lamina(lienzo(20, 13, 14, cartel(['CONTROL', 'SECCIÓN PUENTE'])), [[...q(1, -1), [[0, 0], [1, 0], [1, 1], [0, 1]]]]); quad4(g2, ...q(0.8, 1), rgb('#7f8890')); }
     { // el cartel de la Costanera: columna curva en la vereda sur y el tablero sobre la calzada, para el que viene desde el río
       const [x, y] = px(N(747.6, 1968.8)), a = 0.2, rx = -Math.sin(a), ry = Math.cos(a), p = (s, z, o = 0) => [x + rx * s + ry * o, y + ry * s - rx * o, z], ac = rgb('#a9adb0'); tubo(g2, p(0, 0), p(0, 30), 1.7, 1.4, ac); tubo(g2, p(0, 30), p(-5, 37), 1.4, 1.2, ac); tubo(g2, p(-5, 37), p(-38, 39), 1.2, 1, ac);
       const e = (s, z, o) => p(s, z, o); lamina(lienzo(34, 19, 12, cartel(['↑ RESISTENCIA', 'AV. 3 DE ABRIL ↗', 'RUTA 12 ↗'])), [[e(-40, 27, -1.8), e(-6, 27, -1.8), e(-6, 46, -1.8), e(-40, 46, -1.8), [[0, 0], [1, 0], [1, 1], [0, 1]]]]); quad4(g2, e(-40, 27, -1.3), e(-6, 27, -1.3), e(-6, 46, -1.3), e(-40, 46, -1.3), rgb('#7f8890')); }

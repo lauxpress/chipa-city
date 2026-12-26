@@ -1673,14 +1673,14 @@ const BRIDGES = (MD.bridges || []).map(b => {
   const px = b.pts.map(v => (v + 0.5) * TS), cum = [0];
   for (let i = 2; i < px.length; i += 2) cum.push(cum[cum.length - 1] + Math.hypot(px[i] - px[i - 2], px[i + 1] - px[i - 1]));
   const L = cum[cum.length - 1];
-  return { name: b.name, px, cum, L, wpx: b.w * TS, deckPx: b.deck * VS, pylons: b.pylons, pylonPx: 83 * VS, R: L * (b.pylons ? 0.25 : 0.3), ramp: !!b.ramp, fin: b.fin || 0, perfil: b.perfil && b.perfil.map(([s, z]) => [s * TS, z]) }; // el Belgrano baja algo más empinado: el estribo queda a unos 6 m, como el real
+  return { name: b.name, px, cum, L, wpx: b.w * TS, deckPx: b.deck * VS, pylons: b.pylons, pylonPx: 83 * VS, R: L * (b.pylons ? 0.25 : 0.3), ramp: !!b.ramp, cruce: !!b.cruce, hueco: b.hueco && b.hueco.map(v => v * TS), fin: b.fin || 0, perfil: b.perfil && b.perfil.map(([s, z]) => [s * TS, z]) }; // el Belgrano baja algo más empinado: el estribo queda a unos 6 m, como el real
 });
 function bridgeZ(b, s) {
   if (b.perfil) { const P = b.perfil; let i = 1; while (i < P.length - 1 && P[i][0] < s) i++; const u = clamp((s - P[i - 1][0]) / (P[i][0] - P[i - 1][0]), 0, 1); return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u * u * (3 - 2 * u); }
   const u = clamp(Math.min(s, b.L - s) / b.R, 0, 1), z = b.deckPx * u * u * (3 - 2 * u);
   return b.fin && s > b.L / 2 ? Math.hypot(b.fin * (1 - z / b.deckPx), z) : z; // con fin, el extremo queda elevado y sigue en las rampas (rampas.js)
 }
-const TERRAPLEN = 150 / MD.tileMeters * TS, macizo = q => q.b.ramp || (q.b.fin > 0 && q.s > q.b.L - TERRAPLEN); // tramos sobre terraplén: abajo no hay paso
+const TERRAPLEN = (((MD.bridges || []).find(b => b.pylons) || {}).estribo || 150) / MD.tileMeters * TS, macizo = q => q.b.ramp || (q.b.fin > 0 && q.s > q.b.L - TERRAPLEN); // tramos sobre terraplén: abajo no hay paso
 function bridgePoint(b, s) {
   let i = 1; while (i < b.cum.length - 1 && b.cum[i] < s) i++;
   const s0 = b.cum[i - 1], s1 = b.cum[i], t = s1 > s0 ? clamp((s - s0) / (s1 - s0), 0, 1) : 0;
@@ -1694,14 +1694,21 @@ function bridgeAxis(b, x, y) { // distancia al eje del puente y posición a lo l
   }
   return { d: Math.sqrt(bd), s };
 }
-function bridgeAt(x, y) {
+// con e (quien pregunta), en un paso bajo nivel cada uno sigue en su altura: el de abajo no sube a la rampa que le pasa por encima, ni al revés
+function otroNivel(b, s, dx, dy, e) {
+  if (!e || !b.cruce) return false;
+  if (e.onBridge) return Math.abs(bridgeZ(b, s) - (e.z || 0)) > 12;
+  if (!b.hueco || s < b.hueco[0] || s > b.hueco[1]) return false;
+  return !(e.mode === 'ai' && e.e >= 0 && Math.abs(edx[e.e] * dx + edy[e.e] * dy) > 0.75 * Math.hypot(dx, dy)); // el tránsito que aparece acá va arriba solo si su calle es la de la rampa
+}
+function bridgeAt(x, y, e) {
   let best = null, bd = Infinity;
   for (const b of BRIDGES) {
     const lim = (b.wpx / 2 + 8) ** 2;
     for (let i = 0; i + 3 < b.px.length; i += 2) {
       const ax = b.px[i], ay = b.px[i + 1], dx = b.px[i + 2] - ax, dy = b.px[i + 3] - ay, l2 = dx * dx + dy * dy || 1;
       const t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1), d = dist2(x, y, ax + dx * t, ay + dy * t);
-      if (d < lim) { const k = Math.sqrt(d) - b.wpx / 2; if (k < bd) { bd = k; best = { b, d: Math.sqrt(d), s: b.cum[i / 2] + t * Math.sqrt(l2), px: ax + dx * t, py: ay + dy * t }; } } // manda la calzada en la que está más adentro
+      if (d < lim) { const k = Math.sqrt(d) - b.wpx / 2; if (k < bd && !otroNivel(b, b.cum[i / 2] + t * Math.sqrt(l2), dx, dy, e)) { bd = k; best = { b, d: Math.sqrt(d), s: b.cum[i / 2] + t * Math.sqrt(l2), px: ax + dx * t, py: ay + dy * t }; } } // manda la calzada en la que está más adentro
     }
   }
   if (best) best.z = bridgeZ(best.b, best.s);
@@ -1711,7 +1718,7 @@ function bridgeAt(x, y) {
 function updateZ(e) {
   const t = tileAtPx(e.x, e.y);
   // arriba del viaducto se sigue el tablero aunque abajo haya pasto o una calle (el tramo elevado sobre tierra)
-  const q = (e.onBridge || t === T_BRIDGE || t === T_BRIDGEW || t === T_ROAD) ? bridgeAt(e.x, e.y) : null, firme = q && macizo(q);
+  const q = (e.onBridge || t === T_BRIDGE || t === T_BRIDGEW || t === T_ROAD) ? bridgeAt(e.x, e.y, e) : null, firme = q && macizo(q);
   if (q && (firme ? e.onBridge || q.d <= q.b.wpx / 2 : t === T_BRIDGEW || e.onBridge || (t === T_BRIDGE && q.z < 14))) {
     const lim = q.b.wpx / 2 - 5;
     if (q.z > (firme ? 5 : 20) && q.d > lim) { // barandas: no deja caerse por el costado
