@@ -120,6 +120,7 @@ function boot() {
   function resolveAt(at, fallback) {
     if (at == null) return fallback ? [fallback.x, fallback.y] : null;
     if (typeof at === 'string') {
+      if (at === 'golf_club' && window.GOLF && GOLF.entrada) return [GOLF.entrada.x !== undefined ? GOLF.entrada.x : GOLF.entrada[0], GOLF.entrada.y !== undefined ? GOLF.entrada.y : GOLF.entrada[1]];
       // puertas reales del mapa (MAPDATA.poi, en tiles) cuando existen y quedan cerca del lugar del guion
       const poi = poiFor(at);
       if (poi) return poi;
@@ -317,7 +318,7 @@ function boot() {
   const isPlayerName = n => /^(vos|yo|jugador|player|el pibe|vos:)$/i.test(String(n || '').trim());
   // retrato de 32x32 a partir del look
   function portrait(look, name) {
-    const L = normLook(look), foto = window.GENTE && GENTE.foto(L, false, 192); if (foto) return foto; // el mismo modelo que anda por la calle
+    const L = normLook(look), foto = window.GENTE && GENTE.foto(L, false, 264); if (foto) return foto; // el mismo modelo que anda por la calle
     const h = strHash(name || ''), style = L.style !== undefined ? L.style : h % 4;
     const [c, g] = canvas(32, 32);
     R(g, '#18243a', 0, 0, 32, 32); R(g, '#22324e', 0, 0, 32, 16);
@@ -365,11 +366,11 @@ function boot() {
   const ui = {
     hud: el('div', 'm-hud', 'mhud'), banner: el('div', 'm-banner', 'mhud'), prompt: el('div', 'm-prompt', 'mhud'),
     bar: el('div', 'm-bar', 'mhud'), sub: el('div', 'm-sub', 'mhud'), dlg: el('div', 'm-dlg'), card: el('div', 'm-card', 'm-panel'),
-    list: el('div', 'm-list', 'm-panel'), done: el('div', 'm-done', 'mhud'), fail: el('div', 'm-fail', 'mhud'), confirm: el('div', 'm-confirm', 'm-panel'),
+    list: el('div', 'm-list', 'm-panel'), fail: el('div', 'm-fail', 'mhud'), confirm: el('div', 'm-confirm', 'm-panel'),
   };
   ui.hud.innerHTML = '<div class="m-title"></div><div class="m-obj"></div><div class="m-row"><span class="m-arrow">▲</span><span class="m-dist"></span><span class="m-time"></span></div><div class="m-extra"></div>';
   ui.bar.innerHTML = '<div class="m-bar-label"></div><div class="m-bar-out"><div class="m-bar-in"></div></div>';
-  ui.dlg.innerHTML = '<canvas class="m-face" width="192" height="192"></canvas><div class="m-body"><div class="m-name"></div><div class="m-text"></div><div class="m-opts"></div></div><div class="m-next">▼</div>';
+  ui.dlg.innerHTML = '<canvas class="m-face" width="264" height="264"></canvas><div class="m-body"><div class="m-name"></div><div class="m-text"></div><div class="m-opts"></div></div><div class="m-next">▼</div>';
   const H = {
     title: ui.hud.querySelector('.m-title'), obj: ui.hud.querySelector('.m-obj'), arrow: ui.hud.querySelector('.m-arrow'), dist: ui.hud.querySelector('.m-dist'),
     time: ui.hud.querySelector('.m-time'), extra: ui.hud.querySelector('.m-extra'), row: ui.hud.querySelector('.m-row'),
@@ -378,7 +379,7 @@ function boot() {
   };
   ui.hud.appendChild(ui.bar); // la barra de progreso va dentro del recuadro de objetivo (no se pisa con nada)
   const show = (e, on) => { e.style.display = on ? '' : 'none'; };
-  for (const k of ['hud', 'banner', 'prompt', 'bar', 'sub', 'dlg', 'card', 'list', 'done', 'fail', 'confirm']) show(ui[k], false);
+  for (const k of ['hud', 'banner', 'prompt', 'bar', 'sub', 'dlg', 'card', 'list', 'fail', 'confirm']) show(ui[k], false);
   const cache = {};
   const setHTML = (e, k, v) => { if (cache[k] !== v) { cache[k] = v; e.innerHTML = v; } };
 
@@ -419,15 +420,47 @@ function boot() {
     if (!lines.length) return Promise.resolve();
     return new Promise(res => {
       Object.assign(dlg, { open: true, lines, i: 0, shown: 0, resolve: res, choice: null });
-      releaseKeys(); show(ui.dlg, true); show(ui.sub, false); renderLine();
+      ponerEnEscena(lines); releaseKeys(); show(ui.dlg, true); show(ui.sub, false); renderLine();
     });
+  }
+  // ---- los que hablan están ahí: aparecen al lado tuyo, se miran, y la cámara baja a encuadrarlos
+  const lejos = l => /^\((por (el )?(teléfono|celular|altavoz)|por la radio)/i.test(l.text || ''), grupo = n => !n || isPlayerName(n) || /^(todos|la radio|relato|cartel)/i.test(n);
+  let actores = [], soltarT = 0, parar = null;
+  const actorDe = who => { const g = [...givers.values()].find(q => q.m.giver && q.m.giver.name === who && d2(q.x, q.y, C.player.x, C.player.y) < 130 * 130); return g ? g.prop : (actores.find(a => a.who === who && PROPS.has(a.p) && d2(a.p.x, a.p.y, C.player.x, C.player.y) < 130 * 130) || {}).p; };
+  function ponerEnEscena(lines) {
+    const P = C.player; soltarT = 0; if (!active || P.bus || P.para || P.dead || C.modal || (P.car && (P.car.fly || P.car.agua))) return;
+    const quienes = []; for (const l of lines) if (!grupo(l.who) && !lejos(l) && !quienes.some(q => q.who === l.who)) quienes.push(l);
+    quienes.forEach((l, k) => {
+      if (actorDe(l.who)) return;
+      const base = P.car ? Math.max(P.car.l * 0.36, P.car.w / 2 + 12) : 17, eje = P.car ? P.car.a + Math.PI / 2 : C.cam.giro; let lugar = null;
+      for (const r of [base, base + 8, base + 16]) { for (const a of [0, Math.PI, 0.6, Math.PI - 0.6, -0.6, Math.PI + 0.6, 1.2, -1.2, Math.PI / 2]) {
+        const x = P.x + Math.cos(eje + a + (k % 2) * Math.PI) * r, y = P.y + Math.sin(eje + a + (k % 2) * Math.PI) * r;
+        if (C.solidPx(x, y) || C.solidPx(x + 3, y) || C.solidPx(x - 3, y) || [...PROPS].some(q => d2(q.x, q.y, x, y) < 11 * 11) || C.cars.some(c => d2(c.x, c.y, x, y) < (c.w / 2 + 5) ** 2)) continue;
+        lugar = [x, y]; break; } if (lugar) break; }
+      if (!lugar) return;
+      const p = rPerson(active, lugar[0], lugar[1], l.look, { a: Math.atan2(P.y - lugar[1], P.x - lugar[0]) }); actores.push({ who: l.who, p, k });
+    });
+  }
+  function encuadrar(l) {
+    const P = C.player; if (!active || P.bus || P.para || C.modal || (P.car && (P.car.fly || P.car.agua))) return;
+    const a = lejos(l) || grupo(l.who) ? null : actorDe(l.who), otro = a || actores.map(q => q.p).find(p => PROPS.has(p) && d2(p.x, p.y, P.x, P.y) < 60 * 60);
+    if (a && !P.car) P.a = Math.atan2(a.y - P.y, a.x - P.x);
+    for (const q of actores) if (PROPS.has(q.p)) { const m = q.p === a || !a ? P : a; q.p.a = Math.atan2(m.y - q.p.y, m.x - q.p.x); }
+    parar = a || null; CINE.charla(a || P, a ? P : otro || P, P.car ? 2.3 : 3);
+  }
+  // cuando la charla terminó: la cámara vuelve, y los que hablaron se van cuando ya no los ves
+  function despejar(dt) {
+    if (soltarT > 0 && !dlg.open && (soltarT -= dt) <= 0) { CINE.soltar(); parar = null; }
+    for (const q of actores) if (!dlg.open && d2(q.p.x, q.p.y, C.player.x, C.player.y) > 420 * 420) { removeProp(q.p); if (active) active.props.delete(q.p); q.fuera = true; }
+    if (actores.length) actores = actores.filter(q => !q.fuera && PROPS.has(q.p));
   }
   function renderLine() {
     const l = dlg.lines[dlg.i];
-    H.name.textContent = isPlayerName(l.who) ? 'VOS' : (l.who || '');
+    H.name.textContent = (isPlayerName(l.who) ? 'VOS' : (l.who || '')) + (lejos(l) ? ' · POR ' + (/radio/i.test(l.text.slice(0, 24)) ? 'RADIO' : 'TELÉFONO') : '');
     show(H.name, !!l.who);
-    const g = H.face.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 192, 192);
-    g.drawImage(portrait(l.look, l.who), 0, 0, 192, 192);
+    const g = H.face.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.clearRect(0, 0, 264, 264);
+    g.drawImage(portrait(l.look, l.who), 0, 0, 264, 264);
+    encuadrar(l);
     show(H.face, !!l.who);
     H.text.textContent = ''; H.opts.innerHTML = ''; dlg.shown = 0;
   }
@@ -441,13 +474,14 @@ function boot() {
   }
   function closeDialog(val) {
     dlg.open = false; show(ui.dlg, false);
-    const r = dlg.resolve; dlg.resolve = null; dlg.choice = null;
+    const r = dlg.resolve; dlg.resolve = null; dlg.choice = null; soltarT = 0.35;
     if (r) r(val);
   }
   // elección: muestra la pregunta y las opciones en la caja de diálogo
   function choose(prompt, options, who, look) {
     return new Promise(res => {
       Object.assign(dlg, { open: true, lines: [{ who, text: prompt || '¿Qué hacés?', look }], i: 0, shown: 0, resolve: res, choice: options, sel: 0 });
+      ponerEnEscena(dlg.lines);
       releaseKeys(); show(ui.dlg, true); renderLine(); renderChoice();
     });
   }
@@ -455,7 +489,7 @@ function boot() {
     if (!dlg.choice) return;
     H.opts.innerHTML = dlg.choice.map((o, i) => `<div class="m-opt${i === dlg.sel ? ' on' : ''}">${i === dlg.sel ? '▶' : '&nbsp;'} ${i + 1}. ${esc(o.text)}</div>`).join('');
   }
-  function uiBlocking() { return dlg.open || card.open || list.open || confirmBox.open; }
+  function uiBlocking() { return dlg.open || card.open || list.open || confirmBox.open || papel.open || CINE.on; }
   let talkingCls = false;
   function syncBodyClass() { const on = uiBlocking(); if (on !== talkingCls) { talkingCls = on; document.body.classList.toggle('m-talking', on); } }
 
@@ -468,8 +502,9 @@ function boot() {
   const byId = id => MISSIONS.find(m => m.id === id);
   const isDone = m => !!progress.done[m.id];
   const isUnlocked = m => (m.unlock || []).every(id => progress.done[id] || !byId(id));
+  const CINE = window.CINE || { on: false, charla() {}, soltar() {}, tomas: () => Promise.resolve(), foto: () => Promise.resolve(null), saltar() {} };
   const statusOf = m => isDone(m) ? 'completada' : isUnlocked(m) ? 'disponible' : 'bloqueada';
-  const difficulty = m => clamp(Math.round(m.difficulty || Math.ceil((m.n || 1) / 2)), 1, 5);
+  const difficulty = m => clamp(Math.round(m.difficulty || Math.ceil((m.n || 1) / 4)), 1, 5);
   const starsHTML = n => '<i class="star on"></i>'.repeat(n) + '<i class="star"></i>'.repeat(5 - n);
   const money = m => (m.reward && m.reward.money) || 0;
 
@@ -539,23 +574,20 @@ function boot() {
   }
 
   const list = { open: false, sel: 0 };
-  function openList() { list.open = true; releaseKeys(); show(ui.list, true); renderList(); }
+  function openList() { list.open = true; if (!list.visto) { list.visto = true; list.sel = Math.max(0, MISSIONS.findIndex(m => statusOf(m) === 'disponible')); } releaseKeys(); show(ui.list, true); renderList(); }
   function closeList() { list.open = false; show(ui.list, false); }
   function renderList() {
     list.sel = clamp(list.sel, 0, MISSIONS.length - 1);
-    const rows = MISSIONS.map((m, i) => {
-      const st = statusOf(m), need = (m.unlock || []).filter(id => !progress.done[id]).map(id => (byId(id) || { title: id }).title);
-      const icon = st === 'completada' ? '✓' : st === 'disponible' ? '!' : '🔒';
-      return `<div class="m-li ${st}${i === list.sel ? ' on' : ''}"><span class="m-li-n">${esc(m.n || i + 1)}</span><span class="m-li-t">${esc(m.title)}` +
-        `${st === 'bloqueada' && need.length ? `<small>Antes: ${esc(need.join(', '))}</small>` : m.tagline ? `<small>${esc(m.tagline)}</small>` : ''}</span>` +
-        `<span class="m-li-s">${icon} ${st.toUpperCase()}</span></div>`;
-    }).join('');
-    const nDone = MISSIONS.filter(isDone).length;
-    ui.list.innerHTML = `<div class="m-plate-top"><span class="cs-seal"></span><span>Municipalidad de<b>MISIONES · ${nDone}/${MISSIONS.length}</b></span></div>` +
-      `<div class="m-li-wrap">${rows}</div>` +
-      `<div class="m-keys">↑/↓ elegir · ENTER marcar en el mapa · TAB/L/ESC cerrar${usingFallback ? ' · (misiones de prueba)' : ''}</div>`;
-    const on = ui.list.querySelector('.m-li.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+    const l = MISSIONS.map((m, i) => ({ n: m.n || i + 1, titulo: m.title, estado: statusOf(m), medalla: (progress.done[m.id] || {}).medalla || (isDone(m) ? 1 : 0), acto: usingFallback ? 'Misiones de prueba' : (m.n || 0) > 10 ? 'ACTO II · LA CAMPANA DE LAS SIETE CORRIENTES' : 'ACTO I · EL ORO DE FRAY BENICIO' }));
+    const m = MISSIONS[list.sel], st = statusOf(m), need = (m.unlock || []).filter(id => !progress.done[id]).map(id => (byId(id) || { title: id }).title), oros = l.filter(f => f.medalla === 3).length;
+    ui.list.innerHTML = `<div class="m-plate-top"><span class="cs-seal"></span><span>Álbum de figuritas<b>MISIONES · ${MISSIONS.filter(isDone).length}/${MISSIONS.length} · DE ORO ${oros}</b></span></div>` +
+      `<div class="m-li-wrap">${CINE.album ? CINE.album(l, list.sel) : ''}</div><div class="cn-det"><b>${esc(m.n)} · ${st === 'bloqueada' ? 'Figurita que falta' : esc(m.title)}</b><br>` +
+      `${st === 'bloqueada' ? 'Antes hacé: ' + esc(need.join(', ')) : esc(m.tagline || '') + (st === 'completada' && m.extra ? ' · Para el oro: sin fallar, en menos de ' + fmtTime(m.par || 600) + ' y ' + esc(m.extra.t.toLowerCase()) : '')}</div>` +
+      `<div class="m-keys">FLECHAS elegir · ENTER marcar en el mapa · TAB/L/ESC cerrar</div>`;
+    for (const c of ui.list.querySelectorAll('canvas[data-f]')) { const g = c.getContext('2d'), q = MISSIONS[+c.dataset.f]; g.drawImage(portrait(q.figurita || (q.giver && q.giver.look), q.giver && q.giver.name), 0, 0, 192, 192); }
+    const on = ui.list.querySelector('.cn-fig.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
   }
+  ui.list.addEventListener('click', e => { const f = e.target.closest('.cn-fig'); if (!f) return; const i = +f.dataset.i; if (i === list.sel) listPick(); else { list.sel = i; renderList(); } });
   let gpsMarker = null;
   function listPick() {
     const m = MISSIONS[list.sel], g = m && givers.get(m.id);
@@ -572,10 +604,19 @@ function boot() {
   }
   function closeConfirm(ok) { confirmBox.open = false; show(ui.confirm, false); const y = confirmBox.yes; confirmBox.yes = null; if (ok && y) y(); }
 
+  // tapa del diario al cumplir: frena el mundo hasta que la cerrás
+  const papel = { open: false };
+  ui.papel = el('div', 'm-diario'); show(ui.papel, false); ui.papel.addEventListener('click', () => cerrarPapel());
+  function cerrarPapel() { if (!papel.open || papel.t > performance.now()) return; papel.open = false; show(ui.papel, false); }
+  async function abrirPapel(o) {
+    papel.open = true; papel.t = performance.now() + 900; releaseKeys(); const f = await CINE.foto();
+    ui.papel.innerHTML = CINE.diario(o); if (f) ui.papel.querySelector('.cn-foto').appendChild(f); show(ui.papel, true); C.sfx.burst(0.35, 0.3, 900);
+  }
+
   // ============================================================ EJECUCIÓN
   let active = null;      // misión en curso
   let failed = null;      // {m, reason, t} después de fallar (para reintentar)
-  let doneT = 0, failT = 0;
+  let failT = 0;
 
   // from: índice de paso para reintentar desde una escena larga (con las flags que había en ese momento)
   function startMission(m, retry = false, from = null) {
@@ -584,11 +625,13 @@ function boot() {
     if (gpsMarker) { removeMarker(gpsMarker); gpsMarker = null; }
     const run = {
       m, i: -1, t: 0, flags: Object.assign({}, progress.flags, from ? from.flags : null), props: new Set(), markers: new Set(), cars: new Set(), from: from ? from.i : 0,
-      vehicle: null, cp: null, tick: null, timeLeft: null, hint: '', extra: '', target: null, override: null, bonus: [], looks: {}, guard: 0, retry, stats: {},
+      vehicle: null, cp: null, tick: null, timeLeft: null, hint: '', extra: '', target: null, override: null, bonus: [], looks: {}, guard: 0, retry, stats: { dano: 0, cana: 0 },
     };
     if (m.giver && m.giver.look) run.looks[m.giver.name] = m.giver.look;
     active = run;
     giverMarkers(false);
+    { const P = C.player, g = !from && !P.car && (g => g && d2(g.x, g.y, P.x, P.y) < 10 * 10)(givers.get(m.id)); // que no queden uno arriba del otro en la charla
+      if (g) for (let k = 0; k < 8; k++) { const a = Math.PI / 2 + k * Math.PI / 4, x = P.x + Math.cos(a) * 16, y = P.y + Math.sin(a) * 16; if (!C.solidPx(x, y)) { P.x = x; P.y = y; break; } } }
     if (from && from.pos) restoreCheckpoint(run, from);
     banner(`<small>${retry ? 'REINTENTO' : 'MISIÓN'}</small><br>${esc(m.title)}`, 2.6);
     C.sfx.blip(440, 0.12, 0.12); setTimeout(() => C.sfx.blip(660, 0.18, 0.12), 130);
@@ -694,7 +737,7 @@ function boot() {
     }
     run.props.clear(); run.markers.clear(); run.cars.clear(); run.tick = null;
     hideBar(); show(ui.hud, false);
-    if (dlg.open) closeDialog();
+    if (dlg.open) closeDialog(); CINE.soltar(); actores = [];
   }
   function failRun(run, reason) {
     if (active !== run) return;
@@ -716,7 +759,7 @@ function boot() {
   });
   function cancelRun() {
     const run = active; if (!run) return;
-    active = null; cleanup(run); giverMarkers(true);
+    active = null; CINE.saltar(); cleanup(run); giverMarkers(true);
     banner('MISIÓN ABANDONADA', 2.2, 'small red');
   }
   function retry(fromStart = false) {
@@ -745,18 +788,17 @@ function boot() {
     C.player.score = Math.max(0, C.player.score + base + bonus);
     // flags del guion: persisten entre misiones
     Object.assign(progress.flags, run.flags);
-    const prevBest = progress.done[m.id] && progress.done[m.id].best;
+    const prev = progress.done[m.id] || {}, prevBest = prev.best;
     const whole = !run.from; // desde un punto de control el tiempo no cuenta como récord
     progress.done[m.id] = { t: Date.now(), best: !whole ? (prevBest || null) : prevBest ? Math.min(prevBest, Math.round(run.t)) : Math.round(run.t) };
     saveProgress();
     placeGivers();
+    // medalla: bronce por cumplir; plata y oro según cuántas de las tres metas salieron
+    const metas = [['SIN FALLAR', whole], [`EN MENOS DE ${fmtTime(m.par || 600)}`, whole && run.t <= (m.par || 600)], [(m.extra && m.extra.t) || 'MANEJO LIMPIO', whole && !!(m.extra ? m.extra.f(run) : run.stats.dano < 45)]];
+    const medalla = [1, 1, 2, 3][metas.filter(q => q[1]).length]; progress.done[m.id].medalla = Math.max(medalla, prev.medalla || 0); saveProgress();
     const nuevas = replay ? [] : MISSIONS.filter(q => (q.unlock || []).includes(m.id) && statusOf(q) === 'disponible').map(q => q.title);
-    const sgn = v => (v < 0 ? '-$' : '+$') + Math.abs(v);
-    ui.done.innerHTML = `<div class="m-big">¡MISIÓN CUMPLIDA!</div><div class="m-money">${sgn(base + bonus)}</div>` +
-      run.bonus.map(b => `<div class="m-bonus">${esc(b.label)}${b.money ? ' ' + sgn(b.money) : ''}</div>`).join('') +
-      (whole ? `<div class="m-bonus dim">TIEMPO ${fmtTime(run.t)}</div>` : "") +
-      nuevas.map(t => `<div class="m-bonus new">NUEVA MISIÓN: ${esc(t)}</div>`).join('');
-    show(ui.done, true); doneT = 6;
+    const D = typeof m.diario === 'function' ? m.diario(run.flags) : m.diario || {};
+    abrirPapel({ n: m.n || 1, titulo: D.titulo || m.title, bajada: D.bajada || m.tagline || '', plata: base + bonus, renglones: [...run.bonus.map(b => [b.label, b.money]), ...(whole ? [['TIEMPO ' + fmtTime(run.t), 0]] : [])], metas, medalla, nuevas });
     [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => C.sfx.blip(f, 0.16, 0.12), k * 140));
   }
   const fmtTime = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -1100,7 +1142,7 @@ function boot() {
   STEPS.collect = (st, run) => {
     const mode = st.mode || 'any';
     const items = (st.items || []).map((it, k) => {
-      const at = resolveAt(it && (it.at || it), C.player), [x, y] = snapWalk(at[0], at[1]);
+      const at = resolveAt(it && (it.at || it), C.player), [x, y] = snapWalk(at[0] + (it.dx || 0), at[1] + (it.dy || 0));
       const icon = (it && it.icon) || st.icon;
       const p = rProp(run, x, y, iconFrames(icon), { fps: 3 });
       const mk = rMarker(run, x, y, '#f0c030', (it && it.label) || 'Objeto', 8);
@@ -1206,7 +1248,7 @@ function boot() {
   // chase: seguir (sin perderlo) o alcanzar y frenar a un vehículo
   STEPS.chase = (st, run) => {
     const tg = st.target || {}, kind = kindOf(tg.kind || 'sedan'), goal = st.goal || 'follow';
-    const from = resolveAt(tg.from, { x: C.player.x + 120, y: C.player.y }), to = resolveAt(tg.to, null);
+    const yo = C.player.car || C.player, from = resolveAt(tg.from, { x: yo.x + Math.cos(yo.a || 0) * 130, y: yo.y + Math.sin(yo.a || 0) * 130 }), to = resolveAt(tg.to, null);
     const spec = vehSpec(kind, { line: tg.line, ramal: tg.ramal, color: tg.color });
     const e0 = C.nearestDriveEdge(from[0], from[1]);
     if (e0 < 0) return Promise.resolve();
@@ -1405,9 +1447,32 @@ function boot() {
     return Promise.resolve(to !== undefined ? { goto: to } : null);
   };
 
+  // cine: tomas entre pasos. Cada toma mira un lugar (at) o te sigue a vos (at: 'vos'); con titulo es la placa de un acto
+  STEPS.cine = (st, run) => {
+    const punto = (at, o) => { const p = at === 'vos' || !at ? [C.player.x, C.player.y] : resolveAt(at, C.player); return [p[0] + (o.dx || 0), p[1] + (o.dy || 0)]; };
+    const l = (st.tomas || []).map(t => {
+      const [x, y] = punto(t.at, t), q = Object.assign({}, t, { x, y }), gente = [], autos = []; if (t.a) { const [ax, ay] = t.a.at ? punto(t.a.at, t.a) : [x + (t.a.dx || 0), y + (t.a.dy || 0)]; q.a = Object.assign({}, t.a, { x: ax, y: ay }); }
+      q.empieza = () => {
+        for (const g of t.gente || []) { const p = rPerson(run, x + g.x, y + g.y, g.look || lookFor(g.who, null, run), { a: (g.a || 0) * Math.PI / 180 }); gente.push([p, g]); }
+        for (const g of t.autos || []) { const v = vehSpec(g.kind || 'sedan', g), c = C.makeCar(x + g.x, y + g.y, (g.a || 0) * Math.PI / 180, { type: v.type, color: v.color, spr: v.spr }); c.mission = true; run.cars.add(c); autos.push([c, g]); }
+      };
+      q.cada = dt => { // los de la toma caminan o andan en línea recta
+        for (const [p, g] of gente) if (g.va) { p.walking = true; walkTo(p, x + g.va[0], y + g.va[1], dt, g.v || 26); }
+        for (const [c, g] of autos) if (g.v) { c.vx = Math.cos(c.a) * g.v; c.vy = Math.sin(c.a) * g.v; c.x += c.vx * dt; c.y += c.vy * dt; }
+        if (t.golpe && !q.pego && (q.reloj = (q.reloj || 0) + dt) > t.golpe) { q.pego = true; C.motor.temblor(0.5); C.sfx.burst(0.6, 0.5, 500); }
+      };
+      q.fin = () => { for (const [p] of gente) rUnprop(run, p); for (const [c] of autos) { const i = C.cars.indexOf(c); if (i >= 0) C.cars.splice(i, 1); run.cars.delete(c); } };
+      q.sonido = () => { if (t.titulo) [196, 262, 330].forEach((f, k) => setTimeout(() => C.sfx.blip(f, 0.5, 0.1), k * 170)); };
+      return q;
+    });
+    if (st.hora != null && C.vida && C.vida.setHora) C.vida.setHora(st.hora);
+    show(ui.hud, false); return CINE.tomas(l);
+  };
+
   // extras útiles para el guion
   STEPS.jump = st => Promise.resolve({ goto: st.to !== undefined ? st.to : st.goto });
   STEPS.pay =(st, run) => { if (st.money) run.bonus.push({ label: st.label || 'EXTRA', money: st.money }); return Promise.resolve(); };
+  STEPS.marca = (st, run) => { st.f(run); return Promise.resolve(); }; // anota algo en run.stats para las medallas
   STEPS.flag = (st, run) => { Object.assign(run.flags, st.set || {}); return Promise.resolve(); };
   STEPS.wait = (st, run) => { let t = st.secs || 1; return waitTick(run, dt => (t -= dt) <= 0); };
   STEPS.fail = (st, run) => { failRun(run, st.text || st.onFail || 'MISIÓN FALLIDA'); return Promise.resolve(); };
@@ -1450,7 +1515,7 @@ function boot() {
   // ============================================================ HOOKS
   let promptKey = '';
   C.hooks.update.push(dt => {
-    updateProps(dt); updateGps(dt);
+    updateProps(dt); updateGps(dt); despejar(dt);
     syncBodyClass();
     const P = C.player;
     // con un diálogo o un menú abierto, el auto frena solo
@@ -1462,6 +1527,8 @@ function boot() {
       run.override = null;
       if (!uiBlocking()) {
         run.t += dt;
+        // para las medallas: cuánto se golpeó lo que manejaste y cuántas estrellas juntaste
+        const pc = P.car; if (pc && pc === run.ultAuto && pc.hp < run.ultHp) run.stats.dano += run.ultHp - pc.hp; run.ultAuto = pc; run.ultHp = pc ? pc.hp : 0; run.stats.cana = Math.max(run.stats.cana, C.wantedLevel());
         if (P.dead) { failRun(run, P.busted ? '¡TE AGARRÓ LA CANA!' : '¡SONASTE!'); }
         else {
           if (run.timeLeft != null) {
@@ -1510,6 +1577,7 @@ function boot() {
       if (enter || code === 'Space') advanceDialog();
       return true;
     }
+    if (papel.open) { if (!e.repeat && (enter || code === 'Space' || escK)) cerrarPapel(); return true; }
     if (confirmBox.open) { if (enter || code === 'KeyS') closeConfirm(true); else if (escK || code === 'KeyN') closeConfirm(false); return true; }
     if (card.open) {
       if (e.repeat) return true;
@@ -1520,8 +1588,8 @@ function boot() {
       return true;
     }
     if (list.open) {
-      if (code === 'ArrowUp' || code === 'KeyW') { list.sel--; renderList(); }
-      else if (code === 'ArrowDown' || code === 'KeyS') { list.sel++; renderList(); }
+      const paso = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -5, KeyW: -5, ArrowDown: 5, KeyS: 5 }[code];
+      if (paso) { if (list.sel + paso >= 0 && list.sel + paso < MISSIONS.length) { list.sel += paso; C.sfx.blip(520, 0.03, 0.05); } renderList(); }
       else if (enter) listPick();
       else if (escK || code === 'Tab' || code === 'KeyL') closeList();
       return true;
@@ -1531,7 +1599,6 @@ function boot() {
       if (code === 'KeyR' && failed.checkpoint) { retry(true); return true; }
       if (escK) { hideFail(); return true; }
     }
-    if (doneT > 0 && enter && ui.done.style.display !== 'none') { doneT = 0; show(ui.done, false); return true; }
     if (code === 'Tab' || code === 'KeyL') { if (!e.repeat) openList(); return true; }
     if (code === 'Escape' && active) { askConfirm('¿ABANDONAR LA MISIÓN?', cancelRun); return true; }
     return false;
@@ -1554,7 +1621,6 @@ function boot() {
       if (dlg.choice && dlg.shown >= l.text.length && !H.opts.innerHTML) renderChoice();
     }
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0.4) ui.banner.style.opacity = Math.max(0, bannerT / 0.4); if (bannerT <= 0) show(ui.banner, false); }
-    if (doneT > 0) { doneT -= dt; if (doneT <= 0) show(ui.done, false); }
     if (failT > 0 && failed) { failT -= dt; if (failT <= 0) hideFail(); }
     // subtítulos
     if (!dlg.open) {
@@ -1654,6 +1720,9 @@ function boot() {
     reset() { if (active) cancelRun(); progress = { done: {}, flags: {} }; saveProgress(); placeGivers(); },
     resolveAt, snapWalk, snapDrive, givers, dialog: (lines, who) => dialog(lineObjs(lines, who, null, active)),
     sprites: { portrait },
+    // para sumar tipos de paso desde otro archivo (misiones_pasos.js): STEPS.nombre = (st, run) => Promise; si es jugable, ACCION.add('nombre')
+    motor: { STEPS, ACCION, waitTick, notice, setBar, hideBar, say, banner, dialog, lineObjs, choose, lookFor, failRun, external, rProp, rPerson, rMarker, rUnprop, rUnmark, ring, unring, ringFrames, iconFrames,
+      spawnVehicle, vehSpec, clearSpot, inVehicle, usable, walkTo, curbSpot, resumeAI, routeEdges, m2px, px2m, kmh, dist, clamp, rand, pick, esc, get activa() { return active; } },
   };
   // ---- depuración desde la consola: Chipa.missions.debug.help()
   const DEBUG = C.missions.debug = {
@@ -1672,7 +1741,7 @@ function boot() {
     },
     start(id, step = 0) {
       const m = typeof id === 'number' ? MISSIONS.find(q => q.n === id) : byId(id); if (!m) return false;
-      if (active) cancelRun(); hideFail(); show(ui.done, false);
+      if (active) cancelRun(); hideFail(); cerrarPapel();
       if (step) startMission(m, false, { i: step, flags: {} }); else startMission(m);
       return true;
     },

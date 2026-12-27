@@ -197,15 +197,16 @@
   // ================================================================ en las escenas 3D: una malla por hueso, en metros, mirando a +z
   // Devuelve { hueso: BufferGeometry } con colores por vértice; pivotes iguales a los de U.person. Sin la cara, que la pinta la escena.
   const PIV = { [RAIZ]: [0, 0, 3.9, 0.168], [PIE1]: [0, 0, 0, 0.228], [PIE2]: [0, 0, 0, 0.228], [BRA1]: [0, 0, 0, 0.172], [BRA2]: [0, 0, 0, 0.172], [CAB]: [0, 0, 0, 0.122] };
-  G.geometrias = (o0, conCara) => {
-    const m = armar(G.normal(o0)), S = {}, v = new T.Vector3(), n = new T.Vector3(), N = new T.Matrix3(), M = new T.Matrix4(), J = { [CAN1]: [PIE1, -1.95], [CAN2]: [PIE2, -1.95], [ANT1]: [BRA1, -1.7], [ANT2]: [BRA2, -1.7] };
+  // articulada: además devuelve canL, canR, antL y antR sueltas, con rodillas y codos (la usan los deportes, deporte3d.js)
+  G.geometrias = (o0, conCara, articulada) => {
+    const m = armar(G.normal(o0)), S = {}, v = new T.Vector3(), n = new T.Vector3(), N = new T.Matrix3(), M = new T.Matrix4(), J = articulada ? {} : { [CAN1]: [PIE1, -1.95], [CAN2]: [PIE2, -1.95], [ANT1]: [BRA1, -1.7], [ANT2]: [BRA2, -1.7] };
     for (const t of m.P) {
-      if (t.cara && !conCara) continue; const j = J[t.hueso], h = j ? j[0] : t.hueso, [, , z0, kz] = PIV[h]; M.copy(t.M); if (j) M.premultiply(W2.makeTranslation(0, 0, j[1]));
+      if (t.cara && !conCara) continue; const j = J[t.hueso], h = j ? j[0] : t.hueso, [, , z0, kz] = PIV[h] || PIV[h === CAN1 || h === CAN2 ? PIE1 : BRA1]; M.copy(t.M); if (j) M.premultiply(W2.makeTranslation(0, 0, j[1]));
       const doblez = j && m.pose[t.hueso === ANT1 ? 'c1' : t.hueso === ANT2 ? 'c2' : '']; if (doblez) M.copy(t.M).premultiply(W2.makeRotationY(doblez * 0.6)).premultiply(L2.makeTranslation(0, 0, j[1]));
       const lin = t.col.clone().convertSRGBToLinear(), g = formas()[t.forma], A = g.attributes.position, B = g.attributes.normal, s = S[h] = S[h] || { pos: [], nor: [], col: [] }; N.getNormalMatrix(M);
       for (let i = 0; i < A.count; i++) { v.fromBufferAttribute(A, i).applyMatrix4(M); n.fromBufferAttribute(B, i).applyMatrix3(N).normalize(); s.pos.push(v.y * 0.116, (v.z - z0) * kz, v.x * 0.116); s.nor.push(n.y, n.z, n.x); s.col.push(lin.r, lin.g, lin.b); }
     }
-    const R = {}; for (const [k, h] of [['torso', RAIZ], ['legL', PIE2], ['legR', PIE1], ['armL', BRA2], ['armR', BRA1], ['head', CAB]]) { const s = S[h], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(s.pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(s.nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(s.col, 3)); R[k] = g; }
+    const R = {}; for (const [k, h] of [['torso', RAIZ], ['legL', PIE2], ['legR', PIE1], ['armL', BRA2], ['armR', BRA1], ['head', CAB], ...(articulada ? [['canL', CAN2], ['canR', CAN1], ['antL', ANT2], ['antR', ANT1]] : [])]) { const s = S[h], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(s.pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(s.nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(s.col, 3)); R[k] = g; }
     R.pose = m.pose; R.alto = m.alto; R.by = m.by * 0.116; R.cab = m.cab; return R;
   };
 
