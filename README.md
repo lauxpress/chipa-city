@@ -39,6 +39,9 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 
 **Con quién jugás:** en el menú (ESC), *Personaje* deja elegir entre diez. Cambia el aspecto, no las reglas, y queda guardado.
 
+**Calidad gráfica:** en el menú (ESC), *Opciones* → *Calidad gráfica*: Ultra, Alta (la normal en compu), Media (la normal en celular) o Baja.
+Si el juego viene lento, baja solo la resolución.
+
 **En el celular:** aparecen un joystick (apoyá el pulgar en la mitad izquierda) y botones a la derecha que cambian según
 dónde estés (ciudad, escena 3D o fútbol). El botón 🎮 los prende y apaga; la primera vez que los prendés pasa a pantalla
 completa. Arrastrando un dedo fuera del joystick se gira e inclina la cámara, y la brújula del minimapa la vuelve a la vista normal.

@@ -1047,6 +1047,7 @@ function netDist(cand, x, y) {
   for (let k = 0; k < ng; k++) { const b = NG_D[k], hh = Math.max(22 - Math.abs(R - b), 0) / 22; R = Math.min(R, b) - hh * hh * 5.5; }
   NET.r = R; NET.s = Math.min(S, R); return NET;
 }
+const EDP2 = 1.5 / (TS * 2), EDP = EDP2 / 2; // ancho (en tiles) en que se funden los bordes: píxel y medio del piso en alta
 function buildChunkHD(cx, cy) {
   const N = CPX * GS, [cv, g] = canvas(N, N), M = HD_M, W2 = HD_W;
   const x0 = cx * CH, y0 = cy * CH, cxp = cx * CPX, cyp = cy * CPX;
@@ -1148,12 +1149,9 @@ function buildChunkHD(cx, cy) {
             dR += (nR - dR) * w; nS = NGRS[n] * w00 + NGRS[n + 1] * w10 + NGRS[n + NGR] * w01 + NGRS[n + NGR + 1] * w11; wS = w;
           }
           const ti = (py * TT + px) * 4;
-          let R0, G0, B0;
-          if (dR > 0.24) { R0 = own[ti]; G0 = own[ti + 1]; B0 = own[ti + 2]; }
-          else if (dR > 0.035) { const n = own[ti] * 0.35 + 104; R0 = n + 6; G0 = n + 4; B0 = n; } // cordón cuneta de hormigón
-          else if (dR > 0) { R0 = 78; G0 = 76; B0 = 74; }                                            // junta / cara del cordón
-          else if (dR > -0.1) { if (med) { R0 = 238; G0 = 236; B0 = 228; } else { R0 = 204; G0 = 200; B0 = 192; } } // cordón
-          else {
+          // de afuera hacia la calzada, cada franja tapa a la anterior según cuánto del píxel cubre: los bordes quedan sin escalones
+          let R0 = 0, G0 = 0, B0 = 0;
+          if (dR < EDP - 0.1) {
             a = FS[q]; b = FS[q + 1]; c = FS[q + W2]; d = FS[q + W2 + 1]; x2 = a - b - c + d;
             f = a + (b - a) * wx + (c - a) * wy + x2 * wx * wy; gx = b - a + x2 * wy; gy = c - a + x2 * wx;
             let dS = (f - 0.5) / Math.max(0.2, Math.sqrt(gx * gx + gy * gy));
@@ -1166,9 +1164,15 @@ function buildChunkHD(cx, cy) {
                 if (v > best) { best = v; outer = TXD[s]; }
               }
             }
-            const src = dS > 0 ? side : outer;
-            R0 = src[ti]; G0 = src[ti + 1]; B0 = src[ti + 2];
-            if (dS > 0 && dS < 0.06) { R0 *= 0.8; G0 *= 0.8; B0 *= 0.8; } // línea municipal
+            const kS = dS / EDP2 + 0.5, wV = kS < 0 ? 0 : kS > 1 ? 1 : kS, som = dS > 0.06 ? 1 : 1 - 0.2 * wV, wO = 1 - wV; // som: línea municipal
+            R0 = (side[ti] * wV + outer[ti] * wO) * som; G0 = (side[ti + 1] * wV + outer[ti + 1] * wO) * som; B0 = (side[ti + 2] * wV + outer[ti + 2] * wO) * som;
+          }
+          if (dR > -0.1 - EDP) {
+            let k = (dR + 0.1) / EDP2 + 0.5; if (k > 1) k = 1; // cordón
+            if (med) { R0 += (238 - R0) * k; G0 += (236 - G0) * k; B0 += (228 - B0) * k; } else { R0 += (204 - R0) * k; G0 += (200 - G0) * k; B0 += (192 - B0) * k; }
+            k = dR / EDP2 + 0.5; if (k > 0) { if (k > 1) k = 1; R0 += (78 - R0) * k; G0 += (76 - G0) * k; B0 += (74 - B0) * k; } // junta / cara del cordón
+            k = (dR - 0.035) / EDP2 + 0.5; if (k > 0) { if (k > 1) k = 1; const n = own[ti] * 0.35 + 104; R0 += (n + 6 - R0) * k; G0 += (n + 4 - G0) * k; B0 += (n - B0) * k; } // cordón cuneta de hormigón
+            k = (dR - 0.24) / EDP2 + 0.5; if (k > 0) { if (k > 1) k = 1; R0 += (own[ti] - R0) * k; G0 += (own[ti + 1] - G0) * k; B0 += (own[ti + 2] - B0) * k; }
           }
           od[o] = R0; od[o + 1] = G0; od[o + 2] = B0; od[o + 3] = 255;
         }

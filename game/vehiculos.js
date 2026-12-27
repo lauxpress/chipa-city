@@ -145,6 +145,7 @@
         else if (mt == 5) vEmi = aEst.w > 0.5 && aEst.w < 1.5 ? 2.2 : 0.0; else if (mt == 6) vEmi = aEst.w > 1.5 && aEst.w < 2.5 ? 2.2 : 0.0; else if (mt == 7) vEmi = aEst.w > 2.5 ? 1.6 : 0.0; else if (mt == 8) vBri = 0.55; else if (mt == 9) vBri = 0.6;
         vColor *= aEst.x; vBri *= aEst.x * aEst.x;`);
       sh.fragmentShader = 'varying float vEmi, vBri;\n' + sh.fragmentShader.replace('#include <specularmap_fragment>', 'float specularStrength = vBri;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * vEmi;');
+      if (window.CALIDAD) CALIDAD.auto(sh); // reflejo del cielo en la chapa
     };
     const L = new Map(), cTmp = new Map(), col = h => { let c = cTmp.get(h); if (!c) cTmp.set(h, c = new T.Color(h)); return c; };
     const AT = [['aColA', 3], ['aColB', 3], ['aEst', 4]];
