@@ -100,6 +100,12 @@ lámina 2D (nota, candado) y resuelve cuando `key` devuelve `true`.
 
 `Chipa.futbol.play(opts)` → `Promise<{ok, golesJugador, golesRival}>` (futbol.js): fútbol 5 o 7 visto desde arriba, una tecla patea y otra pasa.
 
+Los otros deportes, para usarlos desde una misión:
+- `Chipa.golf.play({ hoyos: [18], rival, dificultad: 1..10, titulo, intro, empateGana })` → `{ ok, golpes, golpesRival }`. Sin rival gana quien hace el par o menos. `GOLF.entrada` es la entrada, en px.
+- `Chipa.basquet.partido({ rival, colores: [camiseta, vivo], dificultad, titulo, puntos: 15, segundos: 150, hora })` → `{ ok, puntos, rival }`.
+- `Chipa.scenes.play('tenis' | 'padel', { rival, dificultad, titulo, juegos: 3, polvo, hora })` → `{ ok, data: { juegos: [vos, rival] } }`.
+- Al salir con ESC, las escenas devuelven `{ ok: false, data: { quit: true } }`. `hora` es `'dia'`, `'tarde'` o `'noche'`.
+
 ## Tipos de jugabilidad en el mundo (motor de misiones)
 
 Pasos que entiende `missions.js` (el guionista escribe las misiones con estos pasos; si hace falta otro, se agrega al motor):

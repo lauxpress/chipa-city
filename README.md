@@ -123,6 +123,17 @@ Aunque no hagas misiones, la ciudad sigue funcionando:
 - **Changas:** con T arriba de un auto hacés de remís (llevá al pasajero antes de que se impaciente). Arriba de una moto hacés el reparto de chipá: cinco pedidos.
 - **Cuaderno (G):** muestra los lugares descubiertos, los chipás de oro, las changas hechas y lo ganado.
 
+### Canchas y golf
+
+Todas las canchas del mapa se juegan: parate adentro y apretá ENTER, o entrá desde el menú. La **Copa de los Barrios** cuenta en cuántas
+ganaste y da premios a las 3, 8, 15, 30, 50 y 100. Los deportes son en 3D:
+
+- **Fútbol** (`futbol.js` tiene el partido y `futbol3d.js`, la vista; con `opts.vista: '2d'` o sin WebGL se ve como antes).
+- **Básquet**, tres contra tres a un aro: ESPACIO se mantiene y se suelta arriba del salto, E pasa o roba, Q amaga o cambia de jugador.
+- **Tenis** y **pádel** (en pareja y con paredes): ESPACIO pega, E globo, Q dejada. El saque son dos toques.
+- **Golf Club Corrientes**, camino a Santa Ana: 18 hoyos, par 72, con los pares y largos de la tarjeta publicada. El recorrido es diseño propio.
+  ← → apuntan, ↑ ↓ cambian el palo y ESPACIO se aprieta tres veces: arranca, fuerza y puntería. V es la vista aérea y E el efecto.
+
 ## Música
 
 Arriba de cualquier auto suena la radio (`game/radio.js`), con cuatro temas originales de aire correntino: dos chamamés,
@@ -256,6 +267,9 @@ arrimarse a la costa. Otras salen solas de los muelles, dan una vuelta por el r�
 - `game/render3d.js`: motor 3D (edificios, fachadas, sprites).
 - `game/centro.js`: la Peatonal Junín (piso, locales con nombres inventados y mobiliario), el Poder Judicial y el Museo de Arte Contemporáneo.
 - `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`, `game/plazas_centro.js`, `game/vera-italia-mitre.js`, `game/entradas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano, las plazas, el Parque Mitre y la bajada del puente con la Rotonda Poncho Verde.
+- `game/canchas_data.js` (lo genera `tools/make_canchas.py` con los datos de Overture) y `game/canchas.js`: todas las canchas, pintadas y para jugar, y la Copa de los Barrios.
+- `game/golf.js` (los 18 hoyos: suelo, alturas y árboles, y cómo se ven en la ciudad) y `game/scenes/golf.js` (el juego).
+- `game/deporte3d.js`: lo que comparten los deportes en 3D (cielo, atletas, público, árboles). `game/raquetas.js` (tenis y pádel), `game/basquet3d.js`, `game/futbol3d.js`.
 - `game/distrito.js`: el boulevard detrás del Marriott, su estacionamiento y las canchitas de Costa Sur (el partido está en `game/futbol.js`, opción `canchita`).
 - `game/policia.js`: delitos, testigos, estrellas, unidades por nivel, controles y helicóptero.
 - `game/vehiculos_policia.js`: modelos de la moto, camioneta, interceptor, furgón, camioneta de Gendarmería, blindado y helicóptero.
