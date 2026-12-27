@@ -36,6 +36,7 @@ window.createRender3D = function (G) {
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5;
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 6000;
   scene.add(sun); scene.add(sun.target);
+  const FIJOS = [], fijo = m => { scene.add(m); FIJOS.push(m); return m; }; let fijosVer = true; // lo que siempre está puesto (monumentos, plazas); arriba de las nubes se esconde
   const hemi = new T.HemisphereLight(LIGHT.sky, LIGHT.ground, LIGHT.hemiI);
   hemi.position.set(0, 0, 1); scene.add(hemi);
   const _v = new T.Vector3(), _r = new T.Vector3(), _u = new T.Vector3();
@@ -1069,7 +1070,7 @@ window.createRender3D = function (G) {
     for (const s of [1, -1]) obox(gp, gg.x + nx * span * s, gg.y + ny * span * s, ux, uy, 3, 3, 0, 56, steel, mul(steel, 0.8));
     obox(gp, gg.x, gg.y, nx, ny, span, 3, 50, 56, steel, mul(steel, 0.85));
     obox(gp, gg.x - ux * 6, gg.y - uy * 6, nx, ny, span, 2, 44, 48, steel, mul(steel, 0.75));
-    const furn = new T.Group(); scene.add(furn);
+    const furn = new T.Group(); fijo(furn);
     furn.add(toMesh(gp, plainMat));
     const w = span * 0.92;
     panel(furn, signMat(signCanvas(['PROV. DEL CHACO', 'AV. COSTANERA'], 96, 40, '#1e8a5c')), gg.x - nx * w / 2, gg.y - ny * w / 2, ux, uy, nx, ny, w - 4, 52, 30, 16);
@@ -1103,7 +1104,7 @@ window.createRender3D = function (G) {
     })), m = new T.MeshLambertMaterial({ map: t, emissive: 0x6e6e6e, emissiveMap: t, emissiveIntensity: 0, side: T.DoubleSide }), g = Geo();
     dosCaras(m); NIGHTMATS.push(m);
     quad4(g, [x - ux * w / 2, y - uy * w / 2, z], [x + ux * w / 2, y + uy * w / 2, z], [x + ux * w / 2 + uy * h * 0.7, y + uy * w / 2 - ux * h * 0.7, z + h * 0.72], [x - ux * w / 2 + uy * h * 0.7, y - uy * w / 2 - ux * h * 0.7, z + h * 0.72], [1, 1, 1], [[0, 0], [1, 0], [1, 1], [0, 1]]);
-    scene.add(toMesh(g, m));
+    fijo(toMesh(g, m));
   }
   (function buildProps() {
     const PR = G.PROPS || {}, gp = Geo(), gs = Geo(), MPXp = FLOOR / 3, px = t => (t + 0.5) * TS;
@@ -1179,11 +1180,11 @@ window.createRender3D = function (G) {
     if (window.LUGARES3D) window.LUGARES3D.build3d({ obox, prism8, quad4, tri3, rgb, mul, g: gp, cartel });
     if (window.PLAZAS) for (const { g, dibujo, noche } of window.PLAZAS.build3d({ Geo, rgb, mul, quad4, tri3, obox, prism8 })) { // con dibujo: un frente pintado
       const m = !dibujo ? plainMat : seeThrough(new T.MeshLambertMaterial({ map: smooth(dibujo), emissive: 0xffd694, emissiveMap: smooth(noche), emissiveIntensity: 0, vertexColors: true, side: T.DoubleSide }));
-      if (dibujo) NIGHTMATS.push(m); if (g.pos.length) scene.add(toMesh(g, m));
+      if (dibujo) NIGHTMATS.push(m); if (g.pos.length) fijo(toMesh(g, m));
     }
-    if (window.ZONAS) for (const g of window.ZONAS.build3d({ TS, Geo, rgb, mul, quad4, tri3, obox, prism8, pyramid })) scene.add(toMesh(g, plainMat));
-    if (window.COSTANERA) for (const g of window.COSTANERA.build3d({ TS, Geo, rgb, mul, quad4, obox, prism8, pyramid })) scene.add(toMesh(g, plainMat));
-    if (gp.pos.length) scene.add(toMesh(gp, plainMat));
+    if (window.ZONAS) for (const g of window.ZONAS.build3d({ TS, Geo, rgb, mul, quad4, tri3, obox, prism8, pyramid })) fijo(toMesh(g, plainMat));
+    if (window.COSTANERA) for (const g of window.COSTANERA.build3d({ TS, Geo, rgb, mul, quad4, obox, prism8, pyramid })) fijo(toMesh(g, plainMat));
+    if (gp.pos.length) fijo(toMesh(gp, plainMat));
     if (window.DESTRUCCION) window.DESTRUCCION.build3d({ scene, mat: plainMat });
     if (window.ARMAS) window.ARMAS.build3d({ scene });
   })();
@@ -1386,7 +1387,7 @@ window.createRender3D = function (G) {
   };
   // paracaídas de gajos, con las cuerdas hasta los hombros
   function drawParacaidas(p) {
-    ent(p.x, p.y, p.z, 0); const k = Math.min(1, p.para.t / 0.7), z = 34, cs = [C_TAIL, C_WHITE, C_GOLD, C_AVB]; if (k < 0.15) return;
+    ent(p.x, p.y, p.z, 0); const k = Math.min(1, p.para.ab / 0.7), z = 34, cs = [C_TAIL, C_WHITE, C_GOLD, C_AVB]; if (k < 0.15) return;
     for (let i = -3; i <= 3; i++) { const u = i / 3.4; part(0, u * 19 * k, z - u * u * 9, 15 * k, 6.2 * k, 1.4, cs[(i + 4) % 4]); part(0, u * 19 * k, z + 1.4 - u * u * 9, 9 * k, 6 * k, 1.4, cs[(i + 4) % 4]); }
     for (const s of [1, -1]) for (const q of [1, -1]) for (let j = 1; j < 8; j++) part(q * j * 0.8 * k, s * (2 + j * 2 * k), 8 + j * 2.4, 0.4, 0.4, 2.6, C_DARK);
   }
@@ -1435,6 +1436,7 @@ window.createRender3D = function (G) {
     }
     return true;
   }
+  const altura = window.ALTURA && window.ALTURA.crear(T, scene, G);
   const CAR_H = 1.5 * FLOOR / 3, PED_H = 1.7 * FLOOR / 3, PLY_O = { shirt: '#30c0e8', pants: '#2a3a6a', skin: '#d8a878', hair: '#1a1a1a' };
   function render() {
     frame++; builtBlocks = 0;
@@ -1448,7 +1450,7 @@ window.createRender3D = function (G) {
     const sh = G.shake() > 0 ? G.shake() * 8 : 0;
     const cx = cam.x + (sh ? (Math.random() * 2 - 1) * sh : 0), cy = cam.y + (sh ? (Math.random() * 2 - 1) * sh : 0);
     camera.position.set(cx - camD * Math.sin(tilt) * sg, -cy - camD * Math.sin(tilt) * cg, camH); camera.up.set(sg, cg, 0); camera.lookAt(cx, -cy, baseZ);
-    camera.near = 8; camera.far = camD * 3 + 400 + baseZ * 2.5; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+    camera.near = baseZ > 620 ? 160 : 8; camera.far = camD * 3 + 400 + baseZ * 2.5; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
     CAM_R.setFromMatrixColumn(camera.matrixWorld, 0); CAM_U.setFromMatrixColumn(camera.matrixWorld, 1); CAM_F.setFromMatrixColumn(camera.matrixWorld, 2).negate();
     // zona visible a nivel del suelo: se proyectan las 4 esquinas de la pantalla sobre el piso (trapecio) y se toma su rectángulo
     let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
@@ -1462,10 +1464,13 @@ window.createRender3D = function (G) {
     const gw = gx1 - gx0, gh = gy1 - gy0, vcx = gx0 + gw / 2, vcy = gy0 + gh / 2;
     view.cx = vcx; view.cy = vcy; view.gw = gw; view.gh = gh;
     water.follow(vcx, vcy);
+    const lejos = altura && altura.activo(baseZ); // arriba de las nubes: el piso de altura.js, sin cuadras ni gente
+    if (fijosVer === !!lejos) { fijosVer = !lejos; for (const m of FIJOS) m.visible = fijosVer; }
+    if (altura) { if (lejos) altura.piso(gx0, gy0, gw, gh, vcx, vcy); else altura.soltar(); }
     for (const c of G.chunks.values()) { if (c.mesh) c.mesh.visible = false; if (c.veg) c.veg.visible = false; }
     const c0x = Math.floor((gx0 - 32) / CPX), c1x = Math.floor((gx0 + gw + 32) / CPX), c0y = Math.floor((gy0 - 32) / CPX), c1y = Math.floor((gy0 + gh + 32) / CPX);
     for (let y = c0y; y <= c1y; y++) for (let x = c0x; x <= c1x; x++) {
-      if (!G.inMap(x, y) || !toca(piso, x * CPX, y * CPX, (x + 1) * CPX, (y + 1) * CPX, 90)) continue;
+      if (lejos) break; if (!G.inMap(x, y) || !toca(piso, x * CPX, y * CPX, (x + 1) * CPX, (y + 1) * CPX, 90)) continue;
       const c = G.getChunk(x, y);
       if (!c.mesh) {
         c.tex = groundTex(c.cv);
@@ -1479,18 +1484,18 @@ window.createRender3D = function (G) {
       c.mesh.visible = true; c.seen = frame;
       if (c.veg) c.veg.visible = true;
     }
-    G.prefetch(gx0, gy0, gw, gh);
+    if (!lejos) G.prefetch(gx0, gy0, gw, gh);
     for (const b of blocks.values()) b.group.visible = false;
-    const m = Math.max(gw, gh) * 0.35;
+    const m = lejos ? 0 : Math.max(gw, gh) * 0.35;
     const b0x = Math.floor((gx0 - m) / CPX), b1x = Math.floor((gx0 + gw + m) / CPX), b0y = Math.floor((gy0 - m) / CPX), b1y = Math.floor((gy0 + gh + m) / CPX);
     // primero las manzanas del centro, después las de los bordes
     const order = [];
-    for (let y = b0y; y <= b1y; y++) for (let x = b0x; x <= b1x; x++) if (G.inMap(x, y) && toca(piso, x * CPX, y * CPX, (x + 1) * CPX, (y + 1) * CPX, m)) order.push([x, y, (x * CPX + CPX / 2 - vcx) ** 2 + (y * CPX + CPX / 2 - vcy) ** 2]);
+    for (let y = b0y; y <= b1y; y++) for (let x = b0x; x <= b1x; x++) if (!lejos && G.inMap(x, y) && toca(piso, x * CPX, y * CPX, (x + 1) * CPX, (y + 1) * CPX, m)) order.push([x, y, (x * CPX + CPX / 2 - vcx) ** 2 + (y * CPX + CPX / 2 - vcy) ** 2]);
     order.sort((a, b) => a[2] - b[2]);
     for (const [x, y] of order) getBlock(x, y);
     // autos y peatones
     sprites.reset(); shadows.reset(); casters.reset(); boxK = 0; haloK = 0; nLights = 0; GENTE.cuadro(tNow); FLOTA.reset(); buses.empezar();
-    const vis = (x, y) => x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
+    const vis = (x, y) => !lejos && x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
     const flash = (G.frameNo() >> 3) & 1;
     for (const c of G.cars) {
       if (!vis(c.x, c.y) && !(c.fly && Math.abs(c.x - vcx) < gw / 2 + 200 && Math.abs(c.y - vcy) < gh / 2 + 200)) continue;
@@ -1517,8 +1522,8 @@ window.createRender3D = function (G) {
     for (const m of ESTAND) if (m) m.visible = false;
     if (window.CORSOS && window.CORSOS.dibujar && window.ZONAS && window.ZONAS.corso) window.CORSOS.dibujar(COMP(vis, vcx, vcy, Math.max(gw, gh) / 2));
     // columnas: las que se ven, y un margen para que su luz entre en cuadro
-    G.polesNear(vcx, vcy, Math.hypot(gw, gh) / 2 + 130, p => { if (p.x > gx0 - 130 && p.x < gx0 + gw + 130 && p.y > gy0 - 130 && p.y < gy0 + gh + 130) drawPole(p); });
-    const XF = { halo, addLight, K: nightK, warm: C_SODIO, led: C_LED, red: SEMA[2], neon: colOf('#ff3a78'), vis: (x, y) => x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 };
+    if (!lejos) G.polesNear(vcx, vcy, Math.hypot(gw, gh) / 2 + 130, p => { if (p.x > gx0 - 130 && p.x < gx0 + gw + 130 && p.y > gy0 - 130 && p.y < gy0 + gh + 130) drawPole(p); });
+    const XF = { halo, addLight, K: nightK, warm: C_SODIO, led: C_LED, red: SEMA[2], neon: colOf('#ff3a78'), vis: (x, y) => !lejos && x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 };
     if (window.LUGARES3D) window.LUGARES3D.frame(XF);
     if (window.PUENTE3D) window.PUENTE3D.frame(XF);
     if (window.ZONAS) window.ZONAS.frame(XF);
@@ -1545,6 +1550,7 @@ window.createRender3D = function (G) {
     const alto = Math.min(Math.max(160, baseZ + 50), camH * 0.8), vol = [];
     for (const [q, z] of [[piso, 0], [esquinas(alto), alto]]) for (const [x, y] of q) for (const d of [-40, 40]) vol.push([x + d, -y, z], [x, -y + d, z]);
     aimSun(vcx, -vcy, vol);
+    if (altura) altura.nubes(baseZ, finalMat.uniforms, vcx, vcy, Math.max(gw, gh) * 1.3, tNow, 1 - nightK * 0.72);
     if (!POST.enabled) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
     renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
     post(camH);
@@ -1733,7 +1739,7 @@ window.createRender3D = function (G) {
     if (!BIG.length) BIG.push([((-58.82938 - W0) * MX0 / TM + 0.5) * TS, ((N0 + 27.45939) * 110574 / TM + 0.5) * TS, 20, 22]); // provisorio
     const g = VG();
     for (const [x, y, rm, hm] of BIG) gomero(g, x, y, rm * HPM, hm * MPX);
-    scene.add(vegMesh(g, bigVegMat));
+    fijo(vegMesh(g, bigVegMat));
   }
   function buildVeg(trees) {
     if (!trees || !trees.length) return null;
@@ -2033,7 +2039,7 @@ window.createRender3D = function (G) {
         if (i % 2 === 0) leg3(cg, [Math.cos(a0) * CR * 0.9, Math.sin(a0) * CR * 0.9, 1.2], [Math.cos(a0) * CR * 0.25, Math.sin(a0) * CR * 0.25, 3.4], -Math.sin(a0), Math.cos(a0), 0.3, steel);
       }
       obox(cg, 0, 0, 1, 0, 0.6, 0.6, 1.2, 3.6, steel, steel);
-      const cm = toMesh(cg, plainMat); cm.matrixAutoUpdate = true; cm.position.set(x - R * 0.05, -(y + R * 0.45), 0); scene.add(cm);
+      const cm = toMesh(cg, plainMat); cm.matrixAutoUpdate = true; cm.position.set(x - R * 0.05, -(y + R * 0.45), 0); fijo(cm);
       ANIM.push(t => { cm.rotation.z = t * 0.9; });
       // bancos alrededor
       for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; obox(gp, x + Math.cos(a) * (R + 4), y + Math.sin(a) * (R + 4), -Math.sin(a), Math.cos(a), 1.6 * HPM / 2, 0.4 * HPM, 1.2, 1.8, rgb('#8a6444'), rgb('#6a4a30')); }
@@ -2087,8 +2093,8 @@ window.createRender3D = function (G) {
       const halo = new T.Mesh(unitPlane, glow.material); halo.position.set(ax0, -ay0, H + 2); halo.scale.set(34, 34, 1); halo.renderOrder = 6; scene.add(halo);
       ANIM.push(t => { glow.material.uniforms.uTime.value = t; const s = 1 + 0.05 * Math.sin(t * 9.1); glow.scale.set(70 * s, 70 * s, 1); });
     }
-    if (gp.pos.length) scene.add(toMesh(gp, plainMat));
-    if (fg.pos.length) scene.add(flagMesh(fg));
+    if (gp.pos.length) fijo(toMesh(gp, plainMat));
+    if (fg.pos.length) fijo(flagMesh(fg));
   })();
 
   function updateWorld(cx, cy) {

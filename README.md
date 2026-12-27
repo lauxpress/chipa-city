@@ -25,7 +25,7 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | Arriba del colectivo | ENTER toca el timbre (bajás en la próxima parada, o ahí mismo si está frenado); ESPACIO adelanta el viaje |
 | ENTER (a pie, junto a una vendedora) | comprar chipá ($50, cura) |
 | G | cuaderno de la ciudad |
-| En un avión | ↑ acelera, ↓ frena, ← → dobla, ESPACIO sube, SHIFT baja; ENTER en el aire salta en paracaídas |
+| En un avión | ↑ acelera, ↓ frena, ← → dobla, ESPACIO sube, SHIFT baja; ENTER en el aire salta en paracaídas. El avión de línea pasa las nubes; la avioneta no |
 | En el corsódromo | de noche, ENTER junto a una comparsa para bailar (flechas al ritmo); de día, ENTER en el portal adelanta el reloj |
 | M | mapa del centro; otra vez M, el mapa entero, de Resistencia a Santa Ana |
 | N | sonido on/off |
@@ -166,6 +166,10 @@ usan las coordenadas del mapa original más `DESPL` (`MAPDATA.despl` en el juego
 
 El aeropuerto y el corsódromo salen de los mismos datos: `game/zonas.js` arma pista, plataforma, tribunas y portales;
 `game/avion.js` hace volar los aviones (son autos con `c.fly`) y `game/corsos.js` mueve el desfile y el juego de ritmo.
+
+Cada avión tiene su techo en `AVION.TIPO` (px, 4 px = 1 m): la avioneta llega a 125 m y el de línea a 1000 m. Al pasar los 145 m
+(`ALTURA.CAMBIO`) `game/altura.js` cambia la ciudad 3D por un piso plano dibujado de lejos y le pone nubes encima; el cruce de la
+nube tapa el cambio. Si se salta de más de 105 m hay caída libre hasta que se abre el paracaídas.
 
 Las avenidas de varias calzadas (3 de Abril, Ferré, Centenario, Costanera) no se arman con tiles: cada calzada es una franja de
 ancho parejo alrededor de su eje y el cantero es lo que queda en el medio (`MAPDATA.canteros`, `ave`). Las medias sombras de los

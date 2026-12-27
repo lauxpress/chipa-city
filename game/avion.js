@@ -6,11 +6,12 @@
   'use strict';
   const TS = 12, M = v => v * TS / 2.25, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), VM = 4; // VM: px de altura por metro
   const TIPO = {
+    // techo: altura máxima en px (4 px = 1 m): la avioneta queda debajo de las nubes; el de línea las pasa (altura.js)
     // despega: velocidad para levantar la trompa; gira: rad/s en el aire; sube: px/s
-    avion: { w: 12, l: 46, ala: 30, maxv: 540, acc: 0.13, despega: 165, gira: 0.95, sube: 62, hp: 60, nombre: 'AVIONETA' },
-    jet: { w: 18, l: 176, ala: 88, maxv: 640, acc: 0.1, despega: 255, gira: 0.5, sube: 74, hp: 160, nombre: 'AVIÓN DE LÍNEA' },
+    avion: { w: 12, l: 46, ala: 30, techo: 500, maxv: 540, acc: 0.13, despega: 165, gira: 0.95, sube: 62, hp: 60, nombre: 'AVIONETA' },
+    jet: { w: 18, l: 176, ala: 88, techo: 4000, maxv: 640, acc: 0.1, despega: 255, gira: 0.5, sube: 74, hp: 160, nombre: 'AVIÓN DE LÍNEA' },
   };
-  const TECHO = 440, A = window.AVION = { TIPO, TECHO };
+  const A = window.AVION = { TIPO };
   let C = null, techos = null;
 
   // ---------------------------------------------------------------- altura del edificio que hay en un punto
@@ -29,7 +30,7 @@
     return h;
   }
   A.techoEn = techoEn;
-  const choca = (c, z) => { const f = TIPO[c.type], ux = Math.cos(c.a), uy = Math.sin(c.a);
+  const choca = (c, z) => { if (z > 700) return false; const f = TIPO[c.type], ux = Math.cos(c.a), uy = Math.sin(c.a);
     for (const [s, t] of [[c.l / 2, 0], [0, 0], [-c.l / 2, 0], [0, f.ala], [0, -f.ala]]) if (techoEn(c.x + ux * s - uy * t, c.y + uy * s + ux * t) > z) return true; return false; };
 
   // ---------------------------------------------------------------- física. inp: null si va solo (sin piloto)
@@ -39,22 +40,23 @@
     const aire = c.z > 0, vivo = inp && !c.wreck && c.hp > 0;
     if (vivo) { if (inp.thr) c.gas = Math.min(1, c.gas + dt * 0.9); else if (inp.brk) c.gas = Math.max(aire ? 0.42 : 0, c.gas - dt * (aire ? 0.6 : 2.5)); else if (!aire && v < f.despega * 0.5) c.gas = Math.max(0, c.gas - dt * 0.5); }
     else c.gas = aire ? 0.35 : 0;
-    v += (c.gas * f.maxv - v) * f.acc * dt * (c.gas * f.maxv > v ? 1.15 : aire ? 1.6 : 1);
+    const arriba = clamp((c.z - 500) / 2500, 0, 1), maxv = f.maxv * (1 + 0.45 * arriba), sube = f.sube * (1 + 2.6 * clamp((c.z - 300) / 1500, 0, 1)); // muy alto rinde más
+    v += (c.gas * maxv - v) * f.acc * dt * (c.gas * maxv > v ? 1.15 : aire ? 1.6 : 1);
     if (!aire && (!vivo || inp.brk)) v = v > 0 ? Math.max(0, v - 150 * dt) : v;
     if (!aire && vivo && inp.brk && v < 2) v = Math.max(-22, v - 40 * dt); else if (!aire && v < 0 && !(vivo && inp.brk)) v = Math.min(0, v + 60 * dt);
     const steer = vivo ? inp.steer : 0;
     c.a += steer * dt * (aire ? f.gira : (c.type === 'jet' ? 0.7 : 1.5) * clamp(v / 40, -1, 1) * (1 - 0.7 * clamp(v / f.despega, 0, 1)));
     // sustentación: sube con ESPACIO, baja con SHIFT; suelto, mantiene la altura
     const alza = clamp((v - f.despega * 0.92) / (f.despega * 0.25), 0, 1); let vz;
-    if (!vivo) vz = -70; else if (v < f.despega * 0.62) vz = -80;
-    else vz = inp.up ? f.sube * alza : inp.down ? -f.sube * 0.95 : aire ? 0 : 0;
+    if (!vivo) vz = -70 - c.z * 0.12; else if (v < f.despega * 0.62) vz = -80 - c.z * 0.12;
+    else vz = inp.up ? sube * alza : inp.down ? -sube * 0.95 : aire ? 0 : 0;
     if (vivo && aire && vz < 0 && v >= f.despega * 0.62) vz = Math.max(vz, -14 - c.z * 0.55);          // cerca del piso el planeo se suaviza
-    if (c.z >= TECHO) vz = Math.min(vz, 0);
+    if (c.z >= f.techo) { vz = Math.min(vz, 0); if (vivo && inp.up && !(c.aviso > 0)) { C.showMsg(c.type === 'jet' ? 'ALTURA MÁXIMA: ' + f.techo / VM + ' m' : 'LA AVIONETA NO SUBE MÁS: EL DE LÍNEA PASA LAS NUBES', 2.4); c.aviso = 12; } }
     c.vz += (vz - c.vz) * Math.min(1, dt * 2.4); if (!aire && c.vz < 0) c.vz = 0;
     c.vx = Math.cos(c.a) * v; c.vy = Math.sin(c.a) * v; c.vf = v;
     c.banco += ((aire ? steer * 0.62 : 0) - c.banco) * Math.min(1, dt * 3.2);
     c.cabeceo += ((aire ? clamp(c.vz / 260, -0.24, 0.26) : inp && inp.up && v > f.despega * 0.8 ? 0.08 : 0) - c.cabeceo) * Math.min(1, dt * 3);
-    const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt, nz = Math.max(0, Math.min(TECHO, c.z + c.vz * dt));
+    const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt, nz = Math.max(0, Math.min(f.techo, c.z + c.vz * dt));
     const W = C.MD.w * TS, H = C.MD.h * TS, m = 260;                                                   // borde del mapa: el avión pega la vuelta
     if (aire && (nx < m || ny < m || nx > W - m || ny > H - m)) {
       const q = Math.atan2(H / 2 - c.y, clamp(c.x, W * 0.1, W * 0.9) - c.x), d = Math.atan2(Math.sin(q - c.a), Math.cos(q - c.a)); c.a += clamp(d, -2.2 * dt, 2.2 * dt); c.banco += (Math.sign(d) * 0.6 - c.banco) * dt * 4;
@@ -82,13 +84,14 @@
   A.saltar = function (c) {
     const p = C.player; if (c.z < 60) { C.showMsg('MUY BAJO PARA SALTAR', 1.2); return true; }
     p.car = null; c.mode = 'phys'; p.x = c.x - Math.cos(c.a) * (c.l / 2 + 10); p.y = c.y - Math.sin(c.a) * (c.l / 2 + 10); p.z = c.z; p.a = c.a;
-    p.para = { t: 0, vx: c.vx * 0.5, vy: c.vy * 0.5 }; C.sfx.engine(false, 0, false); C.sfx.burst(0.5, 0.25, 1400); C.showMsg('¡PARACAÍDAS! LAS FLECHAS TE LLEVAN', 2.2); return true;
+    p.para = { t: 0, ab: 0, vx: c.vx * 0.5, vy: c.vy * 0.5 }; C.sfx.engine(false, 0, false); C.sfx.burst(0.5, 0.25, 1400); C.showMsg(p.z > ABRE ? '¡CAÍDA LIBRE!' : '¡PARACAÍDAS! LAS FLECHAS TE LLEVAN', 2.2); return true;
   };
+  const ABRE = 420; // de muy alto cae libre y el paracaídas se abre solo a esta altura
   A.caer = function (dt, mx, my) { // el jugador colgado del paracaídas
-    const p = C.player, q = p.para, l = Math.hypot(mx, my) || 1; q.t += dt;
+    const p = C.player, q = p.para, l = Math.hypot(mx, my) || 1; q.t += dt; const libre = p.z > ABRE; if (!libre) { if (!q.ab && q.t > 1) { C.sfx.burst(0.5, 0.25, 1400); C.showMsg('¡PARACAÍDAS! LAS FLECHAS TE LLEVAN', 2.2); } q.ab += dt; }
     q.vx += (mx / l * 74 + 8 - q.vx) * Math.min(1, dt * 1.6); q.vy += (my / l * 74 + 4 - q.vy) * Math.min(1, dt * 1.6);
     const W = C.MD.w * TS, H = C.MD.h * TS; p.x = clamp(p.x + q.vx * dt, 20, W - 20); p.y = clamp(p.y + q.vy * dt, 20, H - 20); p.vx = q.vx; p.vy = q.vy;
-    if (mx || my) p.a = Math.atan2(my, mx); p.z -= (q.t < 0.8 ? 60 : 30) * dt;
+    if (mx || my) p.a = Math.atan2(my, mx); p.z -= (libre ? Math.min(330, 60 + q.t * 150) : q.ab < 0.8 ? 60 : 30) * dt;
     if (p.z > 0) return;
     p.z = 0; p.para = null; p.vx = p.vy = 0;
     if (C.solidPx(p.x, p.y)) { // cayó en un techo o en el agua: queda en el lugar pisable más cercano
