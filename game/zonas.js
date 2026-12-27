@@ -3,7 +3,7 @@
 // sola vez, frame() prende las luces y mapa() dibuja la pista en el minimapa. Volar está en avion.js; el desfile, en corsos.js.
 (function () {
   'use strict';
-  const MD = window.MAPDATA, TS = 12, X = v => (v + 0.5) * TS;
+  const MD = window.MAPDATA, TS = 12, X = v => (v + 0.5) * TS, [DX, DY] = MD.despl || [0, 0], N = (x, y, ...r) => [x + DX, y + DY - 909, ...r]; // N: tiles medidos con despl = [0, 909]
   const Z = window.ZONAS = {};
 
   // Media sombra: parantes de caño con brazo, y paños de tela tensada que cuelgan un poco en el medio.
@@ -43,21 +43,21 @@
     Z.pista = { ax: a[0], ay: a[1], bx: b[0], by: b[1], l, ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, w: M(22.5) };
     Z.rodajes = (AE.rodajes || []).map(q => { const p = pares(q); return { p, b: caja(p) }; });
     Z.plataforma = (AE.plataforma || []).map(q => { const p = pares(q); return { p, b: caja(p) }; });
-    Z.puestos = { avion: [[4961, 741, Math.PI], [4961.6, 732, Math.PI], [4962.4, 723, Math.PI]], jet: [[4999, 736, Math.PI + 0.12]] };
-    Z.torre = [5004.6, 763.6]; Z.manga = [4943, 700];
+    Z.puestos = { avion: [N(4961, 741, Math.PI), N(4961.6, 732, Math.PI), N(4962.4, 723, Math.PI)], jet: [N(4999, 736, Math.PI + 0.12)] };
+    Z.torre = N(5004.6, 763.6); Z.manga = N(4943, 700);
     if (L) {
       LM['Aeropuerto Piragine Niveyro'] = { height: 9, storey: 4.5, wall: '#e8ecee', trim: '#2a5a8a', style: 'vidrio', roof: { shape: 'flat', color: '#c4ccd2' }, parapet: '#2a5a8a', equipos: true };
       LM['Hangar del aeropuerto'] = { height: 9, storey: 9, wall: '#aeb8be', trim: '#d8b03c', style: 'paneles', roof: { shape: 'gable', color: '#7f8f9c', rise: 14, tex: 'chapa' } };
-      L.names.push([4978, 765, 'Aeropuerto Piragine Niveyro', 14], [4946, 753, 'Hangar del aeropuerto', 8], [4994, 692, 'Hangar del aeropuerto ', 8]);
+      L.names.push(N(4978, 765, 'Aeropuerto Piragine Niveyro', 14), N(4946, 753, 'Hangar del aeropuerto', 8), N(4994, 692, 'Hangar del aeropuerto ', 8));
       LM['Hangar del aeropuerto '] = LM['Hangar del aeropuerto'];
       L.round.push([...Z.torre, 0.9]);
-      L.carteles.push({ x: 4978, y: 774.6, a: 0.1, w: 150, z: 37, h: 15, t: 'AEROPUERTO DE CORRIENTES', bg: '#1d3f66', fg: '#ffffff' });
+      L.carteles.push({ x: 4978 + DX, y: 774.6 + DY - 909, a: 0.1, w: 150, z: 37, h: 15, t: 'AEROPUERTO DE CORRIENTES', bg: '#1d3f66', fg: '#ffffff' });
     }
   }
   const linea = (g, p, ox, oy) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0] - ox, q[1] - oy) : g.moveTo(q[0] - ox, q[1] - oy)); };
   function pisoAeropuerto(g, ox, oy, size) {
     const R = Z.pista, toca = (b, m) => b[2] + m > ox && b[0] - m < ox + size && b[3] + m > oy && b[1] - m < oy + size;
-    if (!toca([Math.min(R.ax, R.bx), Math.min(R.ay, R.by), 5110 * TS, Math.max(R.ay, R.by)], 200)) return;
+    if (!toca([Math.min(R.ax, R.bx), Math.min(R.ay, R.by), (5110 + DX) * TS, Math.max(R.ay, R.by)], 200)) return;
     g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
     for (const q of Z.plataforma) if (toca(q.b, 10)) { // hormigón en paños
       linea(g, q.p, ox, oy); g.closePath(); g.fillStyle = '#a3a5a4'; g.fill(); g.save(); g.clip(); g.strokeStyle = 'rgba(60,62,64,.35)'; g.lineWidth = 0.8; g.beginPath();
@@ -151,7 +151,7 @@
   Z.ocupa = function (x, y) {
     const cerca = (R, m, e) => { const s = (x - R.ax) * R.ux + (y - R.ay) * R.uy; return s > -e && s < R.l + e && Math.abs(-(x - R.ax) * R.uy + (y - R.ay) * R.ux) < m; };
     if (Z.corso && cerca(Z.corso, Z.corso.t0 + Z.corso.filas * Z.corso.paso + 26, 50)) return true;
-    if (!Z.pista || x < 4600 * TS || x > 5100 * TS || y > 1200 * TS) return false;
+    if (!Z.pista || x < (4600 + DX) * TS || x > (5100 + DX) * TS || y > (1200 + DY - 909) * TS) return false;
     if (cerca(Z.pista, Z.pista.w + 60, 200)) return true;
     for (const q of Z.rodajes) { if (x < q.b[0] - 90 || x > q.b[2] + 90 || y < q.b[1] - 90 || y > q.b[3] + 90) continue;
       for (let i = 0; i + 1 < q.p.length; i++) { const [a, b] = q.p[i], dx = q.p[i + 1][0] - a, dy = q.p[i + 1][1] - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1))); if ((x - a - dx * t) ** 2 + (y - b - dy * t) ** 2 < 80 * 80) return true; } }

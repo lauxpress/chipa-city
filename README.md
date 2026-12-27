@@ -4,7 +4,7 @@
 
 _(carpeta del proyecto: taragui-turbo)_
 
-Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente General Belgrano y la Costanera hasta el aeropuerto, el corsódromo y Santa Ana de los Guácaras), visto desde arriba con la cámara inclinada y sin pixelado. Tiene autos, tráfico, peatones, armas, misiones y una ciudad que vive sola: el reloj, la siesta y la noche. Corre en el navegador, sin instalar nada.
+Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente General Belgrano y la Costanera hasta el aeropuerto, el corsódromo y Santa Ana de los Guácaras, y del Riachuelo hasta la entrada de Resistencia), visto desde arriba con la cámara inclinada y sin pixelado. Tiene autos, tráfico, peatones, armas, misiones y una ciudad que vive sola: el reloj, la siesta y la noche. Corre en el navegador, sin instalar nada.
 
 ## Jugar
 
@@ -27,7 +27,7 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | G | cuaderno de la ciudad |
 | En un avión | ↑ acelera, ↓ frena, ← → dobla, ESPACIO sube, SHIFT baja; ENTER en el aire salta en paracaídas |
 | En el corsódromo | de noche, ENTER junto a una comparsa para bailar (flechas al ritmo); de día, ENTER en el portal adelanta el reloj |
-| M | mapa del centro; otra vez M, el mapa entero hasta Santa Ana |
+| M | mapa del centro; otra vez M, el mapa entero, de Resistencia a Santa Ana |
 | N | sonido on/off |
 | Shift | correr |
 | Arrastrar con el mouse, o X / C | girar la cámara; arrastrando para arriba o para abajo se inclina |
@@ -153,10 +153,16 @@ satelitales (Global ML Building Footprints). Lo que queda dentro de cada manzana
 alguna pileta). Los techos se dibujan con la forma real de cada edificio: chapa, teja, losa o membrana, con tanques de
 agua, aires acondicionados y sombras según una altura estimada (más pisos cerca del centro).
 
-El juego cubre 22,7 × 6,6 km. El área, la escala (1 tile = 2,25 m = 12 px) y la proyección están en `tools/zona.py`.
+El juego cubre 32,9 × 15,4 km: toda la ciudad de Corrientes, Santa Ana y la Ruta 16 hasta la rotonda de Avellaneda y Sabín. De
+Resistencia va solo la franja de la ruta; lo demás de ese lado es monte. El área, la escala (1 tile = 2,25 m = 12 px) y la proyección están en `tools/zona.py`.
 `fetch_osm.py`, `fetch_buildings.py` y `fetch_osm_extra.py` siguen bajando solo el centro (el mapa original); lo demás sale de
 `fetch_overture.py`, que junta OpenStreetMap, Microsoft y Google Open Buildings. Los lugares dibujados a mano sobre el centro
-usan las coordenadas del mapa original más `DESPL` (`MAPDATA.despl` en el juego).
+usan las coordenadas del mapa original más `DESPL` (`MAPDATA.despl` en el juego). Las medidas con `despl = [0, 909]` se corren con
+`N(x, y) = [x + despl[0], y + despl[1] - 909]`; nunca escribir tiles fijos sin eso. Después de `build_map.py` hay que correr
+`python tools/make_recorridos.py` (los colectivos). El piso va en páginas de 64 × 64 tiles y viene comprimido por filas (`pack_tiles`).
+
+`game/ruta12.js` arma la calzada en obra de la Ruta 12 (`MAPDATA.obra12`, `window.RUTA12`): pozos que golpean al auto, máquinas y carteles.
+`game/resistencia.js`, la rotonda de entrada con el cartel "Próximamente".
 
 El aeropuerto y el corsódromo salen de los mismos datos: `game/zonas.js` arma pista, plataforma, tribunas y portales;
 `game/avion.js` hace volar los aviones (son autos con `c.fly`) y `game/corsos.js` mueve el desfile y el juego de ritmo.

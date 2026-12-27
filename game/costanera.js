@@ -11,14 +11,14 @@
   const C = window.COSTANERA = { muros: [], piedras: [], bajadas: [], sombrillas: [], bancos: [] };
   const hash = (x, y, s) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 
-  C.piso = function (tiles, W, H, MD) {
+  C.piso = function (tileGet, tileSet, W, H, MD) {
     const L = window.LUGARES3D, E = MD.edges, N = MD.nodes, segs = [];
     for (let i = 0; i < E.length; i += 4) if (AVENIDA.test(MD.names[E[i + 3]] || '')) segs.push([N[2 * E[i]], N[2 * E[i] + 1], N[2 * E[i + 1]], N[2 * E[i + 1] + 1]]);
     if (!segs.length) return;
     let x0 = W, y0 = H, x1 = 0, y1 = 0; for (const s of segs) { x0 = Math.min(x0, s[0], s[2]); x1 = Math.max(x1, s[0], s[2]); y0 = Math.min(y0, s[1], s[3]); y1 = Math.max(y1, s[1], s[3]); }
     x0 = Math.max(0, Math.floor(x0 - LEJOS)); y0 = Math.max(0, Math.floor(y0 - LEJOS)); x1 = Math.min(W - 1, Math.ceil(x1 + LEJOS)); y1 = Math.min(H - 1, Math.ceil(y1 + LEJOS));
     const w = x1 - x0 + 1, h = y1 - y0 + 1, n = w * h, FAR = 9999, tl = new Uint8Array(n), da = new Int16Array(n).fill(FAR), dw = new Int16Array(n).fill(FAR);
-    for (let y = 0; y < h; y++) tl.set(tiles.subarray((y + y0) * W + x0, (y + y0) * W + x1 + 1), y * w);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) tl[y * w + x] = tileGet(x + x0, y + y0);
     const wet = t => t === T.WATER || t === T.BRIDGEW, suelo = t => t === T.GRASS || t === T.SAND || t === T.PATH || t === T.YARD || t === T.DIRT || t === T.SIDE;
     for (let k = 0; k < n; k++) if (wet(tl[k])) dw[k] = 0;
     for (const [ax, ay, bx, by] of segs) { // calzada de la avenida: tiles de calle a menos de 4 del eje
@@ -46,7 +46,7 @@
     let f = new Float32Array(n); for (let k = 0; k < n; k++) f[k] = Math.max(-4, Math.min(6, Math.min(ANCHO - da[k] / 3, dw[k] / 3 - ORILLA - 0.5)));
     for (let it = 0; it < 3; it++) { const g = f.slice(); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const k = y * w + x; g[k] = (f[k] * 4 + (f[k - 1] + f[k + 1] + f[k - w] + f[k + w]) * 2 + f[k - w - 1] + f[k - w + 1] + f[k + w - 1] + f[k + w + 1]) / 16; } f = g; }
     // pisos
-    const set = (k, t) => { tl[k] = t; const y = (k / w) | 0; tiles[(y + y0) * W + x0 + k - y * w] = t; };
+    const set = (k, t) => { tl[k] = t; const y = (k / w) | 0; tileSet(x0 + k - y * w, y + y0, t); };
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
       const k = y * w + x; if (mano[k] || !rio[k] || da[k] > (ANCHO + 1) * 3 && f[k] > 0) continue; const t = tl[k]; if (t === T.SIDE) continue;
       if (f[k] > -0.15) { if (f[k] < 3.1 && t !== T.SAND) set(k, T.SIDE); else if (t === T.PATH) set(k, T.GRASS); }

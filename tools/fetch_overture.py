@@ -13,7 +13,7 @@ from shapely import wkb
 from shapely.ops import substring
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-BBOX = (-27.4960, -58.8740, -27.4130, -58.6370)  # sur, oeste, norte, este (un poco más que build_map.py)
+BBOX = (-27.5650, -59.0100, -27.4130, -58.6370)  # sur, oeste, norte, este (un poco más que build_map.py)
 HOST = "https://overturemaps-us-west-2.s3.amazonaws.com"
 RELEASE = sys.argv[1] if len(sys.argv) > 1 else "2026-12-16.0"
 
@@ -122,6 +122,9 @@ for typ in ("water", "land", "land_use", "infrastructure"):
 SRC = {"OpenStreetMap": 0, "Microsoft ML Buildings": 1}
 for r in sorted(fetch("buildings", "building"), key=lambda r: r["id"]):
     g = wkb.loads(r["geometry"])
+    # del Chaco, solo las casas a los costados de la Ruta 16: Resistencia todavía no va (son 140 mil edificios)
+    if g.centroid.x < -58.868 and abs(g.centroid.y + 27.4443 + (g.centroid.x + 58.8893) * 0.388) > 0.012:
+        continue
     for p in rings(g):  # [fuente (0 OSM, 1 Microsoft, 2 Google), pisos, nombre, clase, anillo exterior]
         out["buildings"].append([SRC.get(r["sources"][0]["dataset"], 2), r["num_floors"] or 0, name(r), r["class"] or "", p[0]])
 dst = ROOT / "data" / "overture.json.gz"
