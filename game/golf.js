@@ -60,13 +60,13 @@
   }
   // ---- alturas: Corrientes es llana, así que son lomas suaves; los greens van en su plataforma y las lagunas, hundidas
   const base = (x, z) => 1.3 * Math.sin(x / 53 + 1) * Math.cos(z / 67) + 0.7 * Math.sin(x / 27 - z / 39) + 0.3 * Math.sin(x / 13 + z / 17), sv = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-  for (const h of H) { h.alto = base(...h.green) + 0.55; h.altoTee = base(...h.tee) + 0.5; for (const e of h.agua) e.nivel = Math.min(...borde(e, 1.1, 0, 16).map(p => base(...p))) - 0.35; if (h.n === 13) h.alto = h.agua[0].nivel + 1; }
+  for (const h of H) { h.alto = base(...h.green) + 0.55; h.altoTee = base(...h.tee) + (h.n === 13 ? 3.6 : h.par === 3 ? 1.8 : 0.9); for (const e of h.agua) e.nivel = Math.min(...borde(e, 1.1, 0, 16).map(p => base(...p))) - 0.35; if (h.n === 13) h.alto = h.agua[0].nivel + 1; }
   function altura(x, z) {
     let y = base(x, z);
     for (const h of cerca(x, z)) {
       for (const e of h.agua) { const k = kde(e, x, z); if (k < 1.5) y += (e.nivel - 1.6 * sv(1.02, 0.6, k) - (k < 1.02 ? 0.02 : 0) - y) * sv(1.5, 1.0, k); }
       const k = kde(h.gr, x, z); if (k < 2) { const u = x - h.green[0], v = z - h.green[1], g = h.alto + u * h.falda[0] + v * h.falda[1] + 0.09 * Math.sin(u / 4.1 + h.n) * Math.cos(v / 4.7); y += (g - y) * sv(h.n === 13 ? 1.5 : 2, 1.1, k); }
-      const d = Math.hypot(x - h.tee[0], z - h.tee[1]); if (d < 11) y += (h.altoTee - y) * sv(11, 5.5, d); for (const e of h.bunkers) { const q = kde(e, x, z); if (q < 1.12) y -= 0.55 * sv(1.12, 0.35, q) * Math.min(1, e.rx / 5 + 0.3); }
+      const d = Math.hypot(x - h.tee[0], z - h.tee[1]); if (d < 17) y += (h.altoTee - y) * sv(17, 6, d); for (const e of h.bunkers) { const q = kde(e, x, z); if (q < 1.12) y -= 0.55 * sv(1.12, 0.35, q) * Math.min(1, e.rx / 5 + 0.3); }
     }
     return y;
   }
