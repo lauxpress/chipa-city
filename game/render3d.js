@@ -1498,7 +1498,7 @@ window.createRender3D = function (G) {
     const vis = (x, y) => !lejos && x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
     const flash = (G.frameNo() >> 3) & 1;
     for (const c of G.cars) {
-      if (!vis(c.x, c.y) && !(c.fly && Math.abs(c.x - vcx) < gw / 2 + 200 && Math.abs(c.y - vcy) < gh / 2 + 200)) continue;
+      if (!vis(c.x, c.y) && !(c.fly && (c === player.car || c.z > 60 && Math.hypot(c.x - cam.x, c.y - cam.y) < view.w || Math.abs(c.x - vcx) < gw / 2 + 200 && Math.abs(c.y - vcy) < gh / 2 + 200))) continue; // en el aire no vale lo que se ve del piso
       const siren = c.cop && !c.wreck && (c.mode === 'cop' || c === player.car);
       drawCar(c, siren && flash, c === player.car);
       if (nightK > 0.05 && !c.wreck && !(c.burn > 0) && (c.mode === 'ai' || c.mode === 'cop' || c === player.car) && !(c.z > 60 && c.fly)) {

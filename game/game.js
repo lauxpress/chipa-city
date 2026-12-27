@@ -3110,7 +3110,8 @@ function update(dt) {
   for (const pk of pickups) if (pk.respawn > 0) pk.respawn -= dt;
   // cámara: sigue con anticipación y se aleja con la velocidad (como los clásicos)
   const pc = player.car || player.bus, sp = pc ? Math.hypot(pc.vx, pc.vy) : 0;
-  const tx = player.x + (pc ? pc.vx * 0.5 : 0), ty = player.y + (pc ? pc.vy * 0.5 : 0);
+  const an = pc && pc.fly && sp > 440 ? 0.25 + 110 / sp : 0.5; // muy rápido y alto, el avión no se va al borde
+  const tx = player.x + (pc ? pc.vx * an : 0), ty = player.y + (pc ? pc.vy * an : 0);
   cam.x += (tx - cam.x) * Math.min(1, dt * 4); cam.y += (ty - cam.y) * Math.min(1, dt * 4);
   // se aleja recién desde ~50 px/s, con curva suave y un tope: las motos casi no alejan (se veían diminutas)
   const zFar = !pc ? 1 : pc.fly ? (pc.z > 8 ? 0.62 : pc.type === 'jet' ? 0.62 : 0.78) : (VTYPE[pc.type] || {}).moto ? 0.88 : pc.l > 40 ? 0.74 : 0.8;
