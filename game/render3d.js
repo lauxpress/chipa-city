@@ -1353,7 +1353,7 @@ window.createRender3D = function (G) {
   // tubo entre dos puntos en coordenadas del modelo que se está dibujando (remos, brazos)
   const vA = new T.Vector3(), vB = new T.Vector3(), VX = new T.Vector3(1, 0, 0);
   function barra(ax, ay, az, bx, by, bz, w, h, col) { vA.set(ax, ay, az); vB.set(bx, by, bz).sub(vA); const l = vB.length(); vA.addScaledVector(vB, 0.5); mL.compose(vA, qL.setFromUnitVectors(VX, vB.multiplyScalar(1 / l)), vS.set(l, w, h)); put(col, 1); }
-  const DB = { modelo, barra, part, colOf, estela: ESTELA.poner, halo, get K() { return nightK; }, get t() { return tNow; } };
+  const DB = { modelo, barra, part, ent, colOf, estela: ESTELA.poner, halo, get K() { return nightK; }, get t() { return tNow; } };
   // aviones: avioneta de ala alta y avión de línea, con cabeceo, alabeo y hélice
   const AX_X = new T.Vector3(1, 0, 0), C_AVW = colOf('#f2f4f6'), C_AVG = colOf('#aab2ba'), C_AVB = colOf('#2a6ac8'), C_AVY = colOf('#7ec8f0');
   function drawAvion(c) {
@@ -1413,7 +1413,7 @@ window.createRender3D = function (G) {
     if (p.dead && !p.stand) { ent(p.x, p.y, z + 1.3, p.a, true); eDark = 0.8; }
     else ent(p.x, p.y, z, p.a);
     GENTE.dibujar(p, o, gun && !p.dead); // el cuerpo, la ropa y lo que lleva (gente.js)
-    if (gun && !p.dead && !(p === G.player && window.ARMAS && window.ARMAS.mano(part, colOf))) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
+    if (gun && !p.dead && !(p === G.player && window.ARMAS && window.ARMAS.mano(part, colOf, barra))) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
     if (p.canasto) { // sombrilla a gajos, para encontrarla de lejos
       part(-4, 3, 8, 0.6, 0.6, 16, C_WHITE); for (const [q, w, z] of [[0, 15, 15.6], [1, 11.5, 16.5], [0, 7.5, 17.4], [1, 3, 18.2]]) part(-4, 3, z, w, w, 1, q ? C_WHITE : C_TAIL);
     }

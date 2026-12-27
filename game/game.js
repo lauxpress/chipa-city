@@ -1638,16 +1638,7 @@ const cam = { x: 0, y: 0, zoom: 1, giro: 0, tilt: TILT0, TILT0 }; // giro: 0 = m
 // de la pantalla (x derecha, y abajo) al mundo, según cómo esté girada la cámara
 const alMundo = (x, y) => { const c = Math.cos(cam.giro), s = Math.sin(cam.giro); return [x * c - y * s, x * s + y * c]; };
 const MAXV = 200, REVMAX = 60, ACC = 150, BRAKE = 320, TURN = 2.8;
-const WEAPONS = [
-  { id: 'pistola', name: 'PISTOLA', rate: 0.32, dmg: 26, spread: 0.03, pellets: 1, snd: [0.12, 0.25, 3200] },
-  { id: 'uzi', name: 'UZI', rate: 0.085, dmg: 14, spread: 0.09, pellets: 1, snd: [0.08, 0.2, 4000] },
-  { id: 'escopeta', name: 'ESCOPETA', rate: 0.8, dmg: 22, spread: 0.22, pellets: 6, snd: [0.3, 0.4, 1400] },
-  { id: 'fusil', name: 'FUSIL FAL', rate: 0.15, dmg: 40, spread: 0.02, pellets: 1, life: 0.8, snd: [0.16, 0.38, 2000] },
-  // las que tiran algo que vuela y explota las maneja armas.js
-  { id: 'granada', name: 'GRANADA', rate: 0.9, tira: 'granada', snd: [0.05, 0.1, 900] },
-  { id: 'molotov', name: 'MOLOTOV', rate: 0.9, tira: 'molotov', snd: [0.05, 0.1, 700] },
-  { id: 'misil', name: 'LANZAMISILES', rate: 1.3, tira: 'misil', snd: [0.5, 0.5, 600] },
-];
+const WEAPONS = window.ARSENAL.ARMAS; // los datos de cada arma están en arsenal.js
 const ammoCero = () => Object.fromEntries(WEAPONS.map((w, i) => [w.id, i ? 0 : Infinity])); // la pistola no se gasta
 const PLAYER_OUTFIT = GENTE.elegido.o; // se elige en el menú
 const player = {
@@ -2440,29 +2431,31 @@ function sparks(x, y, n) {
 }
 function fire() {
   const w = WEAPONS[player.weapon];
+  if (w.arranca && player.ammo[w.id] > 0 && !window.ARMAS.arrancar(w)) return; // la minigun tarda en tomar velocidad
   if (player.cool > 0 || player.ammo[w.id] <= 0) return;
   player.cool = w.rate;
-  if (player.ammo[w.id] !== Infinity) player.ammo[w.id]--;
+  if (player.ammo[w.id] !== Infinity && !w.unica) player.ammo[w.id]--;
   const fx = Math.cos(player.a), fy = Math.sin(player.a);
   const ox = player.x + fx * 6 - fy * 2, oy = player.y + fy * 6 + fx * 2;
   if (w.tira) {
     window.ARMAS.tirar(w.tira, ox, oy, player.a, aimTarget(player.a)); sfx.burst(...w.snd);
-    if (w.tira === 'misil') alertPeds(player.x, player.y, 200);
+    if (w.tira !== 'granada' && w.tira !== 'dinamita') alertPeds(player.x, player.y, 200);
     if (player.ammo[w.id] <= 0) cycleWeapon(1);
     return;
   }
   for (let i = 0; i < w.pellets; i++) {
     const a = player.a + rand(-w.spread, w.spread);
-    bullets.push({ x: ox, y: oy, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, life: w.life || 0.55, dmg: w.dmg, owner: 'player' });
+    bullets.push({ x: ox, y: oy, vx: Math.cos(a) * (w.vel || 560), vy: Math.sin(a) * (w.vel || 560), life: w.vida || 0.55, dmg: w.dmg, owner: 'player', pasa: w.pasa || 0, traza: w.traza || 1 });
   }
   parts.push({ x: ox + fx * 3, y: oy + fy * 3, vx: 0, vy: 0, life: 0.05, max: 0.05, kind: 'flash', size: 3 });
-  sfx.burst(...w.snd);
+  sfx.burst(...w.snd); if (w.snd2) sfx.burst(...w.snd2);
+  if (window.ARMAS) window.ARMAS.fogonazo(w, player.a);
   alertPeds(player.x, player.y, 200);
   if (player.ammo[w.id] <= 0) cycleWeapon(1);
 }
 // blanco para la puntería asistida: lo que esté más al frente y a la vista (primero los policías que te corren)
 function aimTarget(a) {
-  let best = null, bs = Infinity; const R = 190;
+  let best = null, bs = Infinity; const R = WEAPONS[player.weapon].alcance || 190;
   const see = o => { if (enAlto(player)) return true; const d = Math.hypot(o.x - player.x, o.y - player.y), n = Math.ceil(d / 6); for (let i = 1; i < n; i++) if (solidPx(player.x + (o.x - player.x) * i / n, player.y + (o.y - player.y) * i / n)) return false; return true; };
   const tryIt = (o, w) => {
     const dx = o.x - player.x, dy = o.y - player.y, d = Math.hypot(dx, dy); if (d > R || d < 2 || !sameLevel(o, player)) return;
@@ -2493,7 +2486,7 @@ function updateBullets(dt) {
     for (let i = 0; i < steps && b.life > 0; i++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
       if (solidPx(b.x, b.y) && !enAlto(b.owner === 'player' ? player : b.owner)) { sparks(b.x - b.vx * 0.005, b.y - b.vy * 0.005, 3); b.life = 0; if (b.owner === 'player' && window.DESTRUCCION) window.DESTRUCCION.bala(b.x, b.y, b.dmg); break; }
-      for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < 25) { if (!POL.frena(p, b)) killPed(p, b.owner === 'player'); b.life = 0; break; }
+      for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < 25) { if (!POL.frena(p, b)) { killPed(p, b.owner === 'player'); if (b.pasa-- > 0) continue; } b.life = 0; break; }
       if (b.life > 0 && POL.balaHeli(b)) b.life = 0;
       if (b.life <= 0) break;
       if (b.owner !== 'player' && !player.car && !player.bus && !player.dead && dist2(player.x, player.y, b.x, b.y) < 25) {
@@ -2524,29 +2517,23 @@ function updateParts(dt) {
 }
 
 // ---- Pickups (cajas con armas y vida)
-const PICK_TYPES = [
-  { id: 'uzi', col: '#3fa0ff', glyph: '101101101101111', give: () => { player.ammo.uzi += 90; return 'UZI +90'; } },
-  { id: 'escopeta', col: '#ff9f3f', glyph: '111100110100111', give: () => { player.ammo.escopeta += 14; return 'ESCOPETA +14'; } },
-  { id: 'fusil', col: '#8fd05a', glyph: '111100110100100', give: () => { player.ammo.fusil += 60; return 'FUSIL +60'; } },
-  { id: 'granada', col: '#5a8a4a', glyph: '111100101101111', give: () => { player.ammo.granada += 5; return 'GRANADAS +5'; } },
-  { id: 'molotov', col: '#ff6a2a', glyph: '101111111101101', give: () => { player.ammo.molotov += 5; return 'MOLOTOV +5'; } },
-  { id: 'misil', col: '#c04ae0', glyph: '100100100100111', give: () => { player.ammo.misil += 4; return 'LANZAMISILES +4'; } },
-  { id: 'vida', col: '#ff4f6f', glyph: '000010111010000', give: () => { player.hp = Math.min(100, player.hp + 50); return 'VIDA +50'; } },
-];
-const PICK_ORDEN = ['uzi', 'escopeta', 'vida', 'fusil', 'granada', 'vida', 'uzi', 'molotov', 'vida', 'misil', 'escopeta', 'vida'].map(id => PICK_TYPES.find(t => t.id === id));
+const PICK_TYPES = window.ARSENAL.cajas(player);
+const PICK_ORDEN = window.ARSENAL.ORDEN.map(id => PICK_TYPES.find(t => t.id === id));
 function placePickups() {
   const r = rng(99);
   let n = 0, tries = 0;
-  const [Cx, Cy, Cw, Ch] = MD.centro || [0, 0, W, H], tot = MD.centro ? 170 : 90;
-  while (n < tot && tries++ < 20000) { // 90 en el centro y el resto por toda la zona
-    const tx = Math.floor(n < 90 ? Cx + r() * Cw : r() * W), ty = Math.floor(n < 90 ? Cy + r() * Ch : r() * H), t = tileAt(tx, ty);
+  const [Cx, Cy, Cw, Ch] = MD.centro || [0, 0, W, H], tot = MD.centro ? 260 : 120, cen = 120;
+  while (n < tot && tries++ < 20000) { // 120 en el centro y el resto por toda la zona
+    const tx = Math.floor(n < cen ? Cx + r() * Cw : r() * W), ty = Math.floor(n < cen ? Cy + r() * Ch : r() * H), t = tileAt(tx, ty);
     if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH ) continue;
     pickups.push({ x: (tx + 0.5) * TS, y: (ty + 0.5) * TS, type: PICK_ORDEN[n % PICK_ORDEN.length], respawn: 0 }); n++;
   }
-  // una caja de UZI cerquita del inicio para arrancar con todo
-  for (let d = 2; d < 30; d++) {
-    const tx = Math.floor(SPAWN.x / TS) + d, ty = Math.floor(SPAWN.y / TS);
-    if (WALK_CALM[tileAt(tx, ty)]) { pickups.push({ x: (tx + 0.5) * TS, y: (ty + 0.5) * TS, type: PICK_TYPES[0], respawn: 0 }); break; }
+  // cerca del inicio hay una caja de cada arma, para probarlas a todas; la UZI, la más a mano
+  const cerca = ['uzi', ...window.ARSENAL.ORDEN.filter((id, i, l) => id !== 'uzi' && id !== 'vida' && l.indexOf(id) === i)], ya = [], sx = Math.floor(SPAWN.x / TS), sy = Math.floor(SPAWN.y / TS);
+  for (let d = 3; d < 60 && ya.length < cerca.length; d++) for (let k = 0; k < d * 6 && ya.length < cerca.length; k++) {
+    const a = k / (d * 6) * Math.PI * 2, tx = sx + Math.round(Math.cos(a) * d), ty = sy + Math.round(Math.sin(a) * d), t = tileAt(tx, ty), x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
+    if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH || solidPx(x, y) || ya.some(q => Math.hypot(q[0] - tx, q[1] - ty) < 6)) continue;
+    ya.push([tx, ty]); pickups.push({ x, y, type: PICK_TYPES.find(p => p.id === cerca[ya.length - 1]), respawn: 0 });
   }
 }
 
@@ -2688,7 +2675,7 @@ function respawn() {
   const b = player.busted, at = reviveSpots()[b ? 'comisaria' : 'hospital'].reduce((m, q) => !m || dist2(q.x, q.y, player.x, player.y) < dist2(m.x, m.y, player.x, player.y) ? q : m, null);
   player.dead = false; player.hp = 100; player.car = player.bus = null; player.x = at.x; player.y = at.y; player.z = 0; player.para = null; player.onBridge = player.arriba = false; player.a = Math.PI / 2;
   if (b) { player.ammo = ammoCero(); player.weapon = 0; }  // en la comisaría te sacan las armas
-  else for (const w of WEAPONS.slice(1)) player.ammo[w.id] = Math.floor(player.ammo[w.id] / 2);
+  else for (const w of WEAPONS.slice(1)) if (!w.unica) player.ammo[w.id] = Math.floor(player.ammo[w.id] / 2);
   if (player.ammo[WEAPONS[player.weapon].id] <= 0) player.weapon = 0;
   const cost = Math.min(b ? 800 : 300, Math.floor(player.score * (b ? 0.2 : 0.1))); player.score -= cost;
   cam.x = player.x; cam.y = player.y;
@@ -2755,12 +2742,13 @@ function updatePlayer(dt) {
   }
   if (hit('KeyQ')) cycleWeapon(-1);
   if (hit('KeyE')) cycleWeapon(1);
+  for (let g = 0; g < window.ARSENAL.GRUPOS.length; g++) if (hit('Digit' + (g + 1))) window.ARSENAL.elegir(g);
   player.cool -= dt;
   if (down('Space', 'KeyJ', 'KeyZ')) fire();
   let mxv = S ? S.x : (R ? 1 : 0) - (L ? 1 : 0), myv = S ? S.y : (D ? 1 : 0) - (U ? 1 : 0); const ml = Math.hypot(mxv, myv);
   const run = down('ShiftLeft', 'ShiftRight') || S && ml > 0.92, aiming = down('Space', 'KeyJ', 'KeyZ');
   if (ml > 0) [mxv, myv] = alMundo(mxv / ml, myv / ml); // se camina hacia donde se ve en la pantalla
-  const spd = ml > 0 ? (run && !aiming ? 86 : 52) * (S ? Math.min(1, ml) : 1) : 0;
+  const spd = ml > 0 ? (run && !aiming ? 86 : 52) * (WEAPONS[player.weapon].peso || 1) * (S ? Math.min(1, ml) : 1) : 0;
   const tgt = aiming ? aimTarget(ml > 0 ? Math.atan2(myv, mxv) : player.a) : null;
   const wantA = tgt ? Math.atan2(tgt.y - player.y, tgt.x - player.x) : ml > 0 ? Math.atan2(myv, mxv) : player.a;
   player.a += clamp(angDiff(wantA, player.a), -14 * dt, 14 * dt);
@@ -2878,7 +2866,7 @@ function updateHud(dt) {
   const w = WEAPONS[player.weapon], am = player.ammo[w.id];
   const hearts = '♥'.repeat(clamp(Math.ceil(player.hp / 25), 0, 4));
   setHud('weapon', player.car ? `<span style="color:#ff4f6f">${hearts}</span><br><span${player.car.hp < 35 ? ' style="color:#ff4f6f"' : ''}>${player.car.fly ? 'AVIÓN' : player.car.agua ? 'CASCO' : 'AUTO'} ${Math.max(0, Math.round(player.car.hp))}%</span>`
-    : `<span style="color:#ff4f6f">${hearts}</span><br>${w.name} ${am === Infinity ? '∞' : am}`);
+    : `<span style="color:#ff4f6f">${hearts}</span><br><img src="${window.ARSENAL.icono(w.id)}" alt="">${w.name} ${window.ARSENAL.balas(w)}`);
   setHud('speed', player.car && !player.car.fly ? Math.round(Math.abs(player.car.vf) * 0.675) + ' KM/H' : '');
 }
 let GPS = null; // camino al objetivo: lo calcula missions.js
@@ -3023,7 +3011,7 @@ function drawFX(ox, oy, bw, bh, clear) {
   // pickups
   const bob = (performance.now() / 300 | 0) % 2;
   for (const pk of pickups) {
-    if (pk.respawn > 0 || !vis(pk.x, pk.y)) continue;
+    if (pk.respawn > 0 || !vis(pk.x, pk.y) || clear && pk.type.id !== 'vida') continue; // en 3D las armas se ven armadas (armas.js)
     bctx.save(); bctx.translate(Math.round(pk.x - ox), Math.round(pk.y - oy)); bctx.rotate(cam.giro); // siempre derecho en pantalla
     const x = -5, y = -5 - bob;
     bctx.fillStyle = 'rgba(0,0,0,0.35)'; bctx.fillRect(x + 2, y + 2 + bob, 10, 10);
@@ -3044,7 +3032,7 @@ function drawFX(ox, oy, bw, bh, clear) {
   }
   // balas
   bctx.fillStyle = '#fff8c0';
-  for (const b of bullets) bctx.fillRect(Math.round(b.x - ox), Math.round(b.y - oy), 2, 2);
+  if (!clear || !window.ARMAS) for (const b of bullets) bctx.fillRect(Math.round(b.x - ox), Math.round(b.y - oy), 2, 2);
   // partículas
   for (const p of parts) {
     if (!vis(p.x, p.y)) continue;
@@ -3261,7 +3249,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     get evade() { return POL.baja; }, ventaja: POL.ventaja, buscar: POL.buscar, poli: POL,
     get gps() { return GPS; }, set gps(l) { GPS = l; }, // camino al objetivo en el minimapa: [[x, y], …] en px, o null
     // para armas.js y destruccion.js
-    motor: { toPhys, herir, sfxAt, scorch, parts, pickups, PICK_TYPES, solidDisco, solidClear, polesNear, visible, sameLevel,
+    motor: { toPhys, herir, sfxAt, scorch, parts, balas: bullets, pickups, PICK_TYPES, solidDisco, solidClear, polesNear, visible, sameLevel,
       voltear(p, a) { if (p.down) return; p.down = true; p.fall = 0; p.fa = a; p.t = 45; DOWN.push(p); },
       temblor(v) { shake = Math.max(shake, v); }, get simT() { return simT; } },
     enAlto, ponerBus, makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,
