@@ -22,9 +22,7 @@
     let open = false, page = 'main', sel = 0, items = [], borrar = 0;
     const R3 = () => window.__game && window.__game.R3;
     function apply() {
-      const r = R3(); if (!r) return; const low = O.calidad === 'baja', mid = O.calidad === 'media';
-      r.POST.msaa = low ? 0 : mid ? 2 : 4; r.POST.vol = low ? 0 : 0.10; r.POST.bloom = low ? 0.18 : 0.32;
-      if (r.renderer.shadowMap.enabled === low) { r.renderer.shadowMap.enabled = !low; r.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
+      const r = R3(); if (!r) return; r.setCalidad(O.calidad); // los niveles están en calidad.js
       dispatchEvent(new Event('resize'));
     }
     C.near = () => O.cerca;
@@ -57,7 +55,7 @@
       pers: () => ['Con quién jugás', [...GENTE.JUGADORES.map(j => [j.n, j === GENTE.elegido ? '✓ ' + j.d : j.d, () => { GENTE.elegir(j.id); dibujar(); }]), ['Volver', '', () => ir('main')]], '<div class="foto"></div>'],
       opc: () => ['Opciones', [['Sonido', O.sonido ? 'sí' : 'no', () => { O.sonido = !O.sonido; C.sfx.toggle(); saveO(); dibujar(); }],
         ...(C.radio ? [['Radio del auto', C.radio.nombre, () => { C.radio.siguiente(); dibujar(); }], ['Volumen de la radio', C.radio.volumen, () => { C.radio.subir(); dibujar(); }]] : []),
-        ['Calidad gráfica', O.calidad, () => { O.calidad = { alta: 'media', media: 'baja', baja: 'alta' }[O.calidad]; saveO(); apply(); dibujar(); }],
+        ['Calidad gráfica', O.calidad, () => { O.calidad = { ultra: 'alta', alta: 'media', media: 'baja', baja: 'ultra' }[O.calidad]; saveO(); apply(); dibujar(); }],
         ['Cámara', O.cerca ? 'cerca' : 'normal', () => { O.cerca = !O.cerca; saveO(); dibujar(); }],
         ['Velocidad del fútbol', O.futbol, () => { O.futbol = { lento: 'tranquilo', tranquilo: 'rápido', rápido: 'lento' }[O.futbol] || 'tranquilo'; C.futbol.ritmo = RITMO[O.futbol]; saveO(); dibujar(); }],
         ['Contar mi visita', window.ChipaContador && ChipaContador.activo ? 'sí' : 'no', () => { if (window.ChipaContador) ChipaContador.activo = !ChipaContador.activo; dibujar(); }], ['Volver', '', () => ir('main')]]],
@@ -92,7 +90,7 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden && C.state === 'play' && !C.modal && !window.__freeze) abrir(); });
     if (!O.sonido) C.sfx.toggle();
     if (C.futbol) C.futbol.ritmo = RITMO[O.futbol] || 0.65;
-    if (O.calidad !== 'alta') apply();
+    apply();
     for (const h of C.reviveSpots().hospital) C.icons.push({ x: h.x, y: h.y, color: '#ff6a80', ch: 'H', name: h.name });
     C.menu = { abrir, cerrar, get abierto() { return open; }, opciones: O, MINI };
   }

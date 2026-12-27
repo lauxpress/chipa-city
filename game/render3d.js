@@ -2,7 +2,7 @@
 // La lógica del juego vive en game.js (todo en 2D); este archivo solo dibuja.
 'use strict';
 window.createRender3D = function (G) {
-  const T = window.THREE;
+  const T = window.THREE, CAL = window.CALIDAD;
   if (!T) return null;
   let renderer;
   try {
@@ -17,7 +17,7 @@ window.createRender3D = function (G) {
   const FOV = 32, TAN = Math.tan(FOV / 2 * Math.PI / 180);
   const camera = new T.PerspectiveCamera(FOV, 1, 4, 9000);
   camera.up.set(0, 1, 0);
-  const GL2 = renderer.capabilities.isWebGL2;
+  const GL2 = renderer.capabilities.isWebGL2; if (!GL2) CAL.activa = false;
 
   // ------------------------------------------------------------ luz: tarde dorada correntina
   // El sol baja por el noroeste (hemisferio sur): las sombras caen hacia el sureste, como en el 2D.
@@ -31,7 +31,7 @@ window.createRender3D = function (G) {
   const SUNDIR = new T.Vector3(Math.cos(LIGHT.el) * Math.cos(LIGHT.az), Math.cos(LIGHT.el) * Math.sin(LIGHT.az), Math.sin(LIGHT.el)).normalize();
   const sun = new T.DirectionalLight(LIGHT.sun, LIGHT.sunI);
   sun.castShadow = true;
-  const SHADOW_RES = 2048;
+  let SHADOW_RES = 3072;
   sun.shadow.mapSize.set(SHADOW_RES, SHADOW_RES);
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5;
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 6000;
@@ -63,7 +63,8 @@ window.createRender3D = function (G) {
   // ------------------------------------------------------------ post-proceso propio (sin EffectComposer)
   // escena -> target de baja resolución (pixel nítido) -> neblina + nubes + luz volumétrica + bloom + gradación -> pantalla
   const RT_TYPE = GL2 ? T.HalfFloatType : T.UnsignedByteType;
-  const POST = { pixel: 1, bloom: 0.32, vol: 0.10, clouds: 0.16, vignette: 0.18, exposure: 1.04, enabled: true, msaa: 4 };
+  const POST = { pixel: 1, bloom: 0.32, vol: 0.10, clouds: 0.16, vignette: 0.18, exposure: 1.09, enabled: true, msaa: 4, ao: 9, filo: 0.45, mp: 3.8, extra: 1, copas: 1 };
+  let autoK = 1; // baja sola si el equipo no llega (ver medir)
   // la cámara arranca mirando desde el sur, inclinada: se ven las fachadas (3D de los 2000). El giro y la inclinación
   // los mueve camara.js (cam.giro, cam.tilt); acá quedan los de este cuadro y las rotaciones "de cara a la cámara".
   const AX_GIRO = new T.Vector3(0, 0, 1), AX_TILT = new T.Vector3(1, 0, 0), qGiro = new T.Quaternion();
@@ -78,14 +79,15 @@ window.createRender3D = function (G) {
     const f = nearestF ? T.NearestFilter : T.LinearFilter;
     return new T.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { minFilter: f, magFilter: f, type: RT_TYPE, depthBuffer: false, stencilBuffer: false });
   }
-  let rtScene = null, rtLight = null, rtVol = null, rtB = [], devW = 1, devH = 1, inW = 1, inH = 1, pixK = 1;
+  let rtScene = null, rtLight = null, rtVol = null, rtAO = [], rtB = [], devW = 1, devH = 1, inW = 1, inH = 1, pixK = 1;
   function makeTargets() {
-    for (const r of [rtScene, rtLight, rtVol, ...rtB]) if (r) r.dispose();
+    for (const r of [rtScene, rtLight, rtVol, ...rtAO, ...rtB]) if (r) r.dispose();
     rtLight = rt(Math.ceil(inW * 0.6), Math.ceil(inH * 0.6));
     rtScene = new T.WebGLRenderTarget(inW, inH, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, type: RT_TYPE, stencilBuffer: false, samples: GL2 ? POST.msaa : 0 });
     rtScene.depthTexture = new T.DepthTexture(inW, inH);
     rtScene.depthTexture.type = T.UnsignedIntType;
     rtVol = rt(inW >> 1, inH >> 1);
+    rtAO = GL2 && POST.ao ? [rt(inW >> 1, inH >> 1, true), rt(inW >> 1, inH >> 1, true)] : [];
     rtB = [rt(inW >> 1, inH >> 1), rt(inW >> 2, inH >> 2), rt(inW >> 2, inH >> 2), rt(inW >> 3, inH >> 3), rt(inW >> 3, inH >> 3)];
   }
   const fsScene = new T.Scene(), fsCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -160,15 +162,22 @@ window.createRender3D = function (G) {
       s += (texture2D(tSrc, vUv + uDir * 3.2307692308) + texture2D(tSrc, vUv - uDir * 3.2307692308)) * 0.0702702703;
       gl_FragColor = s;
     }`, { tSrc: { value: null }, uDir: { value: new T.Vector2() } });
+  const aoMat = fsMat(`varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS} ${CAL.AO}`, { ...shadowUniforms(), ...camUniforms(), uPaso: { value: new T.Vector2() }, uN: { value: 9 }, uRadio: { value: 20 } });
+  const aoBlurMat = fsMat(CAL.AO_BLUR, { tSrc: { value: null }, uDir: { value: new T.Vector2() } });
   const finalMat = fsMat(`
-    varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS}
+    varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS} ${CAL.AO_LEER} uniform float uFilo;
     uniform sampler2D tScene, tVol, tB1, tB2, tLight; uniform float uLit; uniform vec2 uIn; uniform float uPix;
     uniform vec3 uFogCol; uniform float uFogMax, uFogH, uBloom, uClouds, uVig, uExp, uVolOn;
     void main() {
       vec2 ip = floor(gl_FragCoord.xy / uPix) + 0.5, uv = ip / uIn;
       vec3 col = min(max(texture2D(tScene, uv).rgb, 0.0), 64.0);
-      if (uLit > 0.0) col += (col * 0.92 + 0.012) * texture2D(tLight, uv).rgb * uLit;
+      if (uFilo > 0.0) { // enfoque: realza el borde sin pasarse de lo que hay alrededor (no deja halos)
+        vec2 px = 1.0 / uIn; vec3 a = texture2D(tScene, uv + vec2(px.x, 0.0)).rgb, b = texture2D(tScene, uv - vec2(px.x, 0.0)).rgb, c = texture2D(tScene, uv + vec2(0.0, px.y)).rgb, d = texture2D(tScene, uv - vec2(0.0, px.y)).rgb;
+        vec3 mn = min(col, min(min(a, b), min(c, d))), mx = max(col, max(max(a, b), max(c, d)));
+        col = clamp(col + (col - (a + b + c + d) * 0.25) * uFilo, max(mn * 0.94, 0.0), min(mx * 1.06, 64.0)); }
       float vz; vec3 wp = worldAt(uv, vz);
+      if (uAO > 0.0) col *= mix(vec3(1.0), mix(vec3(0.30, 0.32, 0.44), vec3(1.0), leerAO(uv, vz)), uAO * (1.0 - smoothstep(0.9, 1.3, max(col.r, col.g)))); // lo que brilla no se oscurece
+      if (uLit > 0.0) col += (col * 0.92 + 0.012) * texture2D(tLight, uv).rgb * uLit;
       float h = clamp(wp.z, 0.0, 2000.0);
       // sombras de nubes que pasan (solo donde pega el sol)
       if (uClouds > 0.0) {
@@ -194,7 +203,8 @@ window.createRender3D = function (G) {
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }`, { ...shadowUniforms(), ...camUniforms(), tScene: { value: null }, tLight: { value: null }, uLit: { value: 0 }, tVol: { value: null }, tB1: { value: null }, tB2: { value: null },
     uIn: { value: new T.Vector2(1, 1) }, uPix: { value: 1 }, uFogCol: { value: LIGHT.fog }, uFogMax: { value: LIGHT.fogMax }, uFogH: { value: LIGHT.fogH },
-    uBloom: { value: POST.bloom }, uClouds: { value: POST.clouds }, uVig: { value: POST.vignette }, uExp: { value: POST.exposure }, uVolOn: { value: 1 } });
+    uBloom: { value: POST.bloom }, uClouds: { value: POST.clouds }, uVig: { value: POST.vignette }, uExp: { value: POST.exposure }, uVolOn: { value: 1 },
+    tAO: { value: null }, uAO: { value: 0 }, uAOt: { value: new T.Vector2() }, uFilo: { value: 0 } });
   // ------------------------------------------------------------ alumbrado: faroles y faros de los autos
   // Pasada aparte sobre la imagen ya dibujada: con la profundidad se sabe dónde está cada punto (piso, pared, auto) y cada
   // luz lo ilumina según su distancia. Las luces se mezclan con MAX: donde se pisan dos gana la más fuerte, nunca se queman.
@@ -224,6 +234,8 @@ window.createRender3D = function (G) {
           vec2 q = vec2(dot(d, vC.xy), d.x * vC.y - d.y * vC.x); q.x *= vC.z;
           float r = clamp(1.0 - length(q) / vA.w, 0.0, 1.0); f = r * r * (3.0 - 2.0 * r); f = f * 0.75 + r * r * r * 0.25;
           f *= 1.0 - smoothstep(vC.w - 7.0, vC.w + 3.0, w.z - vA.z); // por encima del farol no alumbra
+          if (w.z - vA.z < 1.5 && w.z - vA.z > -2.0 && vC.w < 60.0) { // el asfalto (y el agua) devuelve un reflejo del farol, estirado hacia la cámara
+            vec3 R = reflect(normalize(w - uCamPos), vec3(0.0, 0.0, 1.0)), L = normalize(vec3(-d, vC.w * 1.0)); f += pow(max(dot(normalize(R + vec3(0.0, 0.0, 0.35)), L), 0.0), 40.0) * r * 0.9; }
           f *= smoothstep(-26.0, -9.0, w.z - vA.z); // ni atraviesa el tablero hacia lo que pasa por abajo
         }
         gl_FragColor = vec4(vB.rgb * f, 1.0);
@@ -376,6 +388,7 @@ window.createRender3D = function (G) {
           float hh = fract((p3.x + p3.y) * p3.z), bias = fract(sem * 0.61803);
           totalEmissiveRadiance *= step(0.3 + 0.45 * bias, hh); }
         #endif`);
+      CAL.material(sh, 'pared', 'vSeeW', !!lit);
     };
     m.customProgramCacheKey = () => 'see' + (lit ? 'L' + lit.w + '_' + lit.m : ''); return m;
   }
@@ -977,6 +990,7 @@ window.createRender3D = function (G) {
   const NIGHT = { sun: new T.Color(0.62, 0.68, 0.92), sky: new T.Color(0.4, 0.45, 0.66), fog: new T.Color(0.16, 0.2, 0.36) }, WARM = new T.Color(1.0, 0.58, 0.3);
   const DAY = { sun: LIGHT.sun.clone(), sky: LIGHT.sky.clone(), fog: LIGHT.fog.clone() };
   const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const _c = new T.Color(); let water = null;
   function setDay(h) { // h: hora, 0 a 24
     const d = sst(5.5, 7.5, h) * (1 - sst(18.3, 20.3, h)), w = Math.max(0, 1 - Math.abs(h - 6.6) / 1.3, 1 - Math.abs(h - 19.2) / 1.5);
     sun.color.copy(NIGHT.sun).lerp(DAY.sun, d).lerp(WARM, w * 0.55); sun.intensity = 0.72 + (LIGHT.sunI - 0.72) * d;
@@ -986,6 +1000,9 @@ window.createRender3D = function (G) {
     finalMat.uniforms.uFogMax.value = LIGHT.fogMax + 0.05 * (1 - d);
     const el = (d > 0.03 ? 22 + 26 * Math.sin(Math.PI * sst(5.5, 20.3, h)) : 44) * Math.PI / 180;
     SUNDIR.set(Math.cos(el) * Math.cos(LIGHT.az), Math.cos(el) * Math.sin(LIGHT.az), Math.sin(el)).normalize();
+    const Q = CAL.U; Q.uSolDir.value.copy(SUNDIR); Q.uSolCol.value.copy(sun.color).multiplyScalar(0.12 + 0.88 * d);
+    Q.uCieloA.value.setRGB(0.07, 0.1, 0.22).lerp(_c.setRGB(0.42, 0.64, 0.95), d); Q.uCieloB.value.setRGB(0.16, 0.19, 0.34).lerp(_c.setRGB(0.92, 0.95, 0.98), d).lerp(WARM, w * 0.6);
+    if (water) { const a = water.mat.uniforms; a.uSky.value.setRGB(0.12, 0.18, 0.38).lerp(_c.setRGB(0.52, 0.66, 0.9), d).lerp(_c.setRGB(1.0, 0.56, 0.42), w * 0.45); a.uHor.value.setRGB(0.14, 0.17, 0.32).lerp(_c.setRGB(1.0, 0.84, 0.66), d).lerp(_c.setRGB(1.0, 0.5, 0.28), w * 0.7); a.uDia.value = Math.min(1, 0.48 + 0.52 * d + 0.25 * w); a.uOcaso.value = w; }
     nightK = 1 - d; for (const m of NIGHTMATS) m.emissiveIntensity = nightK * 1.25;
   }
   function buildBlock(cx, cy) {
@@ -1410,12 +1427,33 @@ window.createRender3D = function (G) {
     devW = Math.max(1, Math.floor(innerWidth * dpr)); devH = Math.max(1, Math.floor(innerHeight * dpr));
     // tamaño del pixel: entero (pantalla / pixel interno), apuntando a ~500-720 líneas de alto
     pixK = POST.pixel > 0 ? POST.pixel : Math.max(1, Math.floor(devH / 500));
-    if (devH > 1500) { devW >>= 1; devH >>= 1; } // pantallas muy densas: mitad de resolución alcanza
+    // tope de píxeles según la calidad (y lo que aguante el equipo); en ultra, si sobra lugar, se dibuja más grande y se achica
+    const k = Math.min(POST.extra, Math.sqrt(POST.mp * 1e6 / (devW * devH))) * autoK; devW = Math.max(1, Math.round(devW * k)); devH = Math.max(1, Math.round(devH * k));
     if (!POST.enabled) pixK = 1;
     inW = Math.ceil(devW / pixK); inH = Math.ceil(devH / pixK);
     renderer.setSize(devW, devH, false);
     camera.aspect = devW / devH; camera.updateProjectionMatrix();
     makeTargets(); makeFx();
+  }
+  // nivel de calidad del menú (los números están en calidad.js)
+  function setCalidad(n) {
+    const N = CAL.NIVELES[n] || CAL.NIVELES.alta; autoK = 1; Object.assign(med, { ms: 0, n: -120, fin: false, antes: 0, bien: 0, subio: 0 });
+    for (const k of ['mp', 'extra', 'msaa', 'vol', 'bloom', 'ao', 'filo', 'copas']) POST[k] = N[k];
+    CAL.U.uDet.value = N.detalle;
+    if (N.sombra && N.sombra !== SHADOW_RES) { SHADOW_RES = N.sombra; sun.shadow.mapSize.set(SHADOW_RES, SHADOW_RES); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    if (renderer.shadowMap.enabled !== !!N.sombra) { renderer.shadowMap.enabled = !!N.sombra; scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
+  }
+  // Si el juego viene lento, baja de a poco la resolución (nunca más de la mitad). Si bajarla no lo acelera, el freno
+  // no es la placa de video: vuelve atrás y no insiste.
+  const med = { t: 0, ms: 0, n: -120, antes: 0, fin: false, bien: 0, subio: 0 }; // n arranca negativo: los primeros cuadros arman la ciudad
+  function medir(ahora) {
+    const dt = ahora - med.t; med.t = ahora; if (med.fin || dt > 250 || dt <= 0) return; // pausas y pestaña escondida no cuentan
+    if (++med.n <= 0) return; med.ms += dt; if (med.n < 150) return;
+    const m = med.ms / med.n; med.ms = 0; med.n = 0;
+    if (med.antes && m > med.antes * 0.94) { autoK = Math.min(1, autoK / 0.84); med.fin = true; resize(iw, ih); return; }
+    med.antes = 0; med.bien = m < 18.5 ? med.bien + 1 : 0;
+    if (autoK < 1 && med.bien >= 5 && med.subio < 2) { med.subio++; med.bien = 0; autoK = Math.min(1, autoK / 0.84); resize(iw, ih); return; } // fue un bache: prueba volver a subir
+    if (m > 25 && autoK > 0.55) { med.antes = m; autoK *= 0.84; resize(iw, ih); }
   }
   // las 4 esquinas de la pantalla proyectadas sobre el plano z (en 2D: y hacia el sur)
   const ESQ = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -1438,7 +1476,7 @@ window.createRender3D = function (G) {
   const CAR_H = 1.5 * FLOOR / 3, PED_H = 1.7 * FLOOR / 3, PLY_O = { shirt: '#30c0e8', pants: '#2a3a6a', skin: '#d8a878', hair: '#1a1a1a' };
   function render() {
     frame++; builtBlocks = 0;
-    tNow = performance.now() / 1000;
+    tNow = performance.now() / 1000; medir(tNow * 1000);
     const cam = G.cam, player = G.player, zoom = cam.zoom, view = G.view;
     view.w = iw / zoom; view.h = ih / zoom; view.scale = G.baseScale * zoom;
     const baseZ = (player.car ? player.car.z : player.z) || 0;
@@ -1469,7 +1507,7 @@ window.createRender3D = function (G) {
       const c = G.getChunk(x, y);
       if (!c.mesh) {
         c.tex = groundTex(c.cv);
-        c.mesh = new T.Mesh(unitPlane, new T.MeshLambertMaterial({ map: c.tex }));
+        c.mesh = new T.Mesh(unitPlane, CAL.piso(new T.MeshLambertMaterial({ map: c.tex })));
         c.mesh.position.set(x * CPX + CPX / 2, -(y * CPX + CPX / 2), 0); c.mesh.scale.set(CPX, CPX, 1);
         c.mesh.receiveShadow = true;
         c.mesh.matrixAutoUpdate = false; c.mesh.updateMatrix(); scene.add(c.mesh);
@@ -1552,7 +1590,7 @@ window.createRender3D = function (G) {
   function post(camH) {
     const sm = sun.shadow.map ? sun.shadow.map.texture : null;
     for (const m of SHADOW_USERS) { const u = m.uniforms; u.uShadowMap.value = sm; u.uHasShadow.value = sm ? 1 : 0; u.uTime.value = tNow; }
-    for (const m of [volMat, finalMat, lightMat]) {
+    for (const m of [volMat, aoMat, finalMat, lightMat]) {
       const u = m.uniforms; u.tDepth.value = rtScene.depthTexture; u.uNear.value = camera.near; u.uFar.value = camera.far;
       u.uAspect.value = camera.aspect; u.uCamPos.value.copy(camera.position);
     }
@@ -1563,6 +1601,13 @@ window.createRender3D = function (G) {
       lightMat.uniforms.uRes.value.set(rtLight.width, rtLight.height);
       renderer.setRenderTarget(rtLight); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(lightScene, camera); renderer.setClearColor(0x2a5aa8, 1);
     }
+    if (rtAO.length) {
+      const px = 1 / rtAO[0].width, py = 1 / rtAO[0].height; aoMat.uniforms.uPaso.value.set(px, py); aoMat.uniforms.uN.value = POST.ao; pass(aoMat, rtAO[0]);
+      aoBlurMat.uniforms.tSrc.value = rtAO[0].texture; aoBlurMat.uniforms.uDir.value.set(px, 0); pass(aoBlurMat, rtAO[1]);
+      aoBlurMat.uniforms.tSrc.value = rtAO[1].texture; aoBlurMat.uniforms.uDir.value.set(0, py); pass(aoBlurMat, rtAO[0]);
+      finalMat.uniforms.tAO.value = rtAO[0].texture; finalMat.uniforms.uAOt.value.set(px, py);
+    }
+    finalMat.uniforms.uAO.value = rtAO.length ? 0.85 : 0; finalMat.uniforms.uFilo.value = POST.filo;
     // luz volumétrica (a media resolución)
     volMat.uniforms.uVolCol.value.copy(LIGHT.sun).multiplyScalar(POST.vol);
     volMat.uniforms.uFrame.value = frame % 64;
@@ -1610,22 +1655,26 @@ window.createRender3D = function (G) {
         if (vVegW.z > uPly.z + ${fadeZ.toFixed(1)} && dp < ${fadeR.toFixed(1)}) {
           float k = 1.0 - smoothstep(${(fadeR * 0.45).toFixed(1)}, ${fadeR.toFixed(1)}, dp);
           if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < k * 0.85) discard; } }`);
+    CAL.copa(sh);
   }; m.customProgramCacheKey = () => 'veg' + fadeR + '_' + fadeZ; return m; };
   const vegMat = makeVegMat(30, 7), bigVegMat = makeVegMat(80, 34);
-  const VG = () => ({ pos: [], col: [], w: [] });
+  const VG = () => ({ pos: [], col: [], w: [], nor: [] }); // nor: normales puestas a mano (las copas); donde va 0,0,0 queda la de la cara
   let WF = () => 0; // peso del viento según la altura (lo fija cada planta)
-  function vtx(g, x, y, z, c, w) { g.pos.push(x, -y, z); g.col.push(c[0], c[1], c[2]); g.w.push(w === undefined ? WF(z) : w); }
+  function vtx(g, x, y, z, c, w) { g.pos.push(x, -y, z); g.col.push(c[0], c[1], c[2]); g.w.push(w === undefined ? WF(z) : w); g.nor.push(0, 0, 0); }
   function vtri(g, a, b, c, col) { vtx(g, a[0], a[1], a[2], col, a[3]); vtx(g, b[0], b[1], b[2], col, b[3]); vtx(g, c[0], c[1], c[2], col, c[3]); }
   function vquad(g, a, b, c, d, col) { vtri(g, a, b, c, col); vtri(g, a, c, d, col); }
   const icoArr = d => { const g = new T.IcosahedronGeometry(1, d), a = Array.from((g.index ? g.toNonIndexed() : g).attributes.position.array); g.dispose(); return a; };
   const ICO0 = icoArr(0), ICO1 = icoArr(1);
-  function blob(g, cx, cy, cz, rx, rz, col, rnd, ico) { // copa: icosaedro deformado, más oscuro abajo
-    ico = ico || ICO0; const seed = Math.floor(rnd() * 1e5);
+  function blob(g, cx, cy, cz, rx, rz, col, rnd0, ico) { // copa: icosaedro deformado, más oscuro abajo
+    ico = ico || ICO0; const seed = Math.floor(rnd0() * 1e5), rnd = lcg(seed + 11); // azar propio: la planta sale igual con pocas caras o con muchas
     const J = (a, b, c) => 0.82 + 0.36 * G.hash(Math.round(a * 50) + seed, Math.round(b * 50) * 3 + Math.round(c * 50) * 7, 77);
     for (let i = 0; i < ico.length; i += 9) {
       const nz = (ico[i + 2] + ico[i + 5] + ico[i + 8]) / 3, k = (0.86 + rnd() * 0.24) * (0.74 + 0.3 * nz);
       const c = [col[0] * k, col[1] * k, col[2] * k];
-      for (let j = 0; j < 9; j += 3) { const s = J(ico[i + j], ico[i + j + 1], ico[i + j + 2]); vtx(g, cx + ico[i + j] * rx * s, cy + ico[i + j + 1] * rx * s, cz + ico[i + j + 2] * rz * s, c); }
+      for (let j = 0; j < 9; j += 3) {
+        const X = ico[i + j], Y = ico[i + j + 1], Z = ico[i + j + 2], s = J(X, Y, Z); vtx(g, cx + X * rx * s, cy + Y * rx * s, cz + Z * rz * s, c);
+        const l = Math.hypot(X / rx, Y / rx, Z / rz) || 1, n = g.nor.length; g.nor[n - 3] = X / rx / l; g.nor[n - 2] = -Y / rx / l; g.nor[n - 1] = Z / rz / l;
+      }
     }
   }
   function vleg(g, A, B, w, col) { // viga de sección cuadrada entre dos puntos 3D
@@ -1671,12 +1720,12 @@ window.createRender3D = function (G) {
     // lapachos rosados sobre todo, algún jacarandá y algún lapacho amarillo; la mitad de los "lapachos" ya sin flor
     if (kind === 1 && G.hash(Math.round(x), Math.round(y), 91) < 0.45) kind = 0;
     const pal = kind === 1 ? BLOOM[h < 0.62 ? 0 : h < 0.86 ? 2 : 3] : LEAF, col = pal[Math.floor(rnd() * pal.length)];
-    blob(g, x, y, zc, R * 0.9, R * 0.6, col, rnd);
+    const ico = POST.copas ? ICO1 : ICO0; blob(g, x, y, zc, R * 0.9, R * 0.6, col, rnd, ico);
     const nb = 3 + (R > 10 ? 2 : 1);
     for (let i = 0; i < nb; i++) {
       const a = i / nb * 6.283 + rnd() * 0.8, d = R * (0.35 + rnd() * 0.25);
       const c2 = kind === 1 && rnd() < 0.25 ? LEAF[Math.floor(rnd() * LEAF.length)] : mul(col, 0.9 + rnd() * 0.2);
-      blob(g, x + Math.cos(a) * d, y + Math.sin(a) * d, zc - R * 0.12 + rnd() * R * 0.3, R * (0.5 + rnd() * 0.18), R * (0.36 + rnd() * 0.1), c2, rnd);
+      blob(g, x + Math.cos(a) * d, y + Math.sin(a) * d, zc - R * 0.12 + rnd() * R * 0.3, R * (0.5 + rnd() * 0.18), R * (0.36 + rnd() * 0.1), c2, rnd, ico);
     }
   }
   // La higuera / gomero de la India del Parque Mitre: un tronco hecho de cientos de raíces aéreas soldadas,
@@ -1723,6 +1772,8 @@ window.createRender3D = function (G) {
     geo.setAttribute('color', new T.Float32BufferAttribute(g.col, 3));
     geo.setAttribute('aWind', new T.Float32BufferAttribute(g.w, 1));
     geo.computeVertexNormals(); geo.computeBoundingSphere();
+    const N = geo.attributes.normal.array, K = 0.7; // copas redondeadas, con algo de las caras de siempre
+    for (let i = 0; i < N.length; i += 3) if (g.nor[i] || g.nor[i + 1] || g.nor[i + 2]) { const a = N[i] * (1 - K) + g.nor[i] * K, b = N[i + 1] * (1 - K) + g.nor[i + 1] * K, c = N[i + 2] * (1 - K) + g.nor[i + 2] * K, l = Math.hypot(a, b, c) || 1; N[i] = a / l; N[i + 1] = b / l; N[i + 2] = c / l; }
     const m = new T.Mesh(geo, mat || vegMat); m.matrixAutoUpdate = false; m.updateMatrix(); m.castShadow = true; m.receiveShadow = true;
     return m;
   }
@@ -1749,7 +1800,7 @@ window.createRender3D = function (G) {
   // Plano único: una máscara con la distancia a la costa (en tiles) dice dónde hay agua, qué tan honda se ve y dónde rompe
   // la espuma; olas animadas, cielo reflejado (fresnel), destellos del sol y la sombra del puente leída del mapa de sombras.
   // La máscara cubre una ventana alrededor de la cámara y se recalcula al alejarse: el mapa entero no entra en una textura.
-  const water = (() => {
+  water = (() => {
     const W = Math.min(1024, G.MD.w), H = Math.min(768, G.MD.h), n = W * H, BIGD = 255;
     const din = new Uint8Array(n), dout = new Uint8Array(n), data = new Uint8Array(n), org = new T.Vector2(-1e9, -1e9);
     const chamfer = d => { // distancia en tercios de tile (3 recto, 4 diagonal), dos pasadas
@@ -1786,10 +1837,10 @@ window.createRender3D = function (G) {
     const mat = new T.ShaderMaterial({
       uniforms: { ...shadowUniforms(), tMask: { value: mask }, uMapN: { value: new T.Vector2(W, H) }, uOrg: { value: org }, uTS: { value: TS },
         uSunCol: { value: LIGHT.sun }, uDeep: { value: new T.Color(0.13, 0.25, 0.3) }, uShallow: { value: new T.Color(0.36, 0.38, 0.26) },
-        uSky: { value: new T.Color(0.52, 0.66, 0.9) }, uHor: { value: new T.Color(1.0, 0.84, 0.66) } },
+        uSky: { value: new T.Color(0.52, 0.66, 0.9) }, uHor: { value: new T.Color(1.0, 0.84, 0.66) }, uDia: { value: 1 }, uOcaso: { value: 0 } },
       vertexShader: 'varying vec3 vWp; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `varying vec3 vWp; ${GLSL_COMMON}
-        uniform sampler2D tMask; uniform vec2 uMapN, uOrg; uniform float uTS; uniform vec3 uSunCol, uDeep, uShallow, uSky, uHor;
+        uniform sampler2D tMask; uniform vec2 uMapN, uOrg; uniform float uTS; uniform vec3 uSunCol, uDeep, uShallow, uSky, uHor; uniform float uDia, uOcaso;
         float hgt(vec2 p) {
           float t = uTime;
           return sin(dot(p, vec2(0.021, 0.034)) + t * 1.1) * 0.45 + sin(dot(p, vec2(-0.043, 0.017)) + t * 1.7) * 0.3
@@ -1820,11 +1871,12 @@ window.createRender3D = function (G) {
           vec3 sky = mix(uHor, uSky, smoothstep(0.55, 1.0, Rr.z)) * (0.75 + 0.25 * vis);
           float shallow = exp(-sd / 2.2);
           vec3 body = mix(uDeep, uShallow, shallow) * (0.62 + 0.38 * vis * max(dot(N, uSunDir), 0.0) / max(uSunDir.z, 0.3));
-          body *= 0.92 + 0.16 * vnoise(p * 0.012 + uTime * 0.01);
+          body *= uDia; body *= 0.92 + 0.16 * vnoise(p * 0.012 + uTime * 0.01);
           vec3 col = mix(body, sky, F * 0.55);
           // destellos dorados del sol (con la luz "levantada" para que se vean desde arriba)
           vec3 Lf = normalize(uSunDir + vec3(0.0, 0.0, 1.6));
           float rl = max(dot(Rr, Lf), 0.0), sp = pow(rl, 140.0);
+          col += vec3(1.0, 0.5, 0.2) * uOcaso * vis * (pow(rl, 6.0) * 0.5 + pow(rl, 26.0) * 0.45); // al amanecer y al atardecer el río se enciende del lado del sol
           float gl = smoothstep(0.9, 0.99, vnoise(p * 0.3 + vec2(uTime * 0.9, -uTime * 0.7))) * smoothstep(0.93, 0.99, rl);
           col += uSunCol * vec3(1.0, 0.86, 0.6) * vis * (sp * 0.75 + gl * 0.8);
           // espuma en la costa: borde fijo más líneas que llegan
@@ -1832,7 +1884,7 @@ window.createRender3D = function (G) {
           float edge = 1.0 - smoothstep(0.0, 0.3 + fn * 0.35, sd);
           float lines = smoothstep(0.82, 1.0, fract(sd * 0.75 + uTime * 0.18 + fn * 0.6)) * (1.0 - smoothstep(0.4, 2.6, sd));
           float foam = clamp(edge + lines * 0.55, 0.0, 1.0) * (0.65 + 0.35 * fn);
-          col = mix(col, vec3(0.96, 0.94, 0.88) * (0.62 + 0.38 * vis), foam);
+          col = mix(col, vec3(0.96, 0.94, 0.88) * (0.62 + 0.38 * vis) * uDia, foam);
           gl_FragColor = vec4(col, 1.0);
         }`,
     });
@@ -2109,5 +2161,5 @@ window.createRender3D = function (G) {
     if (!c.mesh) return;
     scene.remove(c.mesh); c.mesh.material.dispose(); c.tex.dispose(); c.mesh = null; c.tex = null;
   }
-  return { render, resize, evict, info: () => renderer.info, POST, LIGHT, sun, renderer, scene, camera, setDay };
+  return { render, resize, setCalidad, get escala() { return autoK; }, evict, info: () => renderer.info, POST, LIGHT, sun, renderer, scene, camera, setDay };
 };
