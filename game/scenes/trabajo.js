@@ -248,7 +248,7 @@ ChipaScenes.register('trabajo', {
     const sparks = st.particles({ mode: 'embers', count: 40, center: [19.5, 1.6, 1.5], box: [1.4, 1.4, 0.3], size: 0.03, color: 0xa0d8ff, bright: 3, speed: 2.5, far: 30 }); sparks.visible = false;
 
     // ============================================================ HUD y flujo
-    const hudBox = st.el('cs3d-hud t'); hudBox.style.cssText = 'top:16px;right:16px;text-align:right;font-size:10px;line-height:2.1';
+    const hudBox = st.el('cs3d-hud t'); hudBox.style.cssText = 'top:16px;right:16px;text-align:right;font-size:15px;line-height:2.1';
     let phase = 'briefing', pz = null, finished = false, tries = TRIES, ptime = PTIME, sel = [0, 0];
     const setObj = t => st.objective(`<b>${TITLE.toUpperCase()}</b><br>${t}`);
     setObj(`Hablá con ${INGE.name} (al lado de la pizarra).`);

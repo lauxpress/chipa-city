@@ -236,3 +236,7 @@ píxel a otro. Ahora sale de un entero por edificio (`aSem`, en `toMesh`). Adem�
 - Falta que alguien juegue todo con las manos y en un celular real: la dificultad se ajustó con partidos jugados por un programa.
 - La puerta de `Básquet en Regatas` sigue siendo el concurso de un minuto; el partido es "Tres contra tres" en el menú.
 - El pool no se tocó. Si se vuelven a bajar los datos de Overture hay que correr `tools/make_canchas.py`.
+
+## Veinte misiones (27/12/2026)
+- Probado con piloto automático: los pasos nuevos uno por uno y el orden de las 20. Falta que una persona las juegue enteras y diga qué está muy fácil o muy difícil.
+- La 14 y la 20 se lucen con el mapa ampliado (`RUTA12`, `MAPDATA.poi.resistencia`) y la 16 necesita `Chipa.golf`; sin eso, la 14 usa la ruta común y la 20 termina en la subida al puente.

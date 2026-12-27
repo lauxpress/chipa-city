@@ -97,6 +97,7 @@ lámina 2D (nota, candado) y resuelve cuando `key` devuelve `true`.
 | `trabajo` | Oficina del jugador (manzana Bolívar / Belgrano / P. Borgatti / Don Bosco): briefing + puzzle de tablero eléctrico | tercera persona |
 | `tunel` | Túneles coloniales bajo las iglesias (entrada en La Merced / Cruz de los Milagros): laberinto con antorcha, trampas y salida al río | primera persona (dungeon crawler) |
 | `higuera` | Cuevas bajo las raíces de la Higuera de la India del Parque Mitre: tesoros de la Guerra de la Triple Alianza | tercera persona |
+| `campanario` | Campanario de Santa Ana: repetir la melodía tirando de cuatro sogas | tercera persona |
 | `santuario` | Altarcito rojo del Gauchito Gil: ofrenda y acertijo | tercera persona |
 
 `Chipa.futbol.play(opts)` → `Promise<{ok, golesJugador, golesRival}>` (futbol.js): fútbol 5 o 7 visto desde arriba, una tecla patea y otra pasa.
@@ -161,8 +162,22 @@ Un lugar (`at`) es `[lat, lon]` o el nombre de una entrada de `MISSION_PLACES`. 
 | `scene` | `id` (ver catálogo), `opts` (libre: dificultad, textos, etc.) |
 | `futbol` | `opts: {rival, minutos, jugadores, dificultad 1-10, ritmo}` (`ritmo` 1 = velocidad vieja; si no se pone usa la de Opciones, 0.65) |
 | `timer` | `secs`, `text` |
-| `choice` | `prompt`, `options: [{text, set: {flag: valor}, goto: índice de paso opcional}]` |
-| `cond` | `flag`, `then: índice de paso`, `else: índice de paso` |
+| `choice` | `prompt`, `options: [{text, set: {flag: valor}, goto: label opcional}]` |
+| `cond` / `jump` | `flag`, `then`, `else` / `to`: el `label` de un paso |
+| `cine` | `hora` opcional, `tomas: [{at, dx, dy, zoom, tilt, giro, secs, a: {…}, text, titulo, arriba, sub, golpe, gente, autos}]` |
+| `acoso` | autos que te embisten: `at` (destino; sin él hay que frenarlos a todos), `n` a la vez, `total`, `aguante`, `vmax`, `frases` |
+| `ruta12` | la obra de `window.RUTA12` con carga frágil: `carga`, `frases`, `hitos: [[0-1, who, texto]]`, `gomeria`, `ritmo` (px/s del reloj) |
+| `foto` | `blancos: [{who, at, ronda: [[dx, dy]], titulo, linea}]`: acercarse por fuera del cono y quedarse quieto |
+| `romper` | `carteles: [{at, texto, sub, linea}]`, `plata`: pasarlos por arriba con envión o con explosivos |
+| `vuelo` | `aros: [{at, alto: 0-1 del techo del avión}]`, `salto: {at, r}` en paracaídas |
+| `rio` | `por: [lugares]`, `pegado` (s), `kind`: seguir una embarcación sin despegarse |
+| `corso`, `golf`, `campana` | `pide` (0-1 de público) · `opts` de `Chipa.golf.play` · `veces`, `voces` |
+| `viaje` | `desde`, `at`, `antes` (m): elipsis; reaparecés en auto a esa distancia del destino |
+| `marca` | `f(run)`: anota algo en `run.stats` para las medallas |
+
+**Presentación de las misiones:** `game/cine.js` (`CINE`) maneja la cámara de las charlas y las tomas, la tapa de El Chamigo y el álbum.
+Los tipos de paso nuevos viven en `game/misiones_pasos.js` y se registran con `Chipa.missions.motor` (`STEPS`, `ACCION`). Cada misión puede
+traer `par` (segundos), `extra: {t, f(run)}` y `diario: {titulo, bajada}`. Las escenas 3D se dibujan a 432, 720 o 1080 líneas según la calidad.
 
 **Reintentos:** cada paso jugable guarda un punto de control (lugar, vehículo, flags) y ENTER reintenta desde ahí. Cada fallo del mismo paso lo afloja: +20% de reloj, −1★ y 2 s más de ventaja en las fugas, −1 de dificultad en escenas y fútbol (el fútbol puede bajar hasta −3).
 

@@ -916,26 +916,26 @@
       const s = document.createElement('style'); s.id = 'pt-css';
       s.textContent = `
       .pt-btns { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 7px; pointer-events: auto; }
-      .pt-btn { font: inherit; font-size: 10px; min-width: 168px; text-align: left; padding: 8px 10px; background: rgba(14,10,8,.82); color: #f4f0d8; border: 2px solid #8a6a3a; box-shadow: 3px 3px 0 #000; cursor: pointer; }
+      .pt-btn { font: inherit; font-size:15px; min-width: 168px; text-align: left; padding: 8px 10px; background: rgba(14,10,8,.82); color: #f4f0d8; border: 2px solid #8a6a3a; box-shadow: 3px 3px 0 #000; cursor: pointer; }
       .pt-btn b { color: #f0c030; font-weight: normal; display: inline-block; width: 26px; }
       .pt-btn:hover:not([disabled]) { border-color: #f0c030; background: rgba(40,28,10,.9); }
       .pt-btn[disabled] { opacity: .28; cursor: default; }
       .pt-btn.hot { border-color: #f0c030; animation: ptpulse .9s steps(2) infinite; }
       @keyframes ptpulse { 50% { border-color: #ff7040; } }
-      .pt-score { position: absolute; top: 14px; right: 14px; background: rgba(14,10,8,.8); border: 2px solid #8a6a3a; box-shadow: 4px 4px 0 #000; padding: 8px 10px 6px; font-size: 9px; text-align: center; pointer-events: none; }
+      .pt-score { position: absolute; top: 14px; right: 14px; background: rgba(14,10,8,.8); border: 2px solid #8a6a3a; box-shadow: 4px 4px 0 #000; padding: 8px 10px 6px; font-size:13px; text-align: center; pointer-events: none; }
       .pt-score canvas { image-rendering: pixelated; display: block; margin-top: 4px; }
       .pt-score .lbl { display: flex; justify-content: space-around; color: #f0c030; }
       .pt-bubble { position: absolute; top: 9%; left: 50%; transform: translateX(-50%); max-width: min(560px, 70vw); background: #f4ecd4; color: #1a1008; border: 3px solid #1a1008; box-shadow: 4px 4px 0 #000; padding: 10px 14px; font-size: clamp(10px, 1.3vw, 13px); line-height: 1.7; text-align: center; opacity: 0; transition: opacity .15s; pointer-events: none; text-shadow: none; }
-      .pt-bubble .w { color: #8a2a10; font-size: 9px; display: block; margin-bottom: 3px; }
+      .pt-bubble .w { color: #8a2a10; font-size:13px; display: block; margin-bottom: 3px; }
       .pt-bubble:after { content: ''; position: absolute; left: 50%; bottom: -12px; border: 9px solid transparent; border-top-color: #1a1008; transform: translateX(-50%); }
       .pt-me { position: absolute; bottom: 33%; left: 50%; transform: translateX(-50%); background: rgba(10,16,30,.88); color: #d8ecff; border: 3px solid #6aa8e8; box-shadow: 4px 4px 0 #000; padding: 8px 14px; font-size: clamp(10px, 1.3vw, 13px); opacity: 0; transition: opacity .15s; pointer-events: none; white-space: nowrap; }
       .pt-banner { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: clamp(22px, 5vw, 56px); color: #f0c030; opacity: 0; pointer-events: none; text-shadow: 4px 4px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 0 0 18px rgba(255,160,40,.6); }
-      .pt-info { position: absolute; left: 16px; bottom: 16px; font-size: 9px; line-height: 2; pointer-events: none; max-width: 40vw; }
+      .pt-info { position: absolute; left: 16px; bottom: 16px; font-size:13px; line-height: 2; pointer-events: none; max-width: 40vw; }
       .pt-info b { color: #f0c030; font-weight: normal; }
-      .pt-senas { position: absolute; left: 16px; top: 34%; font-size: 9px; line-height: 2; background: rgba(14,10,8,.82); border: 2px solid #8a6a3a; box-shadow: 4px 4px 0 #000; padding: 8px 12px; pointer-events: none; opacity: 0; transition: opacity .3s; }
+      .pt-senas { position: absolute; left: 16px; top: 34%; font-size:13px; line-height: 2; background: rgba(14,10,8,.82); border: 2px solid #8a6a3a; box-shadow: 4px 4px 0 #000; padding: 8px 12px; pointer-events: none; opacity: 0; transition: opacity .3s; }
       .pt-senas b { color: #f0c030; font-weight: normal; }
       .pt-caption { position: absolute; bottom: 22%; left: 0; right: 0; text-align: center; font-size: clamp(11px, 1.6vw, 16px); color: #f8e0a0; opacity: 0; transition: opacity .2s; pointer-events: none; }
-      @media (max-width: 760px) { .pt-btn { min-width: 120px; font-size: 8px; padding: 6px 8px; } .pt-info { max-width: 60vw; } }
+      @media (max-width: 760px) { .pt-btn { min-width: 120px; font-size:12px; padding: 6px 8px; } .pt-info { max-width: 60vw; } }
       `;
       document.head.appendChild(s);
     }
