@@ -298,8 +298,8 @@ ChipaScenes.register('casa_gobierno', {
     const hides = HIDES.filter(h => !wantH || wantH.includes(h.key) || h.key === 'mostrador');
 
     // ============================================================ HUD
-    const hudBox = st.el('cs3d-hud t'); hudBox.style.cssText = 'top:16px;right:16px;text-align:right;font-size:10px;line-height:2.1';
-    const notesEl = st.el('cs3d-hud t'); notesEl.style.cssText = 'left:16px;bottom:16px;font-size:9px;line-height:1.9;max-width:44vw;background:rgba(10,8,6,.75);border:2px solid #6a5a40;padding:8px 10px;box-shadow:4px 4px 0 #000;display:none';
+    const hudBox = st.el('cs3d-hud t'); hudBox.style.cssText = 'top:16px;right:16px;text-align:right;font-size:15px;line-height:2.1';
+    const notesEl = st.el('cs3d-hud t'); notesEl.style.cssText = 'left:16px;bottom:16px;font-size:13px;line-height:1.9;max-width:44vw;background:rgba(10,8,6,.75);border:2px solid #6a5a40;padding:8px 10px;box-shadow:4px 4px 0 #000;display:none';
     const safeEl = st.el('cs3d-hud t'); safeEl.style.cssText = 'inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55)';
     let timeLeft = TIME, vistas = 0, phase = 'archivo', collected = [], safeState = null, finished = false, readPostit = false;
     const showNotes = () => {
@@ -378,7 +378,7 @@ ChipaScenes.register('casa_gobierno', {
     }
     function renderSafe() {
       const s = safeState;
-      safeEl.innerHTML = `<div style="background:#16181c;border:3px solid #c8a040;box-shadow:6px 6px 0 #000;padding:20px 26px;text-align:center;font-size:11px;line-height:2">
+      safeEl.innerHTML = `<div style="background:#16181c;border:3px solid #c8a040;box-shadow:6px 6px 0 #000;padding:20px 26px;text-align:center;font-size:16px;line-height:2">
         <div style="color:#f0c030">CAJA FUERTE DEL MINISTRO</div>
         <div style="display:flex;gap:18px;justify-content:center;margin:12px 0">${s.vals.map((v, i) => `<div style="width:64px;padding:8px 0;border:3px solid ${i === s.sel ? '#f0c030' : '#5a5a5a'};background:#0c0c0e;font-size:22px;color:${i === s.sel ? '#fff' : '#aaa'}">▲<br>${String(v).padStart(2, '0')}<br>▼</div>`).join('')}</div>
         <div>[← →] rueda · [↑ ↓] número · [ENTER] probar · [Q] cerrar</div><div style="color:#ff8060">Intentos: ${s.tries}</div></div>`;
@@ -499,7 +499,7 @@ ChipaScenes.register('casa_gobierno', {
       if (g.meter >= 1) { g.meter = 1; caught(g); }
     }
     const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
-    const sayEl = st.el('cs3d-hud t'); sayEl.style.cssText = 'font-size:9px;background:rgba(244,236,212,.95);color:#1a1008;text-shadow:none;border:2px solid #1a1008;padding:5px 8px;box-shadow:3px 3px 0 #000;transform:translate(-50%,-100%);white-space:nowrap;opacity:0;transition:opacity .2s';
+    const sayEl = st.el('cs3d-hud t'); sayEl.style.cssText = 'font-size:13px;background:rgba(244,236,212,.95);color:#1a1008;text-shadow:none;border:2px solid #1a1008;padding:5px 8px;box-shadow:3px 3px 0 #000;transform:translate(-50%,-100%);white-space:nowrap;opacity:0;transition:opacity .2s';
     let sayG = null, sayT = 0;
     function say3d(g, text) { sayG = g; sayT = 2.8; sayEl.textContent = `${g.d.name.replace('Ordenanza ', '')}: ${text}`; sayEl.style.opacity = 1; }
     const tmpV = new T.Vector3();

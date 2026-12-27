@@ -132,7 +132,7 @@
   CINE.album = (l, sel) => {
     let h = '', acto = '';
     for (const [i, f] of l.entries()) { if (f.acto !== acto) { h += (acto ? '</div>' : '') + `<div class="cn-acto">${esc(f.acto)}</div><div class="cn-grilla">`; acto = f.acto; }
-      h += `<div class="cn-fig ${f.estado}${i === sel ? ' on' : ''}" data-i="${i}"><canvas data-f="${i}" width="192" height="192"></canvas><em>${f.n}</em>${CINE.medalla(f.medalla)}<span>${f.estado === 'bloqueada' ? '?' : esc(f.titulo)}</span></div>`; }
+      h += `<div class="cn-fig ${f.estado}${i === sel ? ' on' : ''}" data-i="${i}"><canvas data-f="${i}" width="192" height="192"></canvas>${f.estado === 'bloqueada' ? '<strong>?</strong>' : ''}<em>${f.n}</em>${CINE.medalla(f.medalla)}<span>${f.estado === 'bloqueada' ? '?' : esc(f.titulo)}</span></div>`; }
     return h + '</div>';
   };
   const css = document.createElement('style'); css.textContent = `
@@ -144,7 +144,7 @@
   .cn-tit { position: absolute; left: 6vw; top: 50%; transform: translateY(-50%); opacity: 0; } .cn-tit.on { opacity: 1; animation: cnT 1s cubic-bezier(.2,.8,.2,1); } @keyframes cnT { from { opacity: 0; letter-spacing: .12em; } }
   .cn-tit small, .cn-tit i { display: block; font-style: normal; font-size: clamp(14px, 1.8vw, 24px); font-weight: 600; text-shadow: 0 2px 0 #000, 0 0 10px #000; } .cn-tit small { color: #30c0e8; }
   .cn-tit b { display: block; font-size: clamp(34px, 6.4vw, 92px); line-height: 1.02; color: #f0c030; -webkit-text-stroke: 8px #07060a; paint-order: stroke fill; margin: 4px 0 8px; max-width: 80vw; }
-  body.m-cine .hud, body.m-cine #minimap, body.m-cine #m-hud, body.m-cine #m-banner, body.m-cine #m-sub, body.m-cine #baresand, body.m-cine #credit, body.m-cine #bondi, body.m-cine #v-reloj { visibility: hidden !important; }
+  body.m-cine .hud, body.m-cine #minimap, body.m-cine #m-hud, body.m-cine #m-banner, body.m-cine #m-sub, body.m-cine #baresand, body.m-cine #credit, body.m-cine #bondi, body.m-cine #v-clock, body.m-cine #v-card, body.m-cine #v-job, body.m-cine #msg, body.m-cine .v-say { visibility: hidden !important; }
   .cn-med { display: inline-block; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff8 0 12%, transparent 30%), var(--m); border: 3px solid var(--b); box-shadow: 0 3px 0 rgba(0,0,0,.4), inset 0 0 0 4px var(--b); flex: none; }
   .cn-med.oro { --m: #f0b820; --b: #a86c08; } .cn-med.plata { --m: #c8d0d8; --b: #7a848e; } .cn-med.bronce { --m: #cc8248; --b: #7c4a22; }
   #m-diario { position: fixed; inset: 0; z-index: 65; display: flex; align-items: center; justify-content: center; background: rgba(7,6,10,.62); cursor: pointer; }
@@ -159,6 +159,7 @@
   .cn-nueva { margin-top: 8px; font: 700 15px 'Fredoka', system-ui, sans-serif; background: #221c14; color: #f0c030; padding: 6px 10px; } .cn-sigue { text-align: center; font: 600 12px system-ui, sans-serif; opacity: .65; margin-top: 8px; }
   #m-list { width: min(900px, calc(100vw - 24px)); } #m-list .m-li-wrap { max-height: min(62vh, 620px); }
   .cn-acto { font-size: 14px; font-weight: 700; color: var(--accent); margin: 8px 0 6px; } .cn-grilla { display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; }
+  .cn-fig strong { position: absolute; inset: 0 0 24px; display: flex; align-items: center; justify-content: center; font-size: 54px; color: rgba(255,255,255,.28); }
   .cn-fig { position: relative; background: #f4f0e0; border-radius: 9px; padding: 5px 5px 4px; color: #22303a; text-shadow: none; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.35); } .cn-fig canvas { width: 100%; aspect-ratio: 1.25; object-fit: cover; object-position: 50% 30%; display: block; border-radius: 6px; background: #2b4468; }
   .cn-fig span:last-child { display: block; font-size: 12.5px; font-weight: 700; line-height: 1.12; text-align: center; padding-top: 4px; min-height: 30px; } .cn-fig em { position: absolute; left: 0; top: 0; background: #1f7a4c; color: #fff; font-style: normal; font-size: 13px; font-weight: 700; border-radius: 9px 0 9px 0; padding: 2px 8px; }
   .cn-fig .cn-med { position: absolute; right: 7px; top: 7px; width: 28px; height: 28px; border-width: 2px; box-shadow: inset 0 0 0 2px var(--b); } .cn-fig.bloqueada { background: #a9bcb0; } .cn-fig.bloqueada canvas { filter: brightness(0) opacity(.55); background: none; }

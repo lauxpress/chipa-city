@@ -46,7 +46,7 @@ Con `#touch` al final de la URL se fuerzan en una compu (para probar).
 
 ## Misiones
 
-Diez misiones con historias de Corrientes, de dificultad creciente (guion completo en [docs/misiones.md](docs/misiones.md)).
+Veinte misiones en dos actos, de dificultad creciente, del remís de Ña Cata a la Ruta 12, Santa Ana y el río (guion completo en [docs/misiones.md](docs/misiones.md)).
 Los personajes con aro naranja (también marcados en el minimapa) dan misiones: acercate y apretá ENTER.
 
 | Tecla | Acción |

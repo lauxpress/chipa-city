@@ -7,6 +7,7 @@
 //   rio      perseguir una lancha y mantenerse pegado hasta que alguien salte
 //   corso    bailar con una comparsa y que el público responda
 //   golf     partido en el Golf Club (Chipa.golf, si está)
+//   viaje    elipsis: una toma y aparecés sobre la ruta, a `antes` metros del destino (para no manejar 10 km de campo)
 //   campana  tocar la campana a tiempo con el vaivén
 // Los objetivos son lat/lon o nombres de MISSION_PLACES / MAPDATA.poi, nunca px fijos: el mapa puede crecer.
 'use strict';
@@ -65,7 +66,7 @@
     return { k: camino(l.map(i => [G.nx[G.ea[i]], G.ny[G.ea[i]]]).concat([[G.nx[G.eb[l[l.length - 1]]], G.ny[G.eb[l[l.length - 1]]]]])), w: 34, pozos: [], obra: false };
   }
   C.missions.ruta12 = ruta12;
-  if (!(window.MAPDATA.poi || {}).ruta12_obra) { const r = ruta12(); if (r) { const p = r.k.en(120); window.MISSION_PLACES.ruta12_obra = C.px2ll(p.x, p.y); const q = r.k.en(r.k.l * 0.5); window.MISSION_PLACES.ruta12_medio = C.px2ll(q.x, q.y); } }
+  if (!(window.MAPDATA.poi || {}).ruta12_obra) { const r = ruta12(); if (r) { const p = r.k.en(120); window.MISSION_PLACES.ruta12_obra = C.px2ll(p.x, p.y); const q = r.k.en(r.k.l * 0.5); window.MISSION_PLACES.ruta12_medio = C.px2ll(q.x, q.y); const f = r.k.en(r.k.l - 40); window.MISSION_PLACES.ruta12_fin = C.px2ll(f.x, f.y); } }
 
   STEPS.ruta12 = (st, run) => {
     const R = ruta12(); if (!R) return Promise.resolve(); const { k, w } = R, largo = Math.min(k.l, st.largo || 26000), rnd = azar(1865 + run.fallos * 7), facil = Math.min(4, run.fallos);
@@ -252,6 +253,17 @@
     });
   };
   C.missions.porAgua = porAgua;
+
+  // ============================================================ VIAJE: corta camino entre dos lugares lejanos
+  STEPS.viaje = async (st, run) => {
+    const a = donde(st.desde), b = donde(st.at), e = C.nearestDriveEdge(a[0], a[1]), f = C.nearestDriveEdge(b[0], b[1]), l = M.routeEdges(e, G.ea[f]) || M.routeEdges(e, G.eb[f]), P = C.player; if (!l || !l.length || P.dead) return;
+    let falta = m2px(st.antes || 2500), i = l.length - 1; while (i > 0 && falta > G.elen[l[i]]) falta -= G.elen[l[i--]];
+    const [x, y] = C.lanePoint(l[i], clamp(G.elen[l[i]] - falta, 0, G.elen[l[i]]), 1), ang = Math.atan2(G.edy[l[i]], G.edx[l[i]]);
+    await CINE.tomas([{ x: b[0], y: b[1], zoom: 0.62, tilt: 58, giro: 20, secs: 4.6, a: { x: b[0], y: b[1], zoom: 0.8, giro: 0 }, text: st.text || 'Un rato después…' }]); if (M.activa !== run) return;
+    M.clearSpot(x, y, 60, P.car); let c = P.car && !P.car.fly && !P.car.agua ? P.car : null; if (P.car && !c) P.car = null; C.teleport(x, y);
+    if (!c) { c = autoMision(run, x, y, ang, { type: st.auto || 'sedan' }); P.car = c; c.mode = 'player'; }
+    Object.assign(c, { x, y, a: ang, vx: Math.cos(ang) * 60, vy: Math.sin(ang) * 60 }); P.x = x; P.y = y; if (c.hp < 70) c.hp = 70;
+  };
 
   // ============================================================ CORSO
   STEPS.corso = (st, run) => {

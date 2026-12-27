@@ -578,7 +578,7 @@ function boot() {
   function closeList() { list.open = false; show(ui.list, false); }
   function renderList() {
     list.sel = clamp(list.sel, 0, MISSIONS.length - 1);
-    const l = MISSIONS.map((m, i) => ({ n: m.n || i + 1, titulo: m.title, estado: statusOf(m), medalla: (progress.done[m.id] || {}).medalla || (isDone(m) ? 1 : 0), acto: usingFallback ? 'Misiones de prueba' : (m.n || 0) > 10 ? 'ACTO II · LA CAMPANA DE LAS SIETE CORRIENTES' : 'ACTO I · LO DE TODOS' }));
+    const l = MISSIONS.map((m, i) => ({ n: m.n || i + 1, titulo: m.title, estado: statusOf(m), medalla: (progress.done[m.id] || {}).medalla || (isDone(m) ? 1 : 0), acto: usingFallback ? 'Misiones de prueba' : (m.n || 0) > 10 ? 'ACTO II · LA CAMPANA DE LAS SIETE CORRIENTES' : 'ACTO I · EL ORO DE FRAY BENICIO' }));
     const m = MISSIONS[list.sel], st = statusOf(m), need = (m.unlock || []).filter(id => !progress.done[id]).map(id => (byId(id) || { title: id }).title), oros = l.filter(f => f.medalla === 3).length;
     ui.list.innerHTML = `<div class="m-plate-top"><span class="cs-seal"></span><span>Álbum de figuritas<b>MISIONES · ${MISSIONS.filter(isDone).length}/${MISSIONS.length} · DE ORO ${oros}</b></span></div>` +
       `<div class="m-li-wrap">${CINE.album ? CINE.album(l, list.sel) : ''}</div><div class="cn-det"><b>${esc(m.n)} · ${st === 'bloqueada' ? 'Figurita que falta' : esc(m.title)}</b><br>` +
@@ -630,6 +630,8 @@ function boot() {
     if (m.giver && m.giver.look) run.looks[m.giver.name] = m.giver.look;
     active = run;
     giverMarkers(false);
+    { const P = C.player, g = !from && !P.car && (g => g && d2(g.x, g.y, P.x, P.y) < 10 * 10)(givers.get(m.id)); // que no queden uno arriba del otro en la charla
+      if (g) for (let k = 0; k < 8; k++) { const a = Math.PI / 2 + k * Math.PI / 4, x = P.x + Math.cos(a) * 16, y = P.y + Math.sin(a) * 16; if (!C.solidPx(x, y)) { P.x = x; P.y = y; break; } } }
     if (from && from.pos) restoreCheckpoint(run, from);
     banner(`<small>${retry ? 'REINTENTO' : 'MISIÓN'}</small><br>${esc(m.title)}`, 2.6);
     C.sfx.blip(440, 0.12, 0.12); setTimeout(() => C.sfx.blip(660, 0.18, 0.12), 130);
@@ -1246,7 +1248,7 @@ function boot() {
   // chase: seguir (sin perderlo) o alcanzar y frenar a un vehículo
   STEPS.chase = (st, run) => {
     const tg = st.target || {}, kind = kindOf(tg.kind || 'sedan'), goal = st.goal || 'follow';
-    const from = resolveAt(tg.from, { x: C.player.x + 120, y: C.player.y }), to = resolveAt(tg.to, null);
+    const yo = C.player.car || C.player, from = resolveAt(tg.from, { x: yo.x + Math.cos(yo.a || 0) * 130, y: yo.y + Math.sin(yo.a || 0) * 130 }), to = resolveAt(tg.to, null);
     const spec = vehSpec(kind, { line: tg.line, ramal: tg.ramal, color: tg.color });
     const e0 = C.nearestDriveEdge(from[0], from[1]);
     if (e0 < 0) return Promise.resolve();

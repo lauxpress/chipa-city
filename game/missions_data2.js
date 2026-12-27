@@ -154,6 +154,7 @@ Object.assign(window.MISSION_CAST, { 'Ramona': LOOK.ramona, 'Comandante Baliza':
         { who: 'Ña Cata', text: '¡Pasamos! ¡Pasamos la 12! Bajá el vidrio, mitaí, que quiero gritar.' },
         { who: 'Chiquito Mbareté', text: '(por la radio) Linda maniobra, chofer. Lástima que el pueblo queda más adelante. Y nosotros en el medio.' },
       ] },
+      { type: 'viaje', desde: 'ruta12_fin', at: 'santa_ana', antes: 2600, text: 'Diez kilómetros de campo, dos mates lavados y media receta después…' },
       { type: 'acoso', at: 'santa_ana', n: 2, total: 5, aguante: 55, vmax: 205, who: 'Patota', nombre: 'PATOTA', destino: 'Santa Ana', r: 22, hint: 'LLEGÁ A SANTA ANA',
         frases: ['¡Dame el canasto!', '¡Tiene el badajo la vieja!', '¡No le tires chipá, que engancha!'], onFail: 'Se quedaron con el badajo a cinco minutos de Santa Ana.' },
       { type: 'cine', tomas: [{ at: 'santa_ana', zoom: 0.8, tilt: 56, giro: 30, secs: 5.5, a: { zoom: 1.15, giro: 5 }, titulo: 'Santa Ana', arriba: 'DE LOS GUÁCARAS', sub: 'Pueblo de siesta, talleres y secretos' }] },
@@ -327,7 +328,11 @@ Object.assign(window.MISSION_CAST, { 'Ramona': LOOK.ramona, 'Comandante Baliza':
         { who: 'Vos', text: 'Me acuerdo.' },
         { who: 'Ña Cata', text: 'Bueno. Hoy no hay más o menos. Se lleva la escritura al Chaco. Agarrá lo que quieras y traé ese papel.' },
       ] },
-      { type: 'chase', goal: 'follow', auto: 'sport', maxDist: 150, grace: 9, speed: 82, target: { kind: 'suv', name: 'El Ministro', color: '#1a1a22', from: 'casa_gobierno', to: chaco ? 'resistencia' : 'subida_puente' }, hint: 'NO LO PIERDAS: VA PARA EL PUENTE', onFail: 'Cruzó y te saludó desde la otra orilla. Con el papel en la mano.' },
+      { type: 'chase', goal: 'follow', auto: 'sport', maxDist: 150, grace: 9, speed: 82, target: { kind: 'suv', name: 'El Ministro', color: '#1a1a22', from: 'casa_gobierno', to: 'subida_puente' }, hint: 'NO LO PIERDAS: VA PARA EL PUENTE', onFail: 'Cruzó y te saludó desde la otra orilla. Con el papel en la mano.' },
+      ...(chaco ? [
+        { type: 'viaje', desde: 'subida_puente', at: 'resistencia', antes: 3000, auto: 'sport', text: 'Cruzó el puente, cruzó el Chaco y no puso un solo guiño.' },
+        { type: 'chase', goal: 'follow', maxDist: 150, grace: 9, speed: 96, target: { kind: 'suv', name: 'El Ministro', color: '#1a1a22', to: 'resistencia' }, hint: 'SEGUILO: YA SE VE LA ENTRADA A RESISTENCIA', onFail: 'Se perdió entre los camiones de Resistencia. Con el papel en la mano.' },
+      ] : []),
       { type: 'cine', tomas: [
         { at: chaco ? 'resistencia' : 'subida_puente', zoom: 1.5, tilt: 52, giro: 15, secs: 3.4, a: { zoom: 1.9 }, golpe: 1.3, text: chaco ? 'La entrada a Resistencia. Un cartel enorme. Y un Ministro que nunca aprendió a frenar.' : 'Un cartel enorme en la subida al puente. Y un Ministro que nunca aprendió a frenar.' } ] },
       { type: 'talk', lines: [
@@ -336,7 +341,8 @@ Object.assign(window.MISSION_CAST, { 'Ramona': LOOK.ramona, 'Comandante Baliza':
         { who: 'Ministro Sobreprecio', text: '...Tome. Tome el papel. Yo quería inaugurar algo. Aunque sea una vez. Lo que fuera.' },
         { who: 'Vos', text: 'Venga entonces. Va a ver una inauguración de verdad. De las que no llevan cartel.' },
       ] },
-      { type: 'goto', at: 'catedral', mode: 'any', r: 22, time: 420, hint: 'LLEVÁ LA ESCRITURA A LA CATEDRAL', onFail: 'Llegaste tarde y la ciudad se fue a dormir la siesta. La siesta no se negocia.' },
+      ...(chaco ? [{ type: 'viaje', desde: 'resistencia', at: 'catedral', antes: 1700, auto: 'sport', text: 'El puente otra vez, ahora con el sol de frente y la escritura en la guantera.' }] : []),
+      { type: 'goto', at: 'catedral', mode: 'any', r: 22, time: 170, hint: 'LLEVÁ LA ESCRITURA A LA CATEDRAL', onFail: 'Llegaste tarde y la ciudad se fue a dormir la siesta. La siesta no se negocia.' },
       { type: 'talk', lines: [
         { who: 'Profe Galarza', text: 'La firma coincide. La letra coincide. Joven, esto es lo de todos, por escrito.' },
         { who: 'Ramona', text: 'La colgamos con el badajo nuevo. Bueno, el viejo. Falta quien la toque.' },

@@ -704,7 +704,7 @@ ChipaScenes.register('tunel', {
 
     // ============================================================ HUD
     const hudBox = st.el('cs3d-hud t', null);
-    hudBox.style.cssText = 'top:16px;right:16px;text-align:right;font-size:10px;line-height:2';
+    hudBox.style.cssText = 'top:16px;right:16px;text-align:right;font-size:15px;line-height:2';
     const mapC = document.createElement('canvas'); mapC.width = N * 4; mapC.height = N * 4;
     const mapScale = Math.max(2, Math.floor(150 / (N * 4)) + 1);
     mapC.style.cssText = `width:${N * 4 * mapScale}px;height:${N * 4 * mapScale}px;image-rendering:pixelated;border:3px solid #000;outline:2px solid #6a5a40;background:rgba(8,6,4,.75);margin-top:8px;display:block;margin-left:auto`;

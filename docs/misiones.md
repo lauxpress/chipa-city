@@ -89,27 +89,42 @@ Cada pieza que se consigue se usa más adelante:
 
 ---
 
-## 4. Curva de dificultad
+## 4. Los dos actos y la curva
 
-| # | Título | Jugabilidad principal | Presión | Dificultad |
-|---|---|---|---|---|
-| 1 | Bautismo de remís | `taxi` (remís) | ninguna | 1 |
-| 2 | La 108 no espera | `route` colectivo | tiempo holgado, daño máx. 40% | 2 |
-| 3 | Promesa colorada | `collect` + escena `santuario` | 7 min, acertijo | 3 |
-| 4 | Bolsas del Ministerio | `route` basura + `choice` | 5:30, daño máx. 50% | 4 |
-| 5 | Colgados en tres barrios | escena `trabajo` + `cables` + `escape` | 7:30 para 6 postes, 1★ | 5 |
-| 6 | Truco en el Patagonia | `goto` contra reloj + escena `patagonia` + `chase` follow | 3:20 para llegar, truco nivel 5-7, seguimiento 3 min | 6 |
-| 7 | Expediente 1865 | escena `casa_gobierno` (sigilo + puzzle) + `escape` | 5 min adentro, 2★ | 7 |
-| 8 | La Copa Sobreprecio | `futbol` + `chase` catch | rival sucio y árbitro comprado, 2:30 para alcanzar | 8 |
-| 9 | Donde la cruz no ardió | `goto` contra reloj + escena `tunel` + `escape` | 1:30 para llegar, dungeon nivel 6-7, 3★ | 9 |
-| 10 | Lo de todos | `goto` + `chase` catch + escena `higuera` + `escape` | 2:10, 2:00, 6 min bajo tierra, 3★ | 10 |
+**Acto I, "El oro de Fray Benicio" (1 a 10, `missions_data.js`).** **Acto II, "La campana de las Siete Corrientes" (11 a 20,
+`missions_data2.js`).** Son 20 misiones de historia; las 5 que se encuentran (`secretas.js`) van aparte. El cofre de la 10 tenía
+doble fondo: un badajo. La campana cuenta de quién es la costa, y el Ministro (ahora Asesor de Emergencia Vial) la quiere lejos.
 
-Reglas de la curva: cada misión agrega **una** cosa nueva (tiempo, daño, policía, sigilo, combinación de pasos) y no
-repite el mismo plato principal. La policía aparece recién en la 5 con una estrella y sube de a una: 1, 2, 3, 4.
+| # | Título | Jugabilidad principal | Lo nuevo |
+|---|---|---|---|
+| 1 | Bautismo de remís | `taxi`, `acoso` suave | el auto negro que te sigue |
+| 2 | La 108 no espera | `route` colectivo, `acoso` | los de Chiquito contra un colectivo |
+| 3 | Promesa colorada | `collect`, `chase` catch, escena `santuario` | se roban la imagen del Gauchito |
+| 4 | Bolsas del Ministerio | `route` basura, `choice`, `acoso` | el camión de basura como paragolpes |
+| 5 | Colgados en tres barrios | escena `trabajo`, `cables`, `romper`, `escape` 2★ | tirar el cartel LED |
+| 6 | Truco en el Patagonia | escena `patagonia`, `chase` follow | medalla por ganar limpio |
+| 7 | Expediente 1865 | escena `casa_gobierno`, `escape` 3★ | de noche |
+| 8 | La Copa Sobreprecio | `futbol`, `chase` catch | medalla por ganar por 2 |
+| 9 | Donde la cruz no ardió | escena `tunel`, `escape` 3★ | de noche |
+| 10 | Lo de todos | `romper`, `chase` catch, escena `higuera`, `escape` 4★ | tirar el cerco al amanecer |
+| 11 | Doble fondo | `chase` catch a una moto, `acoso` | se roban el badajo |
+| 12 | Sonría, licenciado | `foto`, `escape` 2★ | tres fotos sin que te vean |
+| 13 | Próximamente | `romper` con camión, `acoso` | cinco carteles rellenos de billetes |
+| 14 | La 12 | `ruta12`, `viaje`, `acoso` | la mano sin terminar de la Ruta 12, con carga frágil |
+| 15 | La voz de Santa Ana | `collect` a pie, escena `campanario`, `acoso` | la melodía de las campanas |
+| 16 | Hoyo 18 | `golf`, `chase` follow | tres hoyos contra Ñoquetti |
+| 17 | Carga aérea | `vuelo` | aros a distinta altura y paracaídas |
+| 18 | Río revuelto | `rio` | pegarse a un crucero en lancha |
+| 19 | El último corso | `corso`, `escape` 4★ | bailar para tapar la fuga |
+| 20 | Sapucay | `chase` follow, `viaje` a Resistencia, `campana` | siete toques; el final cambia según las flags |
+
+Al cumplir, El Chamigo saca su tapa y se reparten tres metas: sin fallar, en menos de `par` y la `extra` de cada misión (oro, plata, bronce).
 
 ---
 
 ## 5. Las misiones
+
+Las fichas de abajo son el guion original de las 1 a 10. Lo que se sumó después está en la tabla de arriba, y los diálogos vigentes, en los datos.
 
 ### Misión 1 · Bautismo de remís (dificultad 1, tutorial)
 
@@ -294,9 +309,9 @@ La casa del jugador (Guido Spano y Vélez Sarsfield) **no se usa** en ninguna mi
 
 Lo que el guion asume y no está explícito en la tabla de EQUIPO.md:
 
-1. **Índices base 0.** `choice.options[].goto`, `cond.then` y `cond.else` son índices dentro de `steps`, empezando en 0.
-2. **Salto incondicional.** Para cerrar una rama uso `cond` con `then === else` (por ejemplo, misión 4, paso 7). Si el
-   motor prefiere, se puede agregar un paso `{type: 'jump', to}`; con el truco actual no hace falta.
+1. **Saltos por nombre.** `choice.options[].goto`, `cond.then`, `cond.else` y `jump.to` llevan el `label` de un paso. `fin` y
+   `fallo` están reservados (terminar y fallar).
+2. **Salto incondicional.** `{type: 'jump', to: 'label'}` cierra una rama.
 3. **Flags globales y persistentes.** `honesto` (misión 4) se lee en la 10; `tabaco_pombero` (misión 3) se lee en la 9;
    `truco_limpio` (misión 6) queda guardada para futuras misiones. Tienen que sobrevivir entre misiones (y al guardado si
    lo hay). Una flag nunca seteada vale `false`.
@@ -307,8 +322,7 @@ Lo que el guion asume y no está explícito en la tabla de EQUIPO.md:
 7. **`time` en `collect`, `route`, `goto`, `chase` y `cables`**: el campo común de la tabla.
 8. **`talk` con varias voces:** `window.MISSION_CAST` mapea `who` → `look` para dibujar el retrato de cada hablante.
    `who: 'Vos'` es el jugador.
-9. **Pasajeros del colectivo (opcional):** en la misión 2 los comentarios de pasajeros están en un `talk` posterior. Si el
-   motor agrega `say` por parada (`stops[].say`), se pueden mover ahí para que suenen durante el viaje.
+9. **Pasajeros del colectivo:** lo que dicen durante el viaje va en `stops[].say` (`{who, text}`).
 10. **Escenas y fútbol:** todo lo que necesitan está en `opts` (`dificultad` 1-10, `intro`, `objetivo`, textos de ganar y
     perder, NPCs, puzzles con solución). Si una escena devuelve `ok: false`, la misión falla con el `onFail` o el
     `textoPierde` de la escena, y se puede reintentar desde ese paso (recomendado para 7, 9 y 10, que son largas).
