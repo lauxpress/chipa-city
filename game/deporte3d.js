@@ -32,7 +32,10 @@
             if (noche < 0.5) { c += s * (pow(so, 900.0) * 6.0 + pow(so, 24.0) * 0.28 + pow(so, 5.0) * 0.10); }
             else { vec2 g = floor(vec2(atan(q.z, q.x) * 160.0, q.y * 190.0)); float e = h(g); c += step(0.9965, e) * vec3(0.9, 0.95, 1.1) * h(g + 3.0) * smoothstep(0.03, 0.3, y); }
             if (q.y > 0.015) { vec2 w = q.xz / (q.y + 0.12) * 1.5 + vec2(t * 0.006, 0.0); float k = smoothstep(0.5, 0.78, fb(w)); float l = smoothstep(0.42, 0.75, fb(w + d.xz * 0.22)); c = mix(c, mix(n * 1.05, n * 0.72, l), k * 0.85 * smoothstep(0.015, 0.16, q.y)); }
-            gl_FragColor = vec4(c, 1.0); }` })); dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
+            gl_FragColor = vec4(c, 1.0);
+            #include <tonemapping_fragment>
+            #include <encodings_fragment>
+          }` })); dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
       const hemi = new T.HemisphereLight(C3(H.cielo), C3(H.piso), H.hi); scene.add(hemi);
       const sol = new T.DirectionalLight(C3(H.sol), H.si); sol.castShadow = true; sol.shadow.mapSize.set(mapa, mapa); const sc = sol.shadow.camera; sc.left = sc.bottom = -sombra; sc.right = sc.top = sombra; sc.near = 1; sc.far = 260; sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.03; scene.add(sol, sol.target);
       if (niebla) scene.fog = new T.Fog(C3(H.nie), niebla[0], niebla[1]);
