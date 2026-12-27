@@ -17,8 +17,11 @@ PUNTOS = {"Puerto": (1492, 1372), "Cementerio": tuple(D["poi"]["cementerio"]), "
           "Cremonte": (4424, 2700), "Ruta 12 Sur": (3905, 2940), "Ruta 5": (6290, 2570), "Maipú Sur": (2340, 2930), "Paysandú Sur": (2085, 2938),
           "Quintana": (3350, 2900), "Perichón": (5400, 600), "Molina Punta": (3992, 568)}
 
+for k, (x, y) in PUNTOS.items():   # medidos con despl = [0, 909]
+    if k not in ("Cementerio", "Aeropuerto"):
+        PUNTOS[k] = (x + D["despl"][0], y + D["despl"][1] - 909)
 
-net = R.Net(XY, E, D["names"])
+net = R.Net(XY, E, D["names"], xmin=D["despl"][0], xmax=D["despl"][0] + 6600)   # ni el Chaco ni Santa Ana
 
 
 def traza(streets):

@@ -33,6 +33,7 @@
     { id: 'casa_gobierno', name: 'Casa de Gobierno', view: 'tercera persona' },
     { id: 'trabajo', name: 'La oficina', view: 'tercera persona' },
     { id: 'santuario', name: 'El Gauchito', view: 'tercera persona' },
+    { id: 'campanario', name: 'El campanario de Santa Ana', view: 'tercera persona' },
     // secretas (se encuentran recorriendo la ciudad, ver secretas.js)
     { id: 'carcel', name: 'La fuga de La Unidad', view: 'tercera persona' },
     { id: 'pesca', name: 'El dorado', view: 'desde la costa' },
@@ -290,7 +291,7 @@
   const POST_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const POST_FS = `
     precision highp float;
-    uniform sampler2D tDiffuse; uniform vec2 res; uniform float time, fade, levels, vig, aber, grain, exposure, bloom, bloomThr, sat;
+    uniform sampler2D tDiffuse; uniform vec2 res; uniform float time, fade, levels, vig, aber, grain, exposure, bloom, bloomThr, sat, esc;
     uniform vec3 flash; uniform float flashA; uniform vec3 lift, gain; uniform vec2 shake;
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -306,11 +307,11 @@
     vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
     vec3 bright(vec2 uv){ vec3 c = texture2D(tDiffuse, uv).rgb; return max(c - bloomThr, 0.0); }
     void main(){
-      vec2 px = 1.0 / res;
+      vec2 px = 1.0 / res, bp = px * esc;
       vec2 uv = vUv + shake * px;
       vec2 d = vUv - 0.5;
       float r2 = dot(d, d);
-      vec2 off = floor(d * aber * r2 * 4.0 + 0.5) * px;
+      vec2 off = floor(d * aber * r2 * 4.0 + 0.5) * px * (esc > 1.0 ? 1.5 : 1.0);
       vec3 c;
       c.r = texture2D(tDiffuse, uv + off).r;
       c.g = texture2D(tDiffuse, uv).g;
@@ -320,7 +321,7 @@
       for (int i = 0; i < 8; i++) {
         float a = float(i) * 0.785398 + 0.39;
         vec2 o = vec2(cos(a), sin(a));
-        b += bright(uv + o * px * 2.0) * 0.6 + bright(uv + o * px * 5.0) * 0.35 + bright(uv + o * px * 10.0) * 0.2;
+        b += bright(uv + o * bp * 2.0) * 0.6 + bright(uv + o * bp * 5.0) * 0.35 + bright(uv + o * bp * 10.0) * 0.2;
       }
       c += b * bloom / 8.0;
       c *= exposure;
@@ -341,7 +342,7 @@
   // partículas: polvo (0), luciérnagas (1), brasas que suben (2), lluvia de polvo/derrumbe (3)
   const PART_VS = `
     attribute vec4 aSeed;
-    uniform float uTime, uSize, uMode, uSpeed, uPixel, uFar; uniform vec3 uCenter, uBox;
+    uniform float uTime, uSize, uMode, uSpeed, uPixel, uFar, uEsc; uniform vec3 uCenter, uBox;
     varying float vA;
     void main(){
       vec3 p = position;
@@ -364,7 +365,7 @@
       }
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
       vA *= smoothstep(uFar, uFar * 0.4, -mv.z) * smoothstep(0.05, 0.4, -mv.z);
-      gl_PointSize = clamp(uSize * uPixel / -mv.z, 1.0, 3.0);
+      gl_PointSize = clamp(uSize * uPixel / -mv.z, uEsc, 3.0 * uEsc);
       gl_Position = projectionMatrix * mv;
     }`;
   const PART_FS = `
@@ -492,11 +493,17 @@
     return A;
   }
 
+  // calidad gráfica elegida en el menú
+  function calidad() { try { return (JSON.parse(localStorage.getItem('chipacity.opciones.v1') || '{}') || {}).calidad || (window.matchMedia && matchMedia('(pointer: coarse)').matches ? 'media' : 'alta'); } catch (e) { return 'alta'; } }
+
   // ================================================================== Stage: una escena abierta
   function createStage(def, opts, resolve) {
     injectCSS();
     const st = { opts, def, t: 0, dt: 0, done: false, paused: false, busy: 0, keys: {}, hits: {}, flickers: [], disposables: [], updaters: [] };
-    const root = document.createElement('div'); root.className = 'cs3d-root' + (def.smooth ? ' cs3d-smooth' : ''); document.body.appendChild(root);
+    // las escenas de siempre conservan sus texturas de píxel, pero se dibujan en alta. Cuántas líneas: según la calidad elegida en el menú
+    const hd = !def.smooth, media = calidad() !== 'alta';
+    let lineas = { alta: 1080, media: 720, baja: 432 }[calidad()] || 1080;
+    const root = document.createElement('div'); root.className = 'cs3d-root cs3d-smooth'; document.body.appendChild(root);
     const canvas = document.createElement('canvas'); canvas.className = 'cs3d-gl'; root.appendChild(canvas);
     const el = (cls, parent, html) => { const e = document.createElement('div'); e.className = cls; if (html !== undefined) e.innerHTML = html; (parent || root).appendChild(e); return e; };
     st.root = root; st.el = el;
@@ -509,9 +516,9 @@
     const scene = new T.Scene(); st.scene = scene;
     const camera = new T.PerspectiveCamera(def.fov || 60, 16 / 9, 0.05, 200); st.camera = camera; scene.add(camera);
     const isGL2 = renderer.capabilities.isWebGL2;
-    const rt = new T.WebGLRenderTarget(4, 4, { minFilter: def.smooth ? T.LinearFilter : T.NearestFilter, magFilter: def.smooth ? T.LinearFilter : T.NearestFilter, type: isGL2 ? T.HalfFloatType : T.UnsignedByteType, depthBuffer: true, samples: def.smooth && isGL2 ? 4 : 0 });
+    const rt = new T.WebGLRenderTarget(4, 4, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, type: isGL2 ? T.HalfFloatType : T.UnsignedByteType, depthBuffer: true, samples: isGL2 && !(hd && media) ? 4 : 0 });
     const post = {
-      tDiffuse: { value: rt.texture }, res: { value: new T.Vector2(4, 4) }, time: { value: 0 }, fade: { value: 1 }, levels: { value: 24 }, vig: { value: 0.75 },
+      tDiffuse: { value: rt.texture }, res: { value: new T.Vector2(4, 4) }, time: { value: 0 }, fade: { value: 1 }, levels: { value: 24 }, esc: { value: 1 }, vig: { value: 0.75 },
       aber: { value: 2.0 }, grain: { value: 0.035 }, exposure: { value: 1.0 }, bloom: { value: 0.9 }, bloomThr: { value: 0.75 }, sat: { value: 1.05 },
       flash: { value: new T.Color(1, 1, 1) }, flashA: { value: 0 }, lift: { value: new T.Color(0.02, 0.01, 0.03) }, gain: { value: new T.Color(1, 0.98, 0.94) }, shake: { value: new T.Vector2() },
     };
@@ -524,7 +531,7 @@
     st.partMats = [];
     function resize() {
       const vw = window.innerWidth, vh = window.innerHeight;
-      const s = def.smooth ? Math.max(1, vh / 1080) / Math.min(1.5, window.devicePixelRatio || 1) : st.pixelScale || Math.max(2, Math.round(vh / (def.lowH || 300)));
+      const s = def.smooth ? Math.max(1, vh / 1080) / Math.min(1.5, window.devicePixelRatio || 1) : st.pixelScale || Math.max(1 / Math.min(2, window.devicePixelRatio || 1), vh / lineas);
       W = Math.max(64, Math.floor(vw / s)); H = Math.max(48, Math.floor(vh / s));
       renderer.setSize(W, H, false);
       canvas.style.width = W * s + 'px'; canvas.style.height = H * s + 'px';
@@ -532,7 +539,8 @@
       rt.setSize(W, H); post.res.value.set(W, H);
       camera.aspect = W / H; camera.updateProjectionMatrix();
       const pxu = H / (2 * Math.tan(camera.fov * Math.PI / 360));
-      for (const m of st.partMats) m.uniforms.uPixel.value = pxu;
+      post.esc.value = hd ? Math.max(1, H / 300) : 1;
+      for (const m of st.partMats) { m.uniforms.uPixel.value = pxu; m.uniforms.uEsc.value = post.esc.value; }
       st.W = W; st.H = H; st.scale = s;
       if (st.onResize) st.onResize();
     }
@@ -662,7 +670,7 @@
       const MODES = { dust: 0, fireflies: 1, embers: 2, fall: 3 };
       const m = new T.ShaderMaterial({
         uniforms: { uTime: { value: 0 }, uSize: { value: o.size || 0.03 }, uMode: { value: MODES[o.mode || 'dust'] }, uSpeed: { value: o.speed || 1 },
-          uPixel: { value: 300 }, uFar: { value: o.far || 14 }, uCenter: { value: new T.Vector3(...c) }, uBox: { value: new T.Vector3(...box) },
+          uPixel: { value: 300 }, uEsc: { value: post.esc.value }, uFar: { value: o.far || 14 }, uCenter: { value: new T.Vector3(...c) }, uBox: { value: new T.Vector3(...box) },
           uColor: { value: U.C(o.color || 0xffe0b0).multiplyScalar(o.bright || 1) }, uOpacity: { value: o.opacity === undefined ? 1 : o.opacity } },
         vertexShader: PART_VS, fragmentShader: PART_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       });
@@ -796,7 +804,7 @@
       const r = Object.assign({ ok: false }, result);
       cleanup(); resolve(r);
     };
-    let raf = 0, last = performance.now(), fpsAcc = 0, fpsN = 0;
+    let raf = 0, last = performance.now(), fpsAcc = 0, fpsN = 0, lentos = 0;
     function cleanup() {
       cancelAnimationFrame(raf); clearTimeout(rafTO); st._closed = true;
       window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onKey, true); window.removeEventListener('blur', onBlur);
@@ -830,7 +838,9 @@
       schedule();
       const rdt = Math.min(0.05, (now - last) / 1000); last = now;
       fpsAcc += (now - (st._lastNow || now)); fpsN++; st._lastNow = now;
-      if (fpsAcc > 500) { st.fps = Math.round(fpsN * 1000 / fpsAcc); fpsAcc = 0; fpsN = 0; hud.fps.textContent = window.__scenesShowFps ? st.fps + ' fps ' + W + 'x' + H : ''; window.__scenesFps = st.fps; }
+      if (fpsAcc > 500) { st.fps = Math.round(fpsN * 1000 / fpsAcc); fpsAcc = 0; fpsN = 0; hud.fps.textContent = window.__scenesShowFps ? st.fps + ' fps ' + W + 'x' + H : ''; window.__scenesFps = st.fps;
+        // si la máquina no llega, baja la resolución de a poco (nunca menos que la de antes)
+        if (hd && st.t > 2 && !document.hidden) { lentos = st.fps < 28 ? lentos + 1 : 0; if (lentos > 3 && lineas > 300) { lentos = 0; lineas = Math.max(300, Math.round(Math.min(lineas, H) * 0.72)); resize(); } } }
       if (tick(rdt)) draw();
     }
     // depuración: avanzar n pasos y dibujar (sirve con la pestaña en segundo plano)
@@ -882,7 +892,7 @@
       console.error('escena', def.id, e);
       cleanup(); resolve({ ok: false, data: { error: String(e) } }); return st;
     }
-    if (def.smooth) { post.levels.value = 256; post.grain.value = 0.012; post.aber.value = 0; }
+    if (def.smooth) { post.levels.value = 256; post.grain.value = 0.012; post.aber.value = 0; } else { post.levels.value = Math.max(96, post.levels.value * 4); post.grain.value = 0.02; }
     resize();
     st.fadeTo(0, 1.0);
     schedule();

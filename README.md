@@ -4,7 +4,7 @@
 
 _(carpeta del proyecto: taragui-turbo)_
 
-Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente General Belgrano y la Costanera hasta el aeropuerto, el corsódromo y Santa Ana de los Guácaras), visto desde arriba con la cámara inclinada y sin pixelado. Tiene autos, tráfico, peatones, armas, misiones y una ciudad que vive sola: el reloj, la siesta y la noche. Corre en el navegador, sin instalar nada.
+Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente General Belgrano y la Costanera hasta el aeropuerto, el corsódromo y Santa Ana de los Guácaras, y del Riachuelo hasta la entrada de Resistencia), visto desde arriba con la cámara inclinada y sin pixelado. Tiene autos, tráfico, peatones, armas, misiones y una ciudad que vive sola: el reloj, la siesta y la noche. Corre en el navegador, sin instalar nada.
 
 ## Jugar
 
@@ -25,9 +25,9 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | Arriba del colectivo | ENTER toca el timbre (bajás en la próxima parada, o ahí mismo si está frenado); ESPACIO adelanta el viaje |
 | ENTER (a pie, junto a una vendedora) | comprar chipá ($50, cura) |
 | G | cuaderno de la ciudad |
-| En un avión | ↑ acelera, ↓ frena, ← → dobla, ESPACIO sube, SHIFT baja; ENTER en el aire salta en paracaídas |
+| En un avión | ↑ acelera, ↓ frena, ← → dobla, ESPACIO sube, SHIFT baja; ENTER en el aire salta en paracaídas. El avión de línea pasa las nubes; la avioneta no |
 | En el corsódromo | de noche, ENTER junto a una comparsa para bailar (flechas al ritmo); de día, ENTER en el portal adelanta el reloj |
-| M | mapa del centro; otra vez M, el mapa entero hasta Santa Ana |
+| M | mapa del centro; otra vez M, el mapa entero, de Resistencia a Santa Ana |
 | N | sonido on/off |
 | Shift | correr |
 | Arrastrar con el mouse, o X / C | girar la cámara; arrastrando para arriba o para abajo se inclina |
@@ -39,6 +39,9 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 
 **Con quién jugás:** en el menú (ESC), *Personaje* deja elegir entre diez. Cambia el aspecto, no las reglas, y queda guardado.
 
+**Calidad gráfica:** en el menú (ESC), *Opciones* → *Calidad gráfica*: Ultra, Alta (la normal en compu), Media (la normal en celular) o Baja.
+Si el juego viene lento, baja solo la resolución.
+
 **En el celular:** aparecen un joystick (apoyá el pulgar en la mitad izquierda) y botones a la derecha que cambian según
 dónde estés (ciudad, escena 3D o fútbol). El botón 🎮 los prende y apaga; la primera vez que los prendés pasa a pantalla
 completa. Arrastrando un dedo fuera del joystick se gira e inclina la cámara, y la brújula del minimapa la vuelve a la vista normal.
@@ -46,7 +49,7 @@ Con `#touch` al final de la URL se fuerzan en una compu (para probar).
 
 ## Misiones
 
-Diez misiones con historias de Corrientes, de dificultad creciente (guion completo en [docs/misiones.md](docs/misiones.md)).
+Veinte misiones en dos actos, de dificultad creciente, del remís de Ña Cata a la Ruta 12, Santa Ana y el río (guion completo en [docs/misiones.md](docs/misiones.md)).
 Los personajes con aro naranja (también marcados en el minimapa) dan misiones: acercate y apretá ENTER.
 
 | Tecla | Acción |
@@ -123,6 +126,17 @@ Aunque no hagas misiones, la ciudad sigue funcionando:
 - **Changas:** con T arriba de un auto hacés de remís (llevá al pasajero antes de que se impaciente). Arriba de una moto hacés el reparto de chipá: cinco pedidos.
 - **Cuaderno (G):** muestra los lugares descubiertos, los chipás de oro, las changas hechas y lo ganado.
 
+### Canchas y golf
+
+Todas las canchas del mapa se juegan: parate adentro y apretá ENTER, o entrá desde el menú. La **Copa de los Barrios** cuenta en cuántas
+ganaste y da premios a las 3, 8, 15, 30, 50 y 100. Los deportes son en 3D:
+
+- **Fútbol** (`futbol.js` tiene el partido y `futbol3d.js`, la vista; con `opts.vista: '2d'` o sin WebGL se ve como antes).
+- **Básquet**, tres contra tres a un aro: ESPACIO se mantiene y se suelta arriba del salto, E pasa o roba, Q amaga o cambia de jugador.
+- **Tenis** y **pádel** (en pareja y con paredes): ESPACIO pega, E globo, Q dejada. El saque son dos toques.
+- **Golf Club Corrientes**, camino a Santa Ana: 18 hoyos, par 72, con los pares y largos de la tarjeta publicada. El recorrido es diseño propio.
+  ← → apuntan, ↑ ↓ cambian el palo y ESPACIO se aprieta tres veces: arranca, fuerza y puntería. V es la vista aérea y E el efecto.
+
 ## Música
 
 Arriba de cualquier auto suena la radio (`game/radio.js`), con cuatro temas originales de aire correntino: dos chamamés,
@@ -153,13 +167,23 @@ satelitales (Global ML Building Footprints). Lo que queda dentro de cada manzana
 alguna pileta). Los techos se dibujan con la forma real de cada edificio: chapa, teja, losa o membrana, con tanques de
 agua, aires acondicionados y sombras según una altura estimada (más pisos cerca del centro).
 
-El juego cubre 22,7 × 6,6 km. El área, la escala (1 tile = 2,25 m = 12 px) y la proyección están en `tools/zona.py`.
+El juego cubre 32,9 × 15,4 km: toda la ciudad de Corrientes, Santa Ana y la Ruta 16 hasta la rotonda de Avellaneda y Sabín. De
+Resistencia va solo la franja de la ruta; lo demás de ese lado es monte. El área, la escala (1 tile = 2,25 m = 12 px) y la proyección están en `tools/zona.py`.
 `fetch_osm.py`, `fetch_buildings.py` y `fetch_osm_extra.py` siguen bajando solo el centro (el mapa original); lo demás sale de
 `fetch_overture.py`, que junta OpenStreetMap, Microsoft y Google Open Buildings. Los lugares dibujados a mano sobre el centro
-usan las coordenadas del mapa original más `DESPL` (`MAPDATA.despl` en el juego).
+usan las coordenadas del mapa original más `DESPL` (`MAPDATA.despl` en el juego). Las medidas con `despl = [0, 909]` se corren con
+`N(x, y) = [x + despl[0], y + despl[1] - 909]`; nunca escribir tiles fijos sin eso. Después de `build_map.py` hay que correr
+`python tools/make_recorridos.py` (los colectivos). El piso va en páginas de 64 × 64 tiles y viene comprimido por filas (`pack_tiles`).
+
+`game/ruta12.js` arma la calzada en obra de la Ruta 12 (`MAPDATA.obra12`, `window.RUTA12`): pozos que golpean al auto, máquinas y carteles.
+`game/resistencia.js`, la rotonda de entrada con el cartel "Próximamente".
 
 El aeropuerto y el corsódromo salen de los mismos datos: `game/zonas.js` arma pista, plataforma, tribunas y portales;
 `game/avion.js` hace volar los aviones (son autos con `c.fly`) y `game/corsos.js` mueve el desfile y el juego de ritmo.
+
+Cada avión tiene su techo en `AVION.TIPO` (px, 4 px = 1 m): la avioneta llega a 125 m y el de línea a 1000 m. Al pasar los 145 m
+(`ALTURA.CAMBIO`) `game/altura.js` cambia la ciudad 3D por un piso plano dibujado de lejos y le pone nubes encima; el cruce de la
+nube tapa el cambio. Si se salta de más de 105 m hay caída libre hasta que se abre el paracaídas.
 
 Las avenidas de varias calzadas (3 de Abril, Ferré, Centenario, Costanera) no se arman con tiles: cada calzada es una franja de
 ancho parejo alrededor de su eje y el cantero es lo que queda en el medio (`MAPDATA.canteros`, `ave`). Las medias sombras de los
@@ -256,6 +280,9 @@ arrimarse a la costa. Otras salen solas de los muelles, dan una vuelta por el r�
 - `game/render3d.js`: motor 3D (edificios, fachadas, sprites).
 - `game/centro.js`: la Peatonal Junín (piso, locales con nombres inventados y mobiliario), el Poder Judicial y el Museo de Arte Contemporáneo.
 - `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`, `game/plazas_centro.js`, `game/vera-italia-mitre.js`, `game/entradas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano, las plazas, el Parque Mitre y la bajada del puente con la Rotonda Poncho Verde.
+- `game/canchas_data.js` (lo genera `tools/make_canchas.py` con los datos de Overture) y `game/canchas.js`: todas las canchas, pintadas y para jugar, y la Copa de los Barrios.
+- `game/golf.js` (los 18 hoyos: suelo, alturas y árboles, y cómo se ven en la ciudad) y `game/scenes/golf.js` (el juego).
+- `game/deporte3d.js`: lo que comparten los deportes en 3D (cielo, atletas, público, árboles). `game/raquetas.js` (tenis y pádel), `game/basquet3d.js`, `game/futbol3d.js`.
 - `game/distrito.js`: el boulevard detrás del Marriott, su estacionamiento y las canchitas de Costa Sur (el partido está en `game/futbol.js`, opción `canchita`).
 - `game/policia.js`: delitos, testigos, estrellas, unidades por nivel, controles y helicóptero.
 - `game/vehiculos_policia.js`: modelos de la moto, camioneta, interceptor, furgón, camioneta de Gendarmería, blindado y helicóptero.

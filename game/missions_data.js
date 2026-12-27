@@ -2,8 +2,9 @@
 //
 // Este archivo es SOLO datos: lo escribe el guionista y lo interpreta game/missions.js.
 // Convenciones que asume (detalladas en docs/misiones.md, sección "Notas para el motor"):
-//  - Los índices de paso (choice.options[].goto, cond.then, cond.else) son base 0 dentro de `steps`.
-//  - Un `cond` con then === else funciona como salto incondicional (lo usamos para cerrar ramas).
+//  - Los saltos (choice.options[].goto, cond.then, cond.else, jump.to) van al `label` de un paso, no a un número:
+//    así se puede sumar un paso sin correr los demás.
+//  - `par` (segundos), `extra` {t, f(run)} y `diario` {titulo, bajada} arman las medallas y la tapa de El Chamigo al cumplir.
 //  - Las flags (`set`) son GLOBALES y persisten entre misiones (la 10 lee 'honesto' de la 4, la 9 lee
 //    'tabaco_pombero' de la 3). Una flag nunca seteada vale false.
 //  - `at` puede ser [lat, lon] o un nombre de MISSION_PLACES. Los vehículos aparecen en la calle más cercana.
@@ -78,6 +79,7 @@ window.MISSION_CAST = {
   'Don Eulogio': LOOK.eulogio, 'Ministro Sobreprecio': LOOK.ministro,
 };
 
+// ACTO I: el oro de Fray Benicio (1 a 10). El ACTO II sigue en missions_data2.js
 window.MISSIONS = [
   // ───────────────────────────────────────────────────────────────────────────────────────────────
   // 1 · TUTORIAL: remís corto, sin policía, sin tiempo
@@ -89,7 +91,14 @@ window.MISSIONS = [
     giver: { name: 'Ña Cata', at: [-27.46343, -58.83963], look: LOOK.cata },
     unlock: [],
     reward: { money: 500 },
+    par: 260,
+    extra: { t: 'NI UN RAYÓN', f: r => r.stats.dano < 12 },
+    diario: { titulo: 'VUELVE EL REMÍS DE ÑA CATA: CHOFER NUEVO, MISMO OLOR A CHIPÁ', bajada: 'El Profe Galarza viajó 9 cuadras y habló 14. Un auto negro los siguió todo el camino. "Casualidad", dijo el auto negro.' },
     steps: [
+      { type: 'cine', hora: 10, tomas: [
+        { at: 'costanera_pelle', zoom: 0.6, tilt: 58, giro: 20, secs: 5.5, a: { dx: 260, zoom: 0.78 }, titulo: 'El oro de Fray Benicio', arriba: 'ACTO I', sub: 'Corrientes. Treinta y nueve grados a la sombra' },
+        { at: 'plaza_25_mayo', zoom: 1.1, tilt: 52, giro: -25, secs: 4.6, a: { zoom: 1.6, giro: 0 }, text: 'Una ciudad de 1588, un río enorme y un secreto abajo. Vos solamente buscabas laburo.' },
+      ] },
       { type: 'talk', look: LOOK.cata, lines: [
         { who: 'Ña Cata', text: '¡Mitaí! Vení, vení. ¿Vos sabés manejar, no? Decime que sí que estoy apurada.' },
         { who: 'Vos', text: 'Y... más o menos.' },
@@ -109,10 +118,12 @@ window.MISSIONS = [
       { type: 'talk', lines: [
         { who: 'Vos', text: 'Se olvidó un sobre en el asiento de atrás. Amarillo, viejísimo, con un sello de fraile.' },
         { who: 'Vos', text: 'Dice: "Donde la cruz no ardió, la tierra se abre. Fr. Benicio, 1865". Nderakore...' },
+        { who: 'Vos', text: 'Y ese auto negro está ahí desde el Museo. Qué raro. En Corrientes nadie espera tanto por nada.' },
       ] },
-      { type: 'goto', at: 'plaza_25_mayo', mode: 'vehicle', r: 20, hint: 'DEVOLVÉ EL REMÍS A LA PLAZA 25 DE MAYO' },
+      { type: 'acoso', at: 'plaza_25_mayo', n: 1, total: 1, aguante: 34, vmax: 135, kind: 'sedan', r: 20, who: 'Auto negro', nombre: 'AUTO NEGRO', destino: 'Ña Cata', hint: 'VOLVÉ A LA PLAZA 25 DE MAYO CON EL SOBRE. EL AUTO NEGRO LO QUIERE',
+        frases: ['¡Chofer! ¡Dame el sobre y te doy una boleta!', '¡Frená que es un trámite!', '¡Eso lo encontré yo primero!'], onFail: 'Te sacaron el sobre y encima te dejaron un volante del Ministerio.' },
       { type: 'talk', look: LOOK.cata, lines: [
-        { who: 'Ña Cata', text: '¡Ndeee, sin un rayón! Vos servís, mitaí.' },
+        { who: 'Ña Cata', text: '¡Ndeee, llegaste! ¿Quién era el del auto negro? Tenía cara de licitación. Vos servís, mitaí.' },
         { who: 'Ña Cata', text: '¿Y ese sobre? Eso es del Profe. Guardalo, que con él siempre hay lío. Del lindo.' },
       ] },
     ],
@@ -128,6 +139,9 @@ window.MISSIONS = [
     giver: { name: 'Rulo', at: [-27.461487, -58.838133], look: LOOK.rulo }, // en la vereda, al pie del Paseo del Puerto (arriba está Ña Cata)
     unlock: ['m01_remis'],
     reward: { money: 800 },
+    par: 390,
+    extra: { t: 'BONDI IMPECABLE', f: r => r.stats.dano < 25 },
+    diario: { titulo: 'LA 108 LLEGÓ A HORARIO Y HUBO QUE LLAMAR AL SAME', bajada: 'Tres pasajeros se descompusieron de la emoción. Un grandote de camisa verde habló de "talar el parque" a los gritos y pidió discreción.' },
     steps: [
       { type: 'talk', look: LOOK.rulo, lines: [
         { who: 'Rulo', text: 'Chamigo, me agarró el jhaku. Cuarenta grados a la sombra y yo sin sombra.' },
@@ -139,22 +153,22 @@ window.MISSIONS = [
         hint: 'HACÉ EL RECORRIDO: FRENÁ EN CADA PARADA',
         onFail: 'Se te pasó el horario. En la parada te están retando en guaraní.',
         stops: [
-          { at: 'costanera_tucuman',     wait: 4, label: 'COSTANERA Y TUCUMÁN' },
+          { at: 'costanera_tucuman',     wait: 4, label: 'COSTANERA Y TUCUMÁN', say: { who: 'Vendedor de chipá', text: '¡Chipá calentito! Para usted, chofer, gratis. Si no frena de golpe.' } },
           { at: [-27.46608, -58.84157],  wait: 4, label: 'TUCUMÁN Y 9 DE JULIO' },
-          { at: [-27.46628, -58.83907],  wait: 5, label: '9 DE JULIO Y SALTA' },
+          { at: [-27.46628, -58.83907],  wait: 5, label: '9 DE JULIO Y SALTA', say: { who: 'Pasajera de Ara Berá', text: 'Este año ganamos otra vez. Las plumas de Ara Berá se ven desde el puente.' } },
           { at: [-27.46739, -58.83914],  wait: 4, label: 'SALTA Y JUNÍN' },
-          { at: [-27.46956, -58.83928],  wait: 5, label: 'SALTA Y SAN MARTÍN' },
+          { at: [-27.46956, -58.83928],  wait: 5, label: 'SALTA Y SAN MARTÍN', say: { who: 'Pasajera de Sapucay', text: '¿Plumas? Sapucay trajo un yacaré de seis metros. Con aire acondicionado.' } },
           { at: [-27.46888, -58.84944],  wait: 4, label: 'SAN MARTÍN Y DON BOSCO' },
           { at: [-27.47391, -58.84999],  wait: 6, label: 'DON BOSCO Y 3 DE ABRIL' },
         ] },
       { type: 'talk', lines: [
-        { who: 'Pasajera de Ara Berá', text: 'Este año ganamos otra vez, señora. Las plumas de Ara Berá se ven desde el puente.' },
-        { who: 'Pasajera de Sapucay', text: '¿Plumas? Sapucay trajo una carroza con un yacaré de seis metros. Hacé el favor.' },
-        { who: 'Vendedor de chipá', text: '¡Chipá calentito! ¡Chipá! ...¿Usted, chofer? Para usted, gratis. Si no frena de golpe.' },
         { who: 'Grandote de camisa verde', text: '(al teléfono) Sí, Ministro. El parque Mitre es nuestro. Tala y obra, como dijo.' },
         { who: 'Grandote de camisa verde', text: '(cuelga) ¿Qué mirás, chofer? Yo soy Chiquito Mbareté. Acordate la cara.' },
+        { who: 'Vos', text: 'Me la acuerdo. Ocupa media ventanilla.' },
+        { who: 'Chiquito Mbareté', text: '¿Ah, sí? ¡Muchachos! ¡Háganle un control técnico al bondi!' },
       ] },
-      { type: 'goto', at: 'puerto', mode: 'vehicle', r: 25, hint: 'VOLVÉ A LA TERMINAL DEL PUERTO' },
+      { type: 'acoso', at: 'puerto', n: 1, total: 3, aguante: 40, vmax: 150, r: 25, who: 'Muchachos de Chiquito', nombre: 'MUCHACHOS', destino: 'Terminal del Puerto', hint: 'VOLVÉ A LA TERMINAL. EL BONDI PESA MÁS QUE ELLOS',
+        frases: ['¡Control técnico! ¡Frená!', '¡Ese bondi no tiene la oblea!', '¡Tocame timbre que me bajo!'], onFail: 'Quedó el bondi en la mitad de la calle. Los pasajeros te aplaudieron. Con bronca.' },
       { type: 'talk', look: LOOK.rulo, lines: [
         { who: 'Rulo', text: '¡Ndeee, llegaste con el bondi entero! Te ganaste la gorra.' },
         { who: 'Vos', text: 'Se subió un tal Chiquito Mbareté hablando de talar el Parque Mitre.' },
@@ -173,6 +187,8 @@ window.MISSIONS = [
     giver: { name: 'Don Abundio', at: [-27.47934, -58.82884], look: LOOK.abundio },
     unlock: ['m02_colectivo'],
     reward: { money: 1000 },
+    par: 560,
+    diario: { titulo: 'EL GAUCHITO HABLÓ Y NO FUE EN CADENA NACIONAL', bajada: 'Un remisero cumplió la promesa de Don Abundio y recuperó la imagen robada. Los agrimensores juran que la estaban midiendo.' },
     steps: [
       { type: 'talk', look: LOOK.abundio, lines: [
         { who: 'Don Abundio', text: 'Buenas, mitaí. Este altarcito lo levanté yo, cuando el Gauchito me curó la rodilla.' },
@@ -190,7 +206,17 @@ window.MISSIONS = [
           { at: 'plaza_torrent',   label: 'CIGARROS (KIOSCO DE LA PLAZA TORRENT)' },
           { at: 'plaza_cruz',      label: 'CHIPÁ CALENTITO (PLAZA LA CRUZ)' },
         ] },
-      { type: 'goto', at: 'santuario_gil', mode: 'any', r: 12, hint: 'LLEVÁ LAS OFRENDAS AL SANTUARIO' },
+      { type: 'talk', lines: [
+        { who: 'Don Abundio', text: '(por teléfono) ¡Mitaí! ¡Vinieron dos agrimensores del Ministerio! ¡Se llevaron la imagen del Gauchito!' },
+        { who: 'Don Abundio', text: '(por teléfono) Dicen que el altar está "fuera de la línea municipal". ¡La línea se la pasó por acá el Gauchito en 1870!' },
+      ] },
+      { type: 'chase', goal: 'catch', time: 150, auto: 'sedan', speed: 78, target: { kind: 'pickup', name: 'Los agrimensores', color: '#e8e4d8', from: 'plaza_cruz', to: 'trabajo_playon' },
+        hint: 'ALCANZÁ A LOS AGRIMENSORES Y RECUPERÁ LA IMAGEN', onFail: 'El Gauchito terminó en un depósito fiscal. Con número de expediente.' },
+      { type: 'talk', lines: [
+        { who: 'Agrimensor', text: '¡Tome, tome! Desde que lo subimos se nos pinchó una goma, se largó a llover y me llamó mi ex.' },
+        { who: 'Vos', text: 'Y eso que recién empezaba.' },
+      ] },
+      { type: 'goto', at: 'santuario_gil', mode: 'any', r: 12, hint: 'LLEVÁ LA IMAGEN Y LAS OFRENDAS AL SANTUARIO' },
       { type: 'scene', id: 'santuario', hint: 'ARMÁ LA OFRENDA Y RESOLVÉ EL ACERTIJO', opts: {
         dificultad: 3,
         titulo: 'El altarcito colorado',
@@ -248,6 +274,8 @@ window.MISSIONS = [
     giver: { name: 'Gladys', at: [-27.46496, -58.84578], look: LOOK.gladys },
     unlock: ['m03_gauchito'],
     reward: { money: 1200 },
+    par: 430,
+    diario: f => ({ titulo: 'HALLAN PAPELES SECRETOS EN LA BASURA: "AHÍ LOS ARCHIVAMOS"', bajada: f.honesto ? 'Un chofer los devolvió sin pedir nada. La ciencia lo estudia.' : 'Un chofer los vendió. La recolectora les había sacado foto antes. La ciencia la estudia a ella.' }),
     steps: [
       { type: 'talk', look: LOOK.gladys, lines: [
         { who: 'Gladys', text: '¡Ey, vos! ¿Sos el del remís de Ña Cata? Me falta chofer y es la hora de la siesta.' },
@@ -279,26 +307,27 @@ window.MISSIONS = [
         { who: 'Gladys', text: 'Chiquito Mbareté anda buscando esto, me dijeron. Paga bien. ¿Qué hacemos?' },
       ] },
       { type: 'choice', prompt: '¿Qué hacés con los papeles del Ministerio?', options: [
-        { text: 'Se los llevo al Profe Galarza.', set: { honesto: true }, goto: 5 },
-        { text: 'Se los vendo a Chiquito Mbareté.', set: { honesto: false }, money: 1500, goto: 8 },
+        { text: 'Se los llevo al Profe Galarza.', set: { honesto: true }, goto: 'profe' },
+        { text: 'Se los vendo a Chiquito Mbareté.', set: { honesto: false }, money: 1500, goto: 'chiquito' },
       ] },
-      // rama A (índices 5-7): el Profe
-      { type: 'goto', at: 'museo_historico', mode: 'any', r: 14, hint: 'LLEVALE LOS PAPELES AL PROFE (MUSEO HISTÓRICO)' },
+      // rama A: el Profe, con los de Chiquito atrás
+      { label: 'profe', type: 'acoso', at: 'museo_historico', n: 2, total: 4, aguante: 45, vmax: 165, r: 18, who: 'Muchachos de Chiquito', nombre: 'MUCHACHOS', destino: 'Museo Histórico', hint: 'LLEVALE LOS PAPELES AL PROFE CON EL CAMIÓN. USALO DE PARAGOLPES',
+        frases: ['¡Esa bolsa es nuestra!', '¡Tirá la bolsa! ¡Bah, no la tires!', '¡Qué olor, nderakore!'], onFail: 'Recuperaron la bolsa. Se llevaron también la yerba.' },
       { type: 'talk', look: LOOK.profe, lines: [
         { who: 'Profe Galarza', text: '¡Mi sobre! ¡Y la fotocopia del plano de Fray Benicio! Esto estaba en el Archivo... hasta que no estuvo.' },
         { who: 'Profe Galarza', text: 'En 1865 los paraguayos tomaron la ciudad. Fray Benicio escondió algo por los túneles. Algo grande.' },
         { who: 'Profe Galarza', text: 'Y el Ministro lo quiere antes de pasar la topadora. Usted es honesto, joven. Eso acá es casi un superpoder.' },
       ] },
-      { type: 'cond', flag: 'honesto', then: 10, else: 10 }, // salto: cierra la rama A
-      // rama B (índices 8-9): Chiquito
-      { type: 'goto', at: 'plaza_cabral', mode: 'any', r: 14, hint: 'ENCONTRATE CON CHIQUITO EN LA PLAZA CABRAL' },
+      { type: 'jump', to: 'final' }, // cierra la rama del Profe
+      // rama B: Chiquito
+      { label: 'chiquito', type: 'goto', at: 'plaza_cabral', mode: 'any', r: 14, hint: 'ENCONTRATE CON CHIQUITO EN LA PLAZA CABRAL' },
       { type: 'talk', look: LOOK.chiquito, lines: [
         { who: 'Chiquito Mbareté', text: 'Muy bien, chofer. El Ministro sabe agradecer. Acá tenés. Y vos no viste nada.' },
         { who: 'Gladys', text: '(en voz baja) Tranqui. Antes le saqué foto a todo con el celu. Al Profe se la mando yo.' },
         { who: 'Gladys', text: 'Plata es plata, pero el Parque Mitre es el Parque Mitre, ¿o no?' },
       ] },
-      // final común (índice 10)
-      { type: 'talk', look: LOOK.gladys, lines: [
+      // final común
+      { label: 'final', type: 'talk', look: LOOK.gladys, lines: [
         { who: 'Gladys', text: 'Bueno, se terminó la siesta. ¿Querés un tereré? Tiene menta y cedrón. Te lo ganaste.' },
         { who: 'Gladys', text: 'Y si ves un petisito rubio con bastón de oro... no lo mirés a los ojos.' },
       ] },
@@ -315,6 +344,8 @@ window.MISSIONS = [
     giver: { name: 'El Inge', at: [-27.47040, -58.85030], look: LOOK.inge },
     unlock: ['m04_basura'],
     reward: { money: 1500 },
+    par: 640,
+    diario: { titulo: 'SE APAGÓ EL CARTEL "PRÓXIMAMENTE" Y LA CIUDAD VIO LAS ESTRELLAS', bajada: 'Medía doce metros y gastaba más luz que tres barrios. Nadie supo explicar qué era lo que venía próximamente.' },
     steps: [
       { type: 'goto', at: 'trabajo', mode: 'any', r: 18, hint: 'ANDÁ AL LABURO' },
       { type: 'scene', id: 'trabajo', hint: 'ESCUCHÁ AL INGE Y ARREGLÁ EL TABLERO', opts: {
@@ -365,9 +396,12 @@ window.MISSIONS = [
         ] },
       { type: 'talk', lines: [
         { who: 'Chiquito Mbareté', text: '(por la radio de la camioneta) ¿Quién me cortó la luz del obrador? ¡Ya llamé a la cana!' },
-        { who: 'Chiquito Mbareté', text: 'Dije que un loco robó una camioneta de la DPEC. Disfrutá el paseo, chofer.' },
+        { who: 'El Inge', text: '(por la radio) El LED sigue prendido, che. Tiene un generador atrás. A nafta. Nuestra.' },
+        { who: 'El Inge', text: '(por la radio) Yo no te digo que lo atropelles. Te digo que la camioneta tiene seguro.' },
       ] },
-      { type: 'escape', stars: 1, hint: 'PERDÉ A LA POLICÍA' },
+      { type: 'romper', time: 150, hint: 'LLEVATE PUESTO EL CARTEL LED DEL MINISTRO, CON ENVIÓN', onFail: 'El cartel sigue prendido. Se ve desde Barranqueras. Se ve desde la vergüenza.',
+        carteles: [{ at: 'estacion', texto: 'PRÓXIMAMENTE', sub: 'AGUANTE LA OBRA (ETAPA 1 DE 40)', linea: ['Chiquito Mbareté', '(por la radio) ¡El cartel no! ¡Era lo único terminado! Dije que un loco robó una camioneta de la DPEC. ¡Disfrutá!'] }] },
+      { type: 'escape', stars: 2, hint: 'PERDÉ A LA POLICÍA' },
       { type: 'goto', at: 'trabajo_playon', mode: 'vehicle', r: 20, hint: 'DEVOLVÉ LA CAMIONETA AL PLAYÓN DEL LABURO' },
       { type: 'talk', look: LOOK.inge, lines: [
         { who: 'El Inge', text: 'Volviste con la camioneta y sin la policía. Te subo el sueldo. Mentira. Pero te felicito.' },
@@ -386,7 +420,12 @@ window.MISSIONS = [
     giver: { name: 'Profe Galarza', at: [-27.46660, -58.83741], look: LOOK.profe },
     unlock: ['m05_dpec'],
     reward: { money: 1800 },
+    par: 900,
+    extra: { t: 'LE GANASTE LIMPIO', f: r => !!r.flags.truco_limpio },
+    diario: { titulo: 'FUNCIONARIO PIERDE LA LLAVE DEL ARCHIVO AL TRUCO Y PIDE FACTURA', bajada: 'Cantó falta envido con veintitrés. "Tenía fe", declaró. Tiene catorce cargos y fe en ninguno.' },
     steps: [
+      { type: 'cine', hora: 19.2, tomas: [
+        { at: 'patagonia', zoom: 0.8, tilt: 56, giro: 25, secs: 5, a: { zoom: 1.15, giro: 5 }, text: 'Siete y pico de la tarde. En la Costanera, un hombre con catorce cargos pide la tercera cerveza.' } ] },
       { type: 'talk', look: LOOK.profe, lines: [
         { who: 'Profe Galarza', text: 'El plano original de Fray Benicio está en la Casa de Gobierno. En la caja fuerte del Ministro.' },
         { who: 'Profe Galarza', text: 'Y la llave del Archivo la tiene su asesor, el Licenciado Ñoquetti. Catorce cargos, no va a ninguno.' },
@@ -401,11 +440,11 @@ window.MISSIONS = [
         { who: 'Yanina (moza)', text: 'Ese hace trampa con las señas. Si querés, yo me paro atrás de él y te paso lo que tiene.' },
       ] },
       { type: 'choice', prompt: '¿Cómo jugás contra Ñoquetti?', options: [
-        { text: 'Limpio. Le gano igual.', set: { truco_limpio: true }, goto: 4 },
-        { text: 'Que Yanina me pase las señas.', set: { truco_limpio: false }, goto: 6 },
+        { text: 'Limpio. Le gano igual.', set: { truco_limpio: true }, goto: 'limpio' },
+        { text: 'Que Yanina me pase las señas.', set: { truco_limpio: false }, goto: 'senas' },
       ] },
-      // índice 4: truco limpio (más difícil)
-      { type: 'scene', id: 'patagonia', hint: 'GANALE AL TRUCO A ÑOQUETTI', opts: {
+      // truco limpio (más difícil)
+      { label: 'limpio', type: 'scene', id: 'patagonia', hint: 'GANALE AL TRUCO A ÑOQUETTI', opts: {
         dificultad: 7,
         titulo: 'Mesa del fondo, Patagonia',
         intro: 'Atardecer sobre el Paraná. El Puente General Belgrano se prende de luces. Ñoquetti mezcla con anillos de oro.',
@@ -427,9 +466,9 @@ window.MISSIONS = [
         textoGana: 'Ñoquetti tira la llave sobre la mesa y se va sin pagar la cerveza. Yanina: "Clásico."',
         textoPierde: 'Ñoquetti se guarda las llaves del remís. Ña Cata te va a matar. Revancha: volvé a jugar.',
       } },
-      { type: 'cond', flag: 'truco_limpio', then: 7, else: 7 }, // salto: cierra la rama limpia
-      // índice 6: truco con señas de Yanina (más fácil, con riesgo)
-      { type: 'scene', id: 'patagonia', hint: 'GANALE AL TRUCO A ÑOQUETTI (MIRÁ LAS SEÑAS DE YANINA)', opts: {
+      { type: 'jump', to: 'salida' }, // cierra la rama limpia
+      // truco con señas de Yanina (más fácil, con riesgo)
+      { label: 'senas', type: 'scene', id: 'patagonia', hint: 'GANALE AL TRUCO A ÑOQUETTI (MIRÁ LAS SEÑAS DE YANINA)', opts: {
         dificultad: 5,
         titulo: 'Mesa del fondo, Patagonia',
         intro: 'Atardecer sobre el Paraná. Yanina limpia una mesa detrás de Ñoquetti y te guiña. O tiene una basurita.',
@@ -458,8 +497,8 @@ window.MISSIONS = [
         textoGana: 'Ñoquetti tira la llave sobre la mesa. Yanina: "Hoy te invito yo. Mañana, vos."',
         textoPierde: 'Ñoquetti se guarda las llaves del remís. Ña Cata te va a matar. Revancha: volvé a jugar.',
       } },
-      // índice 7: final común
-      { type: 'talk', lines: [
+      // final común
+      { label: 'salida', type: 'talk', lines: [
         { who: 'Lic. Ñoquetti', text: '(al teléfono, saliendo) Ministro, perdí la llave... no, no al truco, se me cayó. Voy para allá.' },
         { who: 'Yanina (moza)', text: 'Va derecho a la Casa de Gobierno, seguro. Seguilo de lejos, que maneja como pide licitaciones: sin mirar.' },
       ] },
@@ -484,7 +523,12 @@ window.MISSIONS = [
     giver: { name: 'Ña Cata', at: [-27.46343, -58.83963], look: LOOK.cata },
     unlock: ['m06_truco'],
     reward: { money: 2200 },
+    par: 620,
+    extra: { t: 'NADIE TE CORRIÓ DE MÁS', f: r => r.stats.cana <= 2 },
+    diario: { titulo: 'ROBAN UN PLANO DE LA CASA DE GOBIERNO: ERA LO ÚNICO CON PLANO', bajada: 'El intruso ordenó tres expedientes antes de irse. El sindicato pide que lo contraten.' },
     steps: [
+      { type: 'cine', hora: 22, tomas: [
+        { at: 'casa_gobierno', zoom: 0.95, tilt: 54, giro: -30, secs: 5, a: { zoom: 1.45, giro: -5 }, text: 'Diez de la noche. En la Casa de Gobierno queda una sola luz prendida. Nadie sabe quién la paga.' } ] },
       { type: 'talk', look: LOOK.cata, lines: [
         { who: 'Ña Cata', text: 'Así que apostaste mi remís al truco. Mirá vos. ¿Y ganaste? Bueno. Te perdono a medias.' },
         { who: 'Ña Cata', text: 'Yo te espero acá en la plaza con el motor en marcha. Vos entrás, sacás el plano y salís.' },
@@ -545,7 +589,7 @@ window.MISSIONS = [
         { who: 'Vos', text: 'Al final, un árbol gigante en la punta del Parque Mitre. Y abajo: "Aquí descansa lo de todos".' },
         { who: 'Ordenanza Romero', text: '¡EY! ¿Y usted qué hace con eso? ¡Seguridaaad! ¡Llamen a la policía!' },
       ] },
-      { type: 'escape', stars: 2, auto: 'sedan', hint: 'ESCAPÁ Y PERDÉ A LA POLICÍA' },
+      { type: 'escape', stars: 3, auto: 'sedan', hint: 'ESCAPÁ Y PERDÉ A LA POLICÍA' },
       { type: 'goto', at: 'plaza_cabral', mode: 'any', r: 14, hint: 'ENCONTRATE CON ÑA CATA EN LA PLAZA CABRAL' },
       { type: 'talk', look: LOOK.cata, lines: [
         { who: 'Ña Cata', text: '¿Me dejaste esperando en la 25 de Mayo con tres patrulleros dando vueltas? Ndeee.' },
@@ -565,6 +609,9 @@ window.MISSIONS = [
     giver: { name: 'Tadeo', at: [-27.48377, -58.82983], look: LOOK.tadeo },
     unlock: ['m07_casa_gobierno'],
     reward: { money: 2500 },
+    par: 600,
+    extra: { t: 'GANAR POR 2 O MÁS', f: r => r.stats.futbol && r.stats.futbol.gj - r.stats.futbol.gr >= 2 },
+    diario: { titulo: 'EL BARRIO LE GANÓ A LOS ÑOQUIS, QUE PIDIERON PARTE DE ENFERMO', bajada: 'El árbitro cobró un offside en el saque de arco. Lo sacaron en andas, para otro lado.' },
     steps: [
       { type: 'talk', look: LOOK.tadeo, lines: [
         { who: 'Tadeo', text: '¡Che! Soy Tadeo, el sobrino del Profe. Juego en el barrio, de nueve. Bueno, de lo que falte.' },
@@ -578,7 +625,7 @@ window.MISSIONS = [
         rival: 'Los Ñoquis de Planta FC',
         minutos: 4,
         jugadores: 5,
-        dificultad: 1,
+        dificultad: 2,
         estadio: 'huracan',
         equipoJugador: { nombre: 'Barrio Huracán', camiseta: '#f4f4f4', vivos: '#c8282a', arquero: '#e8c020' },
         equipoRival: { nombre: 'Los Ñoquis de Planta FC', camiseta: '#8a8a8a', vivos: '#2a2a3a', arquero: '#4a4a4a',
@@ -600,7 +647,7 @@ window.MISSIONS = [
         { who: 'Chiquito Mbareté', text: 'Ehh... la apuesta era de palabra. Y la palabra, en este ministerio, no tiene presupuesto.' },
         { who: 'Chiquito Mbareté', text: '¡Me voy a Resistencia! ¡Chau, perdedores ganadores!' },
       ] },
-      { type: 'chase', goal: 'catch', time: 150,
+      { type: 'chase', goal: 'catch', time: 150, auto: 'sport', speed: 84,
         target: { kind: 'doblecab', name: 'Camioneta de Chiquito', color: '#4a8a3a', from: 'huracan', to: 'subida_puente' },
         hint: 'ALCANZÁ A CHIQUITO ANTES DEL PUENTE',
         onFail: 'Chiquito cruzó el puente. Ahora la llave es problema del Chaco.' },
@@ -622,7 +669,11 @@ window.MISSIONS = [
     giver: { name: 'Profe Galarza', at: [-27.47110, -58.84005], look: LOOK.profe },
     unlock: ['m08_futbol'],
     reward: { money: 3000 },
+    par: 780,
+    diario: { titulo: 'ERA CIERTO LO DE LOS TÚNELES (Y ADEMÁS ERAN DESAGÜES)', bajada: 'Historiadores e ingenieros se abrazaron por primera vez. Un hombrecito peludo pidió no salir en la foto.' },
     steps: [
+      { type: 'cine', hora: 23, tomas: [
+        { at: 'cruz_milagros', zoom: 0.95, tilt: 54, giro: 30, secs: 5, a: { zoom: 1.4, giro: 5 }, text: 'Once de la noche, viernes, luna llena. Abajo de la Cruz de los Milagros algo gotea desde 1730.' } ] },
       { type: 'talk', look: LOOK.profe, lines: [
         { who: 'Profe Galarza', text: 'Cuentan que los túneles unían las iglesias, el Cabildo y San Francisco, y salían al río.' },
         { who: 'Profe Galarza', text: 'Los ingenieros dicen que son desagües. Los historiadores dicen que no. Yo digo: bajemos y veamos.' },
@@ -636,9 +687,9 @@ window.MISSIONS = [
         { who: 'Don Eulogio', text: 'Pasen, pasen. La cruz de urunday está acá desde 1730. La cripta, desde antes.' },
         { who: 'Don Eulogio', text: 'Yo no vi nada. Y si ven un hombrecito peludo que silba allá abajo... no le griten. Es sensible.' },
       ] },
-      { type: 'cond', flag: 'tabaco_pombero', then: 4, else: 6 },
-      // índice 4: túnel con ayuda del Pombero (le diste el cigarro)
-      { type: 'scene', id: 'tunel', hint: 'SEGUÍ EL AGUA HASTA EL RÍO', opts: {
+      { type: 'cond', flag: 'tabaco_pombero', then: 'conPombero', else: 'sinPombero' },
+      // túnel con ayuda del Pombero (le diste el cigarro)
+      { label: 'conPombero', type: 'scene', id: 'tunel', hint: 'SEGUÍ EL AGUA HASTA EL RÍO', opts: {
         dificultad: 6, pomberoAyuda: true,
         titulo: 'Los túneles de las Siete Corrientes',
         intro: 'Escalones de ladrillo colonial, humedad, olor a río. La antorcha chisporrotea. Bajo la Cruz empieza la oscuridad.',
@@ -663,9 +714,9 @@ window.MISSIONS = [
         textoGana: 'Salís a la Costanera por la boca del túnel. El aire fresco del río. Y sirenas.',
         textoPierde: 'Se apaga la antorcha. Escuchás un silbido burlón. Volvés a empezar desde la cripta.',
       } },
-      { type: 'cond', flag: 'tabaco_pombero', then: 7, else: 7 }, // salto: cierra la rama con Pombero
-      // índice 6: túnel sin ayuda (el Pombero hace travesuras)
-      { type: 'scene', id: 'tunel', hint: 'SEGUÍ EL AGUA HASTA EL RÍO', opts: {
+      { type: 'jump', to: 'salida' }, // cierra la rama con Pombero
+      // túnel sin ayuda (el Pombero hace travesuras)
+      { label: 'sinPombero', type: 'scene', id: 'tunel', hint: 'SEGUÍ EL AGUA HASTA EL RÍO', opts: {
         dificultad: 7, pomberoAyuda: false,
         titulo: 'Los túneles de las Siete Corrientes',
         intro: 'Escalones de ladrillo colonial, humedad, olor a río. La antorcha chisporrotea. Bajo la Cruz empieza la oscuridad.',
@@ -690,8 +741,8 @@ window.MISSIONS = [
         textoGana: 'Salís a la Costanera por la boca del túnel. El aire fresco del río. Y sirenas.',
         textoPierde: 'Se apaga la antorcha. Escuchás un silbido burlón. Volvés a empezar desde la cripta.',
       } },
-      // índice 7: salida al río
-      { type: 'talk', lines: [
+      // salida al río
+      { label: 'salida', type: 'talk', lines: [
         { who: 'Profe Galarza', text: '(sin aire) ¡Salimos frente a San Francisco! ¡Era cierto! ¡Era cierto y además era un desagüe!' },
         { who: 'Vos', text: 'Profe, la policía. El Ministro dijo que somos ladrones de patrimonio.' },
         { who: 'Profe Galarza', text: 'Qué ironía. Corra, joven. Yo me escondo en el Paseo. Nos vemos donde termina el plano.' },
@@ -715,7 +766,13 @@ window.MISSIONS = [
     giver: { name: 'Ña Cata', at: [-27.46139, -58.83826], look: LOOK.cata },
     unlock: ['m09_tuneles'],
     reward: { money: 5000 },
+    par: 900,
+    extra: { t: 'DEVOLVISTE LOS PAPELES EN LA 4', f: r => !!r.flags.honesto },
+    diario: { titulo: '"NO ES MÍO NI TUYO": APARECIÓ LO DE TODOS BAJO LA HIGUERA', bajada: 'El cofre de Fray Benicio ya está en el Museo. El Ministro renunció por motivos personales: lo iban a echar a él, personalmente.' },
     steps: [
+      { type: 'cine', hora: 5.9, tomas: [
+        { at: 'puerto', zoom: 0.7, tilt: 58, giro: -25, secs: 4.6, a: { zoom: 0.9, giro: -5 }, titulo: 'Lo de todos', arriba: 'FINAL DEL ACTO I', sub: 'Amanece. Hoy se decide un árbol' },
+        { at: 'higuera', zoom: 1.2, tilt: 52, giro: 20, secs: 4.4, a: { zoom: 1.6, giro: 0 }, golpe: 1, text: 'La Higuera de la India vio pasar dos guerras y once ministros. Las topadoras ya salieron.' } ] },
       { type: 'talk', look: LOOK.cata, lines: [
         { who: 'Ña Cata', text: 'Arriba, mitaí. Mate y chipá. Las topadoras salieron del obrador hace diez minutos.' },
         { who: 'Ña Cata', text: 'Llevate el remís. Hoy no cobro. Hoy manejás vos y que Dios y el Gauchito nos ayuden.' },
@@ -724,6 +781,12 @@ window.MISSIONS = [
       { type: 'goto', at: 'parque_mitre', mode: 'vehicle', r: 30, time: 130,
         hint: 'LLEGÁ AL PARQUE MITRE ANTES QUE LAS TOPADORAS',
         onFail: 'Llegaste tarde. Ahora hay un cartel: "AQUÍ HABRÁ UN PASEO". Siempre habrá. Nunca hay.' },
+      { type: 'romper', time: 130, hint: 'TIRÁ LOS 3 CARTELES DEL CERCO ANTES DE QUE LLEGUEN LAS TOPADORAS', onFail: 'Cerraron el cerco. "AQUÍ HABRÁ UN PASEO". Siempre habrá. Nunca hay.',
+        carteles: [
+          { at: [-27.46136, -58.82921], texto: 'AQUÍ HABRÁ UN PASEO', sub: 'PERDONE LAS MOLESTIAS', linea: ['Profe Galarza', '(por el altavoz) ¡Bien, joven! ¡Eso es urbanismo!'] },
+          { at: [-27.46021, -58.82722], texto: 'AQUÍ HABÍA UN PARQUE', sub: 'PERDONE EL PARQUE', linea: ['Ña Cata', '(por la radio) ¡El remís, mitaí, el remís! ¡Dale otro!'] },
+          { at: 'parque_mitre', texto: 'NO PASAR', sub: 'SALVO TOPADORAS', linea: ['Profe Galarza', '(por el altavoz) ¡Cayó el cerco! ¡Los vecinos están entrando con reposeras!'] },
+        ] },
       { type: 'talk', lines: [
         { who: 'Profe Galarza', text: '¡Llegó! Me encadené a la Higuera. Bueno, con el cinturón. Es lo que tenía.' },
         { who: 'Ministro Sobreprecio', text: '(desde su camioneta) ¡Saquen a ese viejo! Tengo la orden de desmonte acá, firmada.' },
@@ -780,27 +843,29 @@ window.MISSIONS = [
         { who: 'Ministro Sobreprecio', text: '¡Eso es del Estado! ¡O sea mío! ¡Policía! ¡Ese hombre es un tesorero trucho!' },
         { who: 'Ña Cata', text: '¡Subí el cofre al remís, mitaí! ¡Al Museo Histórico! ¡Ahí no lo toca nadie!' },
       ] },
-      { type: 'escape', stars: 3, auto: 'sport', ventaja: 8, hint: 'LLEVÁ EL COFRE Y PERDÉ A LA POLICÍA (3 ESTRELLAS)' },
+      { type: 'escape', stars: 4, auto: 'sport', ventaja: 8, hint: 'LLEVÁ EL COFRE Y PERDÉ A LA POLICÍA (4 ESTRELLAS)' },
       { type: 'goto', at: 'museo_historico', mode: 'vehicle', r: 16, hint: 'ENTREGÁ EL COFRE EN EL MUSEO HISTÓRICO' },
-      { type: 'cond', flag: 'honesto', then: 12, else: 14 },
-      // índice 12: epílogo si le llevaste los papeles al Profe (misión 4)
-      { type: 'talk', lines: [
+      { type: 'cond', flag: 'honesto', then: 'honesto', else: 'vendido' },
+      // epílogo si le llevaste los papeles al Profe (misión 4)
+      { label: 'honesto', type: 'talk', lines: [
         { who: 'Profe Galarza', text: 'Desde la bolsa de basura supe que usted era de fiar. El Museo lo recibe en nombre de todos.' },
         { who: 'Profe Galarza', text: 'Y el Parque Mitre queda como está. La Higuera, declarada árbol histórico. Por decreto. Uno de verdad.' },
       ] },
-      { type: 'cond', flag: 'honesto', then: 15, else: 15 }, // salto: cierra el epílogo A
-      // índice 14: epílogo si le vendiste los papeles a Chiquito
-      { type: 'talk', lines: [
+      { type: 'jump', to: 'cierre' },
+      // epílogo si le vendiste los papeles a Chiquito
+      { label: 'vendido', type: 'talk', lines: [
         { who: 'Gladys', text: 'Al final la foto de mi celu sirvió más que tu billetera, ¿viste? Pero volviste. Eso cuenta.' },
         { who: 'Profe Galarza', text: 'Todos tenemos un día Ñoquetti, joven. Lo importante es el último día. El Museo lo recibe.' },
       ] },
-      // índice 15: final común
-      { type: 'talk', lines: [
+      // final común
+      { label: 'cierre', type: 'talk', lines: [
         { who: 'Ña Cata', text: 'El Ministro dice que va a "investigar a fondo". El expediente ya pasó a otro cajón. Clásico.' },
         { who: 'Tadeo', text: 'Tío, ¿y si hay más túneles? ¿Y el que va hacia la Casa de Gobierno?' },
         { who: 'Profe Galarza', text: 'Eso, sobrino, es otra historia. Ahora... ¡chipá y chamamé para todos!' },
         { who: 'Todos', text: '¡SAPUCAAAAAAY!' },
       ] },
+      { type: 'cine', tomas: [
+        { at: 'museo_historico', zoom: 1.7, tilt: 50, giro: 15, secs: 4.6, a: { zoom: 2.1, giro: 0 }, golpe: 2.4, text: 'Esa noche, en la vitrina, el cofre vacío hizo un ruido. Un "clang", muy bajito. Como si todavía guardara algo.' } ] },
     ],
   },
 ];

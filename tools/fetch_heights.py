@@ -36,7 +36,7 @@ def utm21s(lat, lon):
 
 # De a bandas de filas, para no tener toda la grilla en memoria. El archivo termina cerca del aeropuerto (-58.758):
 # más al este queda 0 y build_map.py estima los pisos (son casas bajas).
-grid = np.zeros((GH, GW), np.float32)
+grid = np.zeros((GH, GW), np.float16)
 lon = W + (np.arange(GW) + 0.5) * TILE_M / MX
 with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif"):
     with rasterio.open(URL) as src:

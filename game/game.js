@@ -9,10 +9,33 @@ const W = MD.w, H = MD.h, TS = 12; // 12 px por tile de 2,25 m (5,33 px por metr
 const T_BLOCK = 0, T_ROAD = 1, T_SIDE = 2, T_GRASS = 3, T_WATER = 4, T_SAND = 5,
       T_PEAT = 6, T_BRIDGE = 7, T_OSMB = 8, T_PARK = 9, T_PATH = 10, T_YARD = 11, T_BRIDGEW = 12, T_MEDIAN = 13, T_DIRT = 14;
 
-const tiles = new Uint8Array(W * H);
+// El piso va en páginas de 64x64 tiles: las de un solo tipo (río, campo) comparten memoria y se copian recién si alguien las cambia.
+// Son 100 millones de tiles; enteros serían 100 MB. Cada fila viene como diferencia con la de arriba (pack_tiles en build_map.py).
+const TPW = Math.ceil(W / 64), tilePg = [], TUNI = Array.from({ length: 16 }, (_, t) => new Uint8Array(4096).fill(t));
 {
-  const bin = atob(MD.tiles); let p = 0;
-  for (let i = 0; i < bin.length; i += 2) { const v = bin.charCodeAt(i), n = bin.charCodeAt(i + 1); tiles.fill(v, p, p + n); p += n; }
+  const bin = atob(MD.tiles), band = new Uint8Array(TPW * 64 * 64), L = TPW * 64; let p = 0, prev = L * 63;
+  for (let y = 0; y < H; y++) {
+    const o = (y & 63) * L; let x = 0;
+    while (x < W) {
+      const c = bin.charCodeAt(p++), v = c >> 4; let n = c & 15;
+      if (!n) { let k = 0, q; do { q = bin.charCodeAt(p++); n |= (q & 127) << k; k += 7; } while (q > 127); n += 16; }
+      if (v === 15) band.copyWithin(o + x, prev + x, prev + x + n); else band.fill(v, o + x, o + x + n);
+      x += n;
+    }
+    prev = o;
+    if ((y & 63) === 63 || y === H - 1) for (let i = 0; i < TPW; i++) {
+      const t = band[i * 64]; let igual = true;
+      for (let j = 0; j < 64 && igual; j++) for (let a = j * L + i * 64, b = a + 64; a < b; a++) if (band[a] !== t) { igual = false; break; }
+      let pg = TUNI[t]; if (!igual) { pg = new Uint8Array(4096); for (let j = 0; j < 64; j++) pg.set(band.subarray(j * L + i * 64, j * L + i * 64 + 64), j << 6); }
+      tilePg.push(pg);
+    }
+  }
+  MD.tiles = null; // el texto ya no hace falta
+}
+const tileGet = (x, y) => tilePg[(y >> 6) * TPW + (x >> 6)][(y & 63) << 6 | x & 63]; // sin control de bordes
+function tileSet(x, y, t) {
+  const k = (y >> 6) * TPW + (x >> 6), i = (y & 63) << 6 | x & 63; let pg = tilePg[k]; if (pg[i] === t) return;
+  if (TUNI.includes(pg)) pg = tilePg[k] = pg.slice(); pg[i] = t;
 }
 const LUG = window.LUGARES3D || null; // lugares armados a mano (lugares.js)
 if (LUG) for (const [poly, t, over] of LUG.tiles) { // retoques del piso: polígono (en tiles) -> tipo, a veces solo sobre algunos tipos
@@ -20,11 +43,11 @@ if (LUG) for (const [poly, t, over] of LUG.tiles) { // retoques del piso: políg
   for (let y = y0; y <= y1; y++) {
     const xs = []; for (let k = 0, j = poly.length - 1; k < poly.length; j = k++) { const a = poly[j], b = poly[k]; if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); }
     xs.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.max(0, Math.round(xs[i])); x <= Math.min(W - 1, Math.round(xs[i + 1])); x++) { const k = y * W + x, q = tiles[k]; if (over ? over.includes(q) : q !== T_ROAD && q !== T_MEDIAN && q !== T_SIDE) tiles[k] = t; }
+    for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.max(0, Math.round(xs[i])); x <= Math.min(W - 1, Math.round(xs[i + 1])); x++) { const q = tileGet(x, y); if (over ? over.includes(q) : q !== T_ROAD && q !== T_MEDIAN && q !== T_SIDE) tileSet(x, y, t); }
   }
 }
-if (window.COSTANERA) window.COSTANERA.piso(tiles, W, H, MD); // muro, paseo y escollera (costanera.js)
-const tileAt = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H) ? T_BLOCK : tiles[ty * W + tx];
+if (window.COSTANERA) window.COSTANERA.piso(tileGet, tileSet, W, H, MD); // muro, paseo y escollera (costanera.js)
+const tileAt = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H) ? T_BLOCK : tilePg[(ty >> 6) * TPW + (tx >> 6)][(ty & 63) << 6 | tx & 63];
 const tileAtPx = (x, y) => tileAt(Math.floor(x / TS), Math.floor(y / TS));
 const SOLID     = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
 const ROADLIKE  = [0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0];
@@ -353,10 +376,12 @@ if (GS > 1) {
 // ============================================================ EDIFICIOS (siluetas reales del satélite + OSM)
 const BLD = [];
 {
-  const b = MD.buildings || []; let i = 0;
+  // los vértices de todos van en un solo array: cada edificio guarda su tajada
+  const b = MD.buildings || []; let i = 0, np = 0; for (let k = 0; k < b.length; k += 3 + 2 * b[k + 2]) np += 2 * b[k + 2];
+  const PTS = new Float32Array(np); np = 0;
   while (i < b.length) {
     const kind = b[i], floors = b[i + 1], n = b[i + 2]; let x = b[i + 3], y = b[i + 4]; i += 5;
-    const pts = new Float32Array(n * 2); pts[0] = x; pts[1] = y;
+    const pts = PTS.subarray(np, np += n * 2); pts[0] = x; pts[1] = y;
     for (let k = 1; k < n; k++) { x += b[i]; y += b[i + 1]; i += 2; pts[2 * k] = x; pts[2 * k + 1] = y; }
     let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity, A = 0;
     for (let k = 0, j = n - 1; k < n; j = k++) {
@@ -369,6 +394,7 @@ const BLD = [];
       sh: USE3D ? Math.min(40, Math.round(floors * FLOOR * 0.42)) : Math.min(18, Math.round(2 + floors * 1.4)), style: kind >= 10 ? ['chapa', 'teja', 'losa', 'membrana'][(kind - 10) >> 2] : roofStyle(id, kind, m2),
       pal: kind >= 10 ? (kind - 10) & 3 : -1 });
   }
+  MD.buildings = null;
 }
 function roofStyle(id, kind, m2) {
   const h = hash(id, 7, 3);
@@ -788,7 +814,7 @@ function buildPoles() {
         let d = p.c * sg + p.h; if (d < 6) continue;
         let k = 0; while (k < 14 && DRIVEABLE[tileAtPx(cx + rx * sg * (d + k), cy + ry * sg * (d + k))]) k++;
         const x = cx + rx * sg * (d + k + 4), y = cy + ry * sg * (d + k + 4), t = tileAtPx(x, y);
-        if ((t !== T_SIDE && t !== T_GRASS && t !== T_YARD && t !== T_DIRT && t !== T_PATH) || !offRoad(x, y) || near(x, y, 84)) continue;
+        if ((t !== T_SIDE && t !== T_GRASS && t !== T_YARD && t !== T_DIRT && t !== T_PATH) || t === T_DIRT && window.RUTA12 && window.RUTA12.cerca(x, y) || !offRoad(x, y) || near(x, y, 84)) continue;
         const b = bridgeAt(cx, cy); if (b && b.z > 2) continue;
         add({ x, y, ux: -rx * sg, uy: -ry * sg, kind: 'calle' }); break;
       }
@@ -1021,6 +1047,7 @@ function netDist(cand, x, y) {
   for (let k = 0; k < ng; k++) { const b = NG_D[k], hh = Math.max(22 - Math.abs(R - b), 0) / 22; R = Math.min(R, b) - hh * hh * 5.5; }
   NET.r = R; NET.s = Math.min(S, R); return NET;
 }
+const EDP2 = 1.5 / (TS * 2), EDP = EDP2 / 2; // ancho (en tiles) en que se funden los bordes: píxel y medio del piso en alta
 function buildChunkHD(cx, cy) {
   const N = CPX * GS, [cv, g] = canvas(N, N), M = HD_M, W2 = HD_W;
   const x0 = cx * CH, y0 = cy * CH, cxp = cx * CPX, cyp = cy * CPX;
@@ -1122,12 +1149,9 @@ function buildChunkHD(cx, cy) {
             dR += (nR - dR) * w; nS = NGRS[n] * w00 + NGRS[n + 1] * w10 + NGRS[n + NGR] * w01 + NGRS[n + NGR + 1] * w11; wS = w;
           }
           const ti = (py * TT + px) * 4;
-          let R0, G0, B0;
-          if (dR > 0.24) { R0 = own[ti]; G0 = own[ti + 1]; B0 = own[ti + 2]; }
-          else if (dR > 0.035) { const n = own[ti] * 0.35 + 104; R0 = n + 6; G0 = n + 4; B0 = n; } // cordón cuneta de hormigón
-          else if (dR > 0) { R0 = 78; G0 = 76; B0 = 74; }                                            // junta / cara del cordón
-          else if (dR > -0.1) { if (med) { R0 = 238; G0 = 236; B0 = 228; } else { R0 = 204; G0 = 200; B0 = 192; } } // cordón
-          else {
+          // de afuera hacia la calzada, cada franja tapa a la anterior según cuánto del píxel cubre: los bordes quedan sin escalones
+          let R0 = 0, G0 = 0, B0 = 0;
+          if (dR < EDP - 0.1) {
             a = FS[q]; b = FS[q + 1]; c = FS[q + W2]; d = FS[q + W2 + 1]; x2 = a - b - c + d;
             f = a + (b - a) * wx + (c - a) * wy + x2 * wx * wy; gx = b - a + x2 * wy; gy = c - a + x2 * wx;
             let dS = (f - 0.5) / Math.max(0.2, Math.sqrt(gx * gx + gy * gy));
@@ -1140,9 +1164,15 @@ function buildChunkHD(cx, cy) {
                 if (v > best) { best = v; outer = TXD[s]; }
               }
             }
-            const src = dS > 0 ? side : outer;
-            R0 = src[ti]; G0 = src[ti + 1]; B0 = src[ti + 2];
-            if (dS > 0 && dS < 0.06) { R0 *= 0.8; G0 *= 0.8; B0 *= 0.8; } // línea municipal
+            const kS = dS / EDP2 + 0.5, wV = kS < 0 ? 0 : kS > 1 ? 1 : kS, som = dS > 0.06 ? 1 : 1 - 0.2 * wV, wO = 1 - wV; // som: línea municipal
+            R0 = (side[ti] * wV + outer[ti] * wO) * som; G0 = (side[ti + 1] * wV + outer[ti + 1] * wO) * som; B0 = (side[ti + 2] * wV + outer[ti + 2] * wO) * som;
+          }
+          if (dR > -0.1 - EDP) {
+            let k = (dR + 0.1) / EDP2 + 0.5; if (k > 1) k = 1; // cordón
+            if (med) { R0 += (238 - R0) * k; G0 += (236 - G0) * k; B0 += (228 - B0) * k; } else { R0 += (204 - R0) * k; G0 += (200 - G0) * k; B0 += (192 - B0) * k; }
+            k = dR / EDP2 + 0.5; if (k > 0) { if (k > 1) k = 1; R0 += (78 - R0) * k; G0 += (76 - G0) * k; B0 += (74 - B0) * k; } // junta / cara del cordón
+            k = (dR - 0.035) / EDP2 + 0.5; if (k > 0) { if (k > 1) k = 1; const n = own[ti] * 0.35 + 104; R0 += (n + 6 - R0) * k; G0 += (n + 4 - G0) * k; B0 += (n - B0) * k; } // cordón cuneta de hormigón
+            k = (dR - 0.24) / EDP2 + 0.5; if (k > 0) { if (k > 1) k = 1; R0 += (own[ti] - R0) * k; G0 += (own[ti + 1] - G0) * k; B0 += (own[ti + 2] - B0) * k; }
           }
           od[o] = R0; od[o + 1] = G0; od[o + 2] = B0; od[o + 3] = 255;
         }
@@ -1453,8 +1483,8 @@ function bigMapImg() {
   if (mapImg) return mapImg;
   const w = Math.floor(W / MAPK), h = Math.floor(H / MAPK), [c, g] = canvas(w, h), id = g.createImageData(w, h);
   for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
-    let t = tiles[y * MAPK * W + x * MAPK];
-    for (let j = 0; j < MAPK; j++) for (let i = 0; i < MAPK; i++) if (tiles[(y * MAPK + j) * W + x * MAPK + i] === T_ROAD) t = T_ROAD; // que no se corten las calles
+    let t = tileGet(x * MAPK, y * MAPK);
+    if (!TUNI.includes(tilePg[(y * MAPK >> 6) * TPW + (x * MAPK >> 6)])) for (let j = 0; j < MAPK; j++) for (let i = 0; i < MAPK; i++) if (tileGet(x * MAPK + i, y * MAPK + j) === T_ROAD) t = T_ROAD; // que no se corten las calles
     const q = MAPCOL[t]; id.data[o] = q[0]; id.data[o + 1] = q[1]; id.data[o + 2] = q[2]; id.data[o + 3] = 255;
   }
   g.putImageData(id, 0, 0); if (window.ZONAS) window.ZONAS.mapa(g, 0, 0, 1 / MAPK); return mapImg = c;
@@ -1463,7 +1493,7 @@ const MINIW = 256, [miniImg, miniG] = canvas(MINIW, MINIW); let miniX = -1e9, mi
 function miniAt(tx, ty) { // esquina del recorte (en tiles) que contiene lo que muestra el minimapa
   if (Math.abs(tx - miniX - MINIW / 2) > 42 || Math.abs(ty - miniY - MINIW / 2) > 42) { // el minimapa girado ve hasta 85 tiles en diagonal
     miniX = Math.round(tx - MINIW / 2); miniY = Math.round(ty - MINIW / 2); const id = miniG.createImageData(MINIW, MINIW);
-    for (let y = 0, o = 0; y < MINIW; y++) for (let x = 0; x < MINIW; x++, o += 4) { const X = miniX + x, Y = miniY + y, q = MAPCOL[X < 0 || Y < 0 || X >= W || Y >= H ? T_WATER : tiles[Y * W + X]]; id.data[o] = q[0]; id.data[o + 1] = q[1]; id.data[o + 2] = q[2]; id.data[o + 3] = 255; }
+    for (let y = 0, o = 0; y < MINIW; y++) for (let x = 0; x < MINIW; x++, o += 4) { const X = miniX + x, Y = miniY + y, q = MAPCOL[X < 0 || Y < 0 || X >= W || Y >= H ? T_WATER : tileGet(X, Y)]; id.data[o] = q[0]; id.data[o + 1] = q[1]; id.data[o + 2] = q[2]; id.data[o + 3] = 255; }
     miniG.putImageData(id, 0, 0); if (window.ZONAS) window.ZONAS.mapa(miniG, miniX, miniY, 1);
   }
 }
@@ -2894,9 +2924,10 @@ function drawBigMap() {
   g.imageSmoothingEnabled = true; g.drawImage(bigMapImg(), ox, oy, W * s, H * s);
   g.font = `600 ${Math.round(11 * dpr)}px Fredoka, system-ui, sans-serif`; g.textAlign = 'center';
   for (const [name, x, y] of MD.places) {
-    if (!(all ? /^(Aeropuerto|Corsódromo|Cementerio|Shopping|Santa Ana|Plaza 25|Laguna|Puente)/ : /^(Plaza|Parque|Hospital|Catedral|Iglesia|Universidad|Aeropuerto|Corsódromo|Cementerio|Shopping|Santa Ana|Laguna)/).test(name)) continue;
-    g.fillStyle = '#000'; g.fillText(name, ox + x * s + 1, oy + y * s + 1);
-    g.fillStyle = '#f4f0d8'; g.fillText(name, ox + x * s, oy + y * s);
+    if (!(all ? /^(Aeropuerto|Corsódromo|Cementerio|Shopping|Santa Ana|Plaza 25|Laguna|Puente|Rotonda de Res|Puerto Ant|Barrio Santa)/ : /^(Plaza|Parque|Hospital|Catedral|Iglesia|Universidad|Aeropuerto|Corsódromo|Cementerio|Shopping|Santa Ana|Laguna)/).test(name)) continue;
+    const m = g.measureText(name).width / 2 + 4 * dpr, X = clamp(ox + x * s, ox + v[0] * s + m, ox + (v[0] + v[2]) * s - m), Y = Math.max(oy + y * s, oy + v[1] * s + 14 * dpr); if (Math.abs(X - ox - x * s) > m) continue; // que no se corte en el borde
+    g.fillStyle = '#000'; g.fillText(name, X + 1, Y + 1);
+    g.fillStyle = '#f4f0d8'; g.fillText(name, X, Y);
   }
   for (const i of ICONS) { const x = ox + i.x / TS * s, y = oy + i.y / TS * s; g.fillStyle = '#10131c'; g.beginPath(); g.arc(x, y, 9 * dpr, 0, 7); g.fill(); g.fillStyle = i.color; g.beginPath(); g.arc(x, y, 7.4 * dpr, 0, 7); g.fill(); g.fillStyle = '#10131c'; g.font = `700 ${Math.round(10 * dpr)}px system-ui, sans-serif`; g.fillText(i.ch, x, y + 3.6 * dpr); }
   for (const m of MARKERS) { const x = ox + m.x / TS * s, y = oy + m.y / TS * s; g.fillStyle = '#10131c'; g.fillRect(x - 7 * dpr, y - 7 * dpr, 14 * dpr, 14 * dpr); g.fillStyle = m.color || '#ffd030'; g.fillRect(x - 5 * dpr, y - 5 * dpr, 10 * dpr, 10 * dpr); }
@@ -2907,7 +2938,7 @@ function drawBigMap() {
   g.font = `${Math.round(16 * dpr)}px Fredoka, system-ui, sans-serif`; g.fillStyle = '#f0c030';
   g.fillText('CORRIENTES', bigEl.width / 2, 34 * dpr);
   g.font = `600 ${Math.round(11 * dpr)}px Fredoka, system-ui, sans-serif`; g.fillStyle = '#f4f0d8';
-  g.fillText((all ? 'M PARA VOLVER ·' : 'M PARA VER HASTA SANTA ANA ·') + ' Mapa © OpenStreetMap contributors · Edificios © Microsoft (ODbL) · Google Open Buildings (CC BY 4.0)', bigEl.width / 2, bigEl.height - 14 * dpr);
+  g.fillText((all ? 'M PARA VOLVER ·' : 'M PARA VER TODO EL MAPA ·') + ' Mapa © OpenStreetMap contributors · Edificios © Microsoft (ODbL) · Google Open Buildings (CC BY 4.0)', bigEl.width / 2, bigEl.height - 14 * dpr);
 }
 
 // ============================================================ RENDER
@@ -3083,7 +3114,8 @@ function update(dt) {
   for (const pk of pickups) if (pk.respawn > 0) pk.respawn -= dt;
   // cámara: sigue con anticipación y se aleja con la velocidad (como los clásicos)
   const pc = player.car || player.bus, sp = pc ? Math.hypot(pc.vx, pc.vy) : 0;
-  const tx = player.x + (pc ? pc.vx * 0.5 : 0), ty = player.y + (pc ? pc.vy * 0.5 : 0);
+  const an = pc && pc.fly && sp > 440 ? 0.25 + 110 / sp : 0.5; // muy rápido y alto, el avión no se va al borde
+  const tx = player.x + (pc ? pc.vx * an : 0), ty = player.y + (pc ? pc.vy * an : 0);
   cam.x += (tx - cam.x) * Math.min(1, dt * 4); cam.y += (ty - cam.y) * Math.min(1, dt * 4);
   // se aleja recién desde ~50 px/s, con curva suave y un tope: las motos casi no alejan (se veían diminutas)
   const zFar = !pc ? 1 : pc.fly ? (pc.z > 8 ? 0.62 : pc.type === 'jet' ? 0.62 : 0.78) : (VTYPE[pc.type] || {}).moto ? 0.88 : pc.l > 40 ? 0.74 : 0.8;

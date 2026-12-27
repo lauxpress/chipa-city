@@ -54,6 +54,60 @@ def ov_node(lon, lat):
     return node_at[k]
 
 
+# Del Chaco va solo la franja de la Ruta 16 hasta la rotonda de entrada a Resistencia (la ciudad queda para más adelante) y el
+# camino a Antequera; lo demás de ese lado es monte y riachos.
+from shapely.geometry import LineString as _L0, Point as _P0
+from shapely.ops import unary_union as _u0
+from shapely.prepared import prep as _prep
+CHACO_LON = -58.868
+_eje16 = _u0([_L0([proj(q[1], q[0]) for q in s_["p"]]) for s_ in ov["segments"]
+              if s_["n"] in ("Ruta Nacional 16", "Autovía Nicolás Avellaneda", "Rotonda Nicolás Avellaneda y Sabín")])
+_franja = _prep(_eje16.buffer(380 / TILE_M))
+
+
+def fuera_chaco(p, camino=False):  # p: puntos [lon, lat]
+    if min(q[0] for q in p) > CHACO_LON:
+        return False
+    return not (all if camino else any)(_franja.contains(_P0(proj(q[1], q[0]))) for q in p)
+
+
+n_ = len(ov["buildings"])
+ov["buildings"] = [b for b in ov["buildings"] if not fuera_chaco(b[4][:1])]
+ov["segments"] = [s_ for s_ in ov["segments"] if not fuera_chaco(s_["p"], True) or s_["c"] == "trunk" or s_["c"] == "tertiary" and min(q[0] for q in s_["p"]) > -58.8897]
+print("edificios de Resistencia que no van:", n_ - len(ov["buildings"]))
+
+# Ruta 12, de la rotonda de la Virgen al acceso a Santa Ana: la mano que va a la ciudad está habilitada y lleva los dos
+# sentidos; la otra calzada es la obra parada. En OSM son estas vías sin asfaltar. No entra en la red de tránsito: acá se
+# separa del asfalto (el juego dibuja las rutas más anchas que las reales) y la arma game/ruta12.js.
+OBRA_IDS = {"w652181800", "w1253245876", "w1253245878"}
+OBRA_W, OBRA_SEP = 3.5, 8.2    # medio ancho y distancia mínima entre ejes, en tiles
+_ob = [s_ for s_ in ov["segments"] if s_["way"] in OBRA_IDS]
+ov["segments"] = [s_ for s_ in ov["segments"] if s_["way"] not in OBRA_IDS]
+_pav = [s_ for s_ in ov["segments"] if s_["n"] == "Ruta Nacional 12" and s_["u"]]
+_pl = [_L0([proj(q[1], q[0]) for q in s_["p"]]) for s_ in _pav]
+from shapely.ops import linemerge as _lm0, nearest_points as _np0
+_eje = _lm0([_L0([proj(q[1], q[0]) for q in s_["p"]]) for s_ in _ob])
+assert _eje.geom_type == "LineString"
+if _eje.coords[0][0] > _eje.coords[-1][0]:
+    _eje = _L0(list(_eje.coords)[::-1])
+_pu = _u0(_pl); OBRA = []
+_n = int(_eje.length / 6)
+for k in range(_n + 1):
+    a, b, c = (_eje.interpolate(min(1, max(0, (k + d) / _n)), normalized=True) for d in (0, -1.5, 1.5))
+    tx, ty = c.x - b.x, c.y - b.y; tl_ = math.hypot(tx, ty); nx_, ny_ = -ty / tl_, tx / tl_   # derecha yendo a Santa Ana
+    q = _np0(_pu, a)[0]; d = (a.x - q.x) * nx_ + (a.y - q.y) * ny_
+    e = max(d, OBRA_SEP); OBRA.append([q.x + nx_ * e, q.y + ny_ * e])
+for _ in range(6):
+    OBRA = [OBRA[0]] + [[(a[i] + 2 * b[i] + c[i]) / 4 for i in (0, 1)] for a, b, c in zip(OBRA, OBRA[1:], OBRA[2:])] + [OBRA[-1]]
+print("obra de la Ruta 12: %.0f m" % (_L0(OBRA).length * TILE_M))
+# las calles que llegaban a la calzada en obra la cruzan hasta el asfalto (retornos)
+_on = {tuple(q) for s_ in _ob for q in s_["p"]}; _pn = {tuple(q) for s_ in _pav for q in s_["p"]}
+_md = lambda a, b: math.hypot((a[0] - b[0]) * MX, (a[1] - b[1]) * MY)
+for q in sorted({tuple(q) for s_ in ov["segments"] for q in (s_["p"][0], s_["p"][-1])} & _on - _pn):
+    c = min(_pn, key=lambda t: _md(t, q))
+    if _md(c, q) < 90:
+        ov["segments"].append({"way": "retorno", "c": "tertiary", "s": "", "n": "", "o": 0, "b": 0, "l": 0, "u": "paved", "p": [list(q), list(c)]})
+
 _added = 0
 for i, s_ in enumerate(ov["segments"]):
     pp = [(q[1], q[0]) for q in s_["p"]]
@@ -100,9 +154,9 @@ for a_ in ov["areas"]:
     if a_["c"] == "airport":
         airport = [proj(q[1], q[0]) for q in a_["p"][0][0]]
 ov_water = np.array(_z[0]) > 0; del _z
-# tierra firme es el pedazo más grande; las islas y la costa del Chaco, monte
+# tierra firme es el pedazo del centro; las islas y la costa del Chaco, monte
 from scipy.ndimage import label as _label
-_lb, _n = _label(~ov_water); _isla = (_lb > 0) & (_lb != np.bincount(_lb.ravel())[1:].argmax() + 1); del _lb
+_lb, _n = _label(~ov_water); _isla = (_lb > 0) & (_lb != _lb[OY + 700, OX + 1500]); del _lb
 _g = np.array(img); _g[_isla] = GRASS; _g[ov_water] = WATER; del _isla; img = Image.fromarray(_g); dr = ImageDraw.Draw(img); del _g
 
 GREEN = {("leisure", "park"), ("leisure", "garden"), ("leisure", "pitch"), ("leisure", "playground"),
@@ -264,6 +318,10 @@ for w in ways.values():
         if len(pts) > 1 and any(0 <= x < W and 0 <= y < H for x, y in pts):
             paths.append([round(c, 1) for xy in pts for c in xy])
 
+# La calzada en obra de la Ruta 12: tierra; lo que la cruza se dibuja encima
+_oi = Image.fromarray(grid); ImageDraw.Draw(_oi).line([tuple(q) for q in OBRA], fill=DIRT, width=int(2 * OBRA_W + 1), joint="curve")
+grid = np.array(_oi); del _oi
+
 # 5) Calles, por importancia (las grandes al final)
 ROAD_W = {"service": 3, "unclassified": 5, "residential": 5, "tertiary": 7, "secondary": 7,
           "secondary_link": 4, "primary": 8, "primary_link": 4, "trunk": 8, "trunk_link": 4,
@@ -271,6 +329,8 @@ ROAD_W = {"service": 3, "unclassified": 5, "residential": 5, "tertiary": 7, "sec
 def road_width(t):
     hw = t.get("highway")
     lanes = "".join(ch for ch in t.get("lanes", "") if ch.isdigit())
+    if t.get("name") == "Ruta Nacional 12" and t.get("oneway") != "yes":
+        return 6
     if t.get("oneway") == "yes" and hw in ("trunk", "primary", "secondary", "tertiary"):
         return 4  # una mano de avenida o colectora (2 carriles)
     return ROAD_W[hw]
@@ -585,12 +645,12 @@ grid[shore] = GRASS
 beach = 0
 for y in range(OY + int(835 * K), OY + min(H0, int(1010 * K))):
     row = grid[y]
-    xs = np.where(row[:int(700 * K)] == WATER)[0]
+    xs = np.where(row[:OX + int(700 * K)] == WATER)[0]
     if xs.size == 0:
         continue
     x = int(xs.max()) + 1
     run = []
-    while x < min(W, int(700 * K)) and row[x] in (GRASS, YARD, FOOTPATH, DIRT):
+    while x < min(W, OX + int(700 * K)) and row[x] in (GRASS, YARD, FOOTPATH, DIRT):
         run.append(x); x += 1
     if x < W and row[x] in (ROAD, SIDEWALK, MEDIAN, PARKING) and len(run) > 8:
         for xx in run[:-4]:
@@ -691,6 +751,7 @@ for w in ways.values():
             road_geoms.append(LineString(pts).buffer(wt / 2 + 1.0, quad_segs=2))
 for g in ave_parts:
     road_geoms.append(g.buffer(1.0, quad_segs=2))
+road_geoms.append(LineString(OBRA).buffer(OBRA_W + 1.5, quad_segs=2))
 road_tree = STRtree(road_geoms)
 
 
@@ -1063,9 +1124,10 @@ def affine_lsq(pairs):
 
 def add_path(pts, width=1):  # sendero: polilínea suave para el dibujo + tiles de sendero (pasto sin arboleda al azar)
     paths.append([round(c, 1) for xy in pts for c in xy])
-    im_ = Image.new("L", (W, H), 0); ImageDraw.Draw(im_).line(pts, fill=1, width=width)
-    m = (np.array(im_) > 0) & np.isin(grid, [GRASS, YARD])
-    grid[m] = FOOTPATH
+    x0, y0 = max(0, int(min(p[0] for p in pts)) - 4), max(0, int(min(p[1] for p in pts)) - 4)
+    sub = grid[y0:int(max(p[1] for p in pts)) + 5, x0:int(max(p[0] for p in pts)) + 5]
+    im_ = Image.new("L", sub.shape[::-1], 0); ImageDraw.Draw(im_).line([(x - x0, y - y0) for x, y in pts], fill=1, width=width)
+    sub[(np.array(im_) > 0) & np.isin(sub, [GRASS, YARD])] = FOOTPATH
 
 
 def drop_paths_in(poly):  # saca los senderos de OSM que caen enteros adentro (se redibujan desde la captura)
@@ -1343,6 +1405,7 @@ poi = {k: v for k, v in poi.items() if v}
 print("POI:", poi)
 
 clipped = 0
+_xt, _xo = STRtree(excl_polys), STRtree(excl_osm)
 bcount, bnames = 0, []
 from shapely.geometry import Point as _Pt2
 for kind, polys in ((0, ms_polys), (1, osm_polys), (2, [b[2] for b in work_buildings])):
@@ -1351,7 +1414,7 @@ for kind, polys in ((0, ms_polys), (1, osm_polys), (2, [b[2] for b in work_build
         continue  # edificio de OSM rehecho a mano (p. ej. la escuela de la Plaza de la Cruz)
     if (kind == 0 and excl_polys) or (kind == 1 and not osm_names[oi] and excl_osm):
         cxp = sum(p[0] for p in orig) / len(orig); cyp = sum(p[1] for p in orig) / len(orig)
-        if any(ex.contains(_Pt2(cxp, cyp)) for ex in (excl_polys if kind == 0 else excl_osm)):
+        if len((_xt if kind == 0 else _xo).query(_Pt2(cxp, cyp), predicate="within")):
             continue  # en la manzana especial mandan los edificios dibujados a mano
     parts = clip_building(orig)
     kcode = kind if kind < 2 else work_buildings[oi][0]
@@ -1432,7 +1495,7 @@ for e, ls in _cnt.items():
 if _best:
     _, a, b, mx_, my_, ls = _best
     dx, dy = node_xy[b][0] - node_xy[a][0], node_xy[b][1] - node_xy[a][1]; L = math.hypot(dx, dy) or 1
-    poi["parada_colectivo"] = near_tile(mx_ - dy / L * 4, my_ + dx / L * 4, (SIDEWALK,))
+    poi["parada_colectivo"] = near_tile(OX + 1441, OY + 711, (SIDEWALK,))   # fija: las misiones se midieron con esta
     print("parada de colectivos:", poi["parada_colectivo"], names[edges[0][3]] if False else "", "líneas", ls)
 
 # ---- Lugares de la zona nueva que usan otros módulos -------------------------------------------------------------
@@ -1446,6 +1509,7 @@ def lugar(nombre, lat, lon):
 
 lugar("Aeropuerto Piragine Niveyro", -27.4486, -58.7590); lugar("Corsódromo Nolo Alías", -27.4466, -58.7518)
 lugar("Cementerio San Juan Bautista", -27.4872, -58.8535); lugar("Shopping Centenario", -27.4715, -58.8072)
+lugar("Barrio Santa Catalina", -27.5260, -58.8110); lugar("Rotonda de Resistencia", -27.4150, -58.9687); lugar("Puerto Antequera", -27.4395, -58.8560)
 lugar("Santa Ana de los Guácaras", -27.4555, -58.6549); lugar("Laguna Brava", -27.4860, -58.7010); lugar("Laguna Soto", -27.4610, -58.7320)
 _w = (SIDEWALK, PEATONAL)
 _cem = next(pts for nm, pts in cemeteries if "San Juan" in nm); _cc = _P(_cem).centroid
@@ -1454,13 +1518,14 @@ poi["centenario"] = near_tile(*tl(-27.47005, -58.80835), (PARKING, SIDEWALK, PEA
 poi["shopping"] = near_tile(*tl(-27.4715, -58.8083), (PARKING, SIDEWALK, PEATONAL))
 poi["aeropuerto"] = near_tile(*tl(-27.44914, -58.75858))
 poi["corsodromo"] = near_tile(*tl(-27.4466, -58.7518), (SIDEWALK, PEATONAL, YARD, FOOTPATH, GRASS))
+poi["resistencia"] = [int(v) for v in tl(-27.41497, -58.96874)]   # el medio de la rotonda (Avellaneda y Sabín)
 poi["santa_ana"] = near_tile(*tl(-27.4555, -58.6549))
 print("POI zona nueva:", {k: poi[k] for k in ("cementerio", "centenario", "shopping", "aeropuerto", "corsodromo", "santa_ana")})
 # aeropuerto: eje de la pista, calles de rodaje y plataforma
 aero = {"pista": [], "rodajes": [], "plataforma": [], "predio": [round(c, 1) for xy in airport for c in xy] if airport else []}
 for l_ in ov["lines"]:
     pts = [round(c, 2) for q in l_["p"] for c in proj(q[1], q[0])]
-    if l_["c"] == "runway": aero["pista"] = pts
+    if l_["c"] == "runway" and l_["p"][0][1] > -27.47: aero["pista"] = pts
     elif l_["c"] == "taxiway": aero["rodajes"].append(pts)
 for a_ in ov["areas"]:
     if a_["c"] == "apron": aero["plataforma"].append([round(c, 2) for q in a_["p"][0][0] for c in proj(q[1], q[0])])
@@ -1497,15 +1562,30 @@ for q in shades:
 work_props["shades"] = _shade_quads
 print("medias sombras:", len(_shade_quads), "autos abajo:", len(playones))
 
-# RLE (valor, largo<=255) + base64
-flat = grid.flatten()
-change = np.flatnonzero(np.diff(flat)) + 1
-starts = np.concatenate(([0], change)); ends = np.concatenate((change, [flat.size]))
-rle = bytearray()
-for s0, e0 in zip(starts, ends):
-    v = int(flat[s0]); n = int(e0 - s0)
-    while n > 0:
-        k = min(n, 255); rle += bytes((v, k)); n -= k
+# Pisos: cada fila se guarda como diferencia con la de arriba. Un byte por tramo: tipo (15 = igual que arriba) y largo; si el
+# largo no entra en 4 bits, sigue en varint. Lo lee game.js.
+def pack_tiles(g):
+    o = bytearray(); prev = np.zeros(W, np.uint8)
+    for row in g:
+        same = row == prev
+        # los tramos iguales a la fila de arriba de menos de 3 tiles no convienen: van como tipo
+        code = np.where(same, 15, row).astype(np.uint8)
+        ch = np.flatnonzero(np.diff(code)) + 1; st = np.concatenate(([0], ch)); en_ = np.concatenate((ch, [W]))
+        for a_, b_ in zip(st[(en_ - st < 3)], en_[(en_ - st < 3)]):
+            if code[a_] == 15: code[a_:b_] = row[a_:b_]
+        ch = np.flatnonzero(np.diff(code)) + 1; st = np.concatenate(([0], ch)); en_ = np.concatenate((ch, [W]))
+        for a_, n_ in zip(st.tolist(), (en_ - st).tolist()):
+            v = int(code[a_])
+            if n_ < 16: o.append(v << 4 | n_); continue
+            o.append(v << 4); n_ -= 16
+            while n_ > 127: o.append(n_ & 127 | 128); n_ >>= 7
+            o.append(n_)
+        prev = row
+    return o
+
+
+rle = pack_tiles(grid)
+
 
 def varint(vals):
     """Enteros con signo -> zigzag + varint, en base64 (los edificios son la mitad del archivo)."""
@@ -1537,7 +1617,7 @@ data = {
     "nodes": [c for xy in node_xy for c in xy],
     "edges": [v for e in edges for v in e],
     "names": names, "spawn": [round(spawn[0], 1), round(spawn[1], 1)], "places": places, "paths": paths, "buildings": compact(bflat), "bnames": bnames, "bridges": bridges, "routes": bus_routes,
-    "signals": signals, "addresses": addresses, "props": work_props, "poi": poi, "ave": ave, "canteros": [[round(c, 2) for xy in g.exterior.coords[:-1] for c in xy] for g in canteros], "notrees": notrees, "playones": playones, "aeropuerto": aero, "corsodromo": corso, "mlamps": mlamps, "mpalms": mpalms,
+    "obra12": {"eje": [round(c, 2) for q in OBRA for c in q], "w": OBRA_W}, "signals": signals, "addresses": addresses, "props": work_props, "poi": poi, "ave": ave, "canteros": [[round(c, 2) for xy in g.exterior.coords[:-1] for c in xy] for g in canteros], "notrees": notrees, "playones": playones, "aeropuerto": aero, "corsodromo": corso, "mlamps": mlamps, "mpalms": mpalms,
     "attribution": "Mapa © OpenStreetMap contributors (ODbL)",
 }
 OUT.write_text("// Generado por tools/build_map.py — Datos © OpenStreetMap contributors (ODbL)\n"
@@ -1546,7 +1626,7 @@ OUT.write_text("// Generado por tools/build_map.py — Datos © OpenStreetMap co
 
 PAL = np.array([[70, 60, 75], [60, 60, 68], [150, 150, 150], [70, 140, 60], [40, 90, 170], [220, 200, 140],
                 [170, 100, 80], [110, 100, 90], [180, 90, 70], [90, 90, 100], [190, 170, 120], [86, 112, 72], [40, 90, 170], [70, 150, 70], [140, 116, 84]], dtype=np.uint8)
-Image.fromarray(PAL[grid]).save(PREVIEW)
+Image.fromarray(PAL[grid[::4, ::4]]).save(PREVIEW)   # uno de cada cuatro tiles
 print(f"mapa {W}x{H} tiles ({W*TILE_M/1000:.1f} x {H*TILE_M/1000:.1f} km), rle {len(rle)} bytes, "
       f"nodos {len(node_xy)}, aristas {len(edges)}, spawn {spawn}, lugares {len(places)}")
 print("edificios:", len(osm_polys), "OSM +", len(ms_polys), "satélite; recortados por calles:", clipped)

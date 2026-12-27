@@ -6,12 +6,18 @@ del área del juego se saltean. Los usa tools/make_recorridos.py, que escribe
 game/recorridos.js; `build` (la versión vieja, sin enlazar la ida con la vuelta) la sigue usando tools/build_map.py para elegir
 la parada de las misiones.
 """
-import difflib, heapq, math, re, unicodedata
+import difflib, functools, heapq, math, re, unicodedata
 
 STOP = {"av", "avenida", "gdor", "gobernador", "tte", "teniente", "dr", "doctor", "sargento", "sgto", "pje", "pasaje",
         "gral", "general", "calle", "de", "del", "la", "el", "los", "las", "y", "bo", "b", "pres", "presidente"}
 
 
+@functools.lru_cache(None)
+def parecido(a, b):
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+@functools.lru_cache(None)
 def norm(s):
     s = unicodedata.normalize("NFD", s.lower())
     s = "".join(c for c in s if unicodedata.category(c) != "Mn")
@@ -35,7 +41,7 @@ def match_name(route_name, osm_names):
             continue
         score = 0.0
         for a in rt:
-            sc = max((difflib.SequenceMatcher(None, a, b).ratio() if len(a) > 1 else (1.0 if b.startswith(a) else 0)) for b in ot)
+            sc = max((parecido(a, b) if len(a) > 1 else (1.0 if b.startswith(a) else 0)) for b in ot)
             score += sc
         score /= len(rt)
         score -= 0.04 * max(0, len(ot) - len(rt))  # penaliza nombres con muchas palabras de más
@@ -159,9 +165,9 @@ def names_for(street, osm):
 class Net:
     """Red de calles con búsqueda tramo a tramo: conoce los giros, así no pega la vuelta en U en el medio de una cuadra."""
 
-    def __init__(self, xy, edges, names, xmax=6600, avoid=()):
+    def __init__(self, xy, edges, names, xmin=0, xmax=6600, avoid=()):
         self.xy, self.E, self.names, avoid = xy, edges, names, set(avoid)
-        self.use = [bool(f & 1) and xy[a][0] < xmax and xy[b][0] < xmax and i not in avoid for i, (a, b, f, ni) in enumerate(edges)]
+        self.use = [bool(f & 1) and xmin < xy[a][0] < xmax and xmin < xy[b][0] < xmax and i not in avoid for i, (a, b, f, ni) in enumerate(edges)]
         self.solo_conexos()
         self.len = [math.dist(xy[a], xy[b]) for a, b, f, ni in edges]
         out = {}
@@ -224,7 +230,10 @@ class Net:
 
     def near(self, p, r=14):
         """Tramos que llegan cerca de un punto fijo."""
-        k = {i: math.dist(self.xy[e[1]], p) for i, e in enumerate(self.E) if self.use[i] and math.dist(self.xy[e[1]], p) < 160}
+        for lejos in (160, 500, 1500):
+            k = {i: math.dist(self.xy[e[1]], p) for i, e in enumerate(self.E) if self.use[i] and math.dist(self.xy[e[1]], p) < lejos}
+            if k:
+                break
         m = min(k.values())
         return {i for i, d in k.items() if d < m + r}
 

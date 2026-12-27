@@ -9,6 +9,7 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 - `game/map.js` — datos generados por `tools/build_map.py` (`window.MAPDATA`: tiles RLE, red vial, edificios, props, puentes, recorridos de colectivos).
 - `game/game.js` — lógica (IIFE): tiles de 2,25 m = 12 px (`TS = 12`, 5,33 px por metro en horizontal), autos, peatones, policía, armas, HUD, minimapa, chunks de piso dibujados en canvas 2D.
 - `game/render3d.js` — render 3D con Three.js (cámara perspectiva inclinada 31° desde el sur, FOV 32): piso = canvases de chunk como textura, edificios extruidos, landmarks, puente, faroles, props. Escala vertical: `FLOOR = 10` px por 3 m (`MPX = 10/3` px por metro en altura).
+- `game/calidad.js` — niveles de calidad (Ultra, Alta, Media, Baja), relieve de los materiales, reflejos y oclusión ambiental. `R3.setCalidad(nivel)` los aplica; si el juego viene lento, `medir()` en render3d.js baja sola la resolución. Un material nuevo de pared o techo toma el relieve al pasar por `seeThrough`; uno de piso, con `CALIDAD.piso(material)`.
 - `game/vida.js` — vida de ciudad: reloj (un día = 24 min) con siesta y noche, 28 lugares con historia, 40 chipás de oro, vendedoras de chipá, changas libres (T) y cuaderno (G). Se carga después de game.js y usa solo `window.Chipa`.
 - `game/zonas.js` — lo que se arma con datos del mapa: medias sombras, pista y plataforma del aeropuerto, tribunas y portales del corsódromo. `ZONAS.ocupa(x, y)` dice dónde no crecen árboles.
 - `game/terraza.js` — terraza y escalera del Paseo del Puerto. `TERRAZA.nivel(e)` da la altura de quien anda a pie (`e.arriba`). Ojo al poner a alguien de una misión: `snapWalk` mira el tile, no si hay un edificio encima.
@@ -96,9 +97,16 @@ lámina 2D (nota, candado) y resuelve cuando `key` devuelve `true`.
 | `trabajo` | Oficina del jugador (manzana Bolívar / Belgrano / P. Borgatti / Don Bosco): briefing + puzzle de tablero eléctrico | tercera persona |
 | `tunel` | Túneles coloniales bajo las iglesias (entrada en La Merced / Cruz de los Milagros): laberinto con antorcha, trampas y salida al río | primera persona (dungeon crawler) |
 | `higuera` | Cuevas bajo las raíces de la Higuera de la India del Parque Mitre: tesoros de la Guerra de la Triple Alianza | tercera persona |
+| `campanario` | Campanario de Santa Ana: repetir la melodía tirando de cuatro sogas | tercera persona |
 | `santuario` | Altarcito rojo del Gauchito Gil: ofrenda y acertijo | tercera persona |
 
 `Chipa.futbol.play(opts)` → `Promise<{ok, golesJugador, golesRival}>` (futbol.js): fútbol 5 o 7 visto desde arriba, una tecla patea y otra pasa.
+
+Los otros deportes, para usarlos desde una misión:
+- `Chipa.golf.play({ hoyos: [18], rival, dificultad: 1..10, titulo, intro, empateGana })` → `{ ok, golpes, golpesRival }`. Sin rival gana quien hace el par o menos. `GOLF.entrada` es la entrada, en px.
+- `Chipa.basquet.partido({ rival, colores: [camiseta, vivo], dificultad, titulo, puntos: 15, segundos: 150, hora })` → `{ ok, puntos, rival }`.
+- `Chipa.scenes.play('tenis' | 'padel', { rival, dificultad, titulo, juegos: 3, polvo, hora })` → `{ ok, data: { juegos: [vos, rival] } }`.
+- Al salir con ESC, las escenas devuelven `{ ok: false, data: { quit: true } }`. `hora` es `'dia'`, `'tarde'` o `'noche'`.
 
 ## Tipos de jugabilidad en el mundo (motor de misiones)
 
@@ -154,8 +162,22 @@ Un lugar (`at`) es `[lat, lon]` o el nombre de una entrada de `MISSION_PLACES`. 
 | `scene` | `id` (ver catálogo), `opts` (libre: dificultad, textos, etc.) |
 | `futbol` | `opts: {rival, minutos, jugadores, dificultad 1-10, ritmo}` (`ritmo` 1 = velocidad vieja; si no se pone usa la de Opciones, 0.65) |
 | `timer` | `secs`, `text` |
-| `choice` | `prompt`, `options: [{text, set: {flag: valor}, goto: índice de paso opcional}]` |
-| `cond` | `flag`, `then: índice de paso`, `else: índice de paso` |
+| `choice` | `prompt`, `options: [{text, set: {flag: valor}, goto: label opcional}]` |
+| `cond` / `jump` | `flag`, `then`, `else` / `to`: el `label` de un paso |
+| `cine` | `hora` opcional, `tomas: [{at, dx, dy, zoom, tilt, giro, secs, a: {…}, text, titulo, arriba, sub, golpe, gente, autos}]` |
+| `acoso` | autos que te embisten: `at` (destino; sin él hay que frenarlos a todos), `n` a la vez, `total`, `aguante`, `vmax`, `frases` |
+| `ruta12` | la obra de `window.RUTA12` con carga frágil: `carga`, `frases`, `hitos: [[0-1, who, texto]]`, `gomeria`, `ritmo` (px/s del reloj) |
+| `foto` | `blancos: [{who, at, ronda: [[dx, dy]], titulo, linea}]`: acercarse por fuera del cono y quedarse quieto |
+| `romper` | `carteles: [{at, texto, sub, linea}]`, `plata`: pasarlos por arriba con envión o con explosivos |
+| `vuelo` | `aros: [{at, alto: 0-1 del techo del avión}]`, `salto: {at, r}` en paracaídas |
+| `rio` | `por: [lugares]`, `pegado` (s), `kind`: seguir una embarcación sin despegarse |
+| `corso`, `golf`, `campana` | `pide` (0-1 de público) · `opts` de `Chipa.golf.play` · `veces`, `voces` |
+| `viaje` | `desde`, `at`, `antes` (m): elipsis; reaparecés en auto a esa distancia del destino |
+| `marca` | `f(run)`: anota algo en `run.stats` para las medallas |
+
+**Presentación de las misiones:** `game/cine.js` (`CINE`) maneja la cámara de las charlas y las tomas, la tapa de El Chamigo y el álbum.
+Los tipos de paso nuevos viven en `game/misiones_pasos.js` y se registran con `Chipa.missions.motor` (`STEPS`, `ACCION`). Cada misión puede
+traer `par` (segundos), `extra: {t, f(run)}` y `diario: {titulo, bajada}`. Las escenas 3D se dibujan a 432, 720 o 1080 líneas según la calidad.
 
 **Reintentos:** cada paso jugable guarda un punto de control (lugar, vehículo, flags) y ENTER reintenta desde ahí. Cada fallo del mismo paso lo afloja: +20% de reloj, −1★ y 2 s más de ventaja en las fugas, −1 de dificultad en escenas y fútbol (el fútbol puede bajar hasta −3).
 
