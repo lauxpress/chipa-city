@@ -179,8 +179,8 @@
     hueso(PIE1, E, 0, 1.12, 3.95, sw, estira * 0.5); hueso(PIE2, E, 0, -1.12, 3.95, -sw, -estira * 0.5);
     hueso(CAN1, H[PIE1], 0, 0, -1.95, dobla(-c), 0); hueso(CAN2, H[PIE2], 0, 0, -1.95, dobla(c), 0);
     const codo = corre && mueve ? -1.5 : -0.18, baila = p.baila ? Math.sin(reloj * 6 + nino * 9) : 0;
-    const a1 = gun ? -1.45 : p.saluda ? -2.7 : P.a1 !== undefined ? P.a1 : -sw * 0.9 - baila * 0.5, a2 = P.a2 !== undefined ? P.a2 : sw * 0.9 + baila * 0.5;
-    hueso(BRA1, E, 0, gun ? 3.05 : m.by, 7.5, a1, gun ? 0 : 0.07 + estira * 3); hueso(BRA2, E, 0, -m.by, 7.5, a2, -0.07 - estira * 3);
+    const a1 = gun ? -1.45 : p.saluda ? -2.7 : P.a1 !== undefined ? P.a1 : -sw * 0.9 - baila * 0.5, a2 = gun && p.dosManos ? -1.35 : P.a2 !== undefined ? P.a2 : sw * 0.9 + baila * 0.5;
+    hueso(BRA1, E, 0, gun ? 3.05 : m.by, 7.5, a1, gun ? 0 : 0.07 + estira * 3); hueso(BRA2, E, 0, -m.by, 7.5, a2, gun && p.dosManos ? 0.75 : -0.07 - estira * 3);
     hueso(ANT1, H[BRA1], 0, 0, -1.7, gun ? 0 : p.saluda ? -0.3 + Math.sin(reloj * 8) * 0.35 : P.c1 !== undefined ? P.c1 : codo, 0); hueso(ANT2, H[BRA2], 0, 0, -1.7, P.c2 !== undefined ? P.c2 : codo, 0);
     hueso(CAB, E, 0, 0, 7.6, corre && mueve ? -0.1 : 0, 0, m.cab); if (!mueve && !caido) H[CAB].multiply(W2.makeRotationZ(Math.sin(reloj * 0.7 + nino * 11) * 0.22));
     for (const t of m.P) { W2.multiplyMatrices(H[t.hueso], t.M); poner(t.forma, W2, t.col, k); }

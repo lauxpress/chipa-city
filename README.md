@@ -19,7 +19,7 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | Flechas / WASD | caminar · manejar |
 | Enter / F | robar auto · bajarse |
 | Espacio | disparar (a pie) · freno de mano (en auto) |
-| Q / E | cambiar arma |
+| Q / E, 1 a 7 | cambiar arma |
 | T | changa: en auto, remís · en moto, reparto de chipá |
 | ENTER en una parada | elige qué línea esperar; con el colectivo frenado, del lado de la puerta, paga el boleto ($20) y sube de pasajero. Del lado del chofer lo robás |
 | Arriba del colectivo | ENTER toca el timbre (bajás en la próxima parada, o ahí mismo si está frenado); ESPACIO adelanta el viaje |
@@ -67,8 +67,11 @@ de Gobierno y una oficina con tablero eléctrico. Y hay un partido de fútbol en
 
 ## Armas y destrucción
 
-Pistola, uzi, escopeta, fusil, granadas, molotov y lanzamisiles: se juntan en las cajas de la calle y se cambian con Q / E. Los datos
-están en `WEAPONS` (`game/game.js`); lo que vuela y explota, en `game/armas.js`.
+Hay 21 armas, en siete grupos que se eligen con los números: pistolas (1), subfusiles (2), escopetas (3), fusiles (4), pesadas (5),
+explosivos (6) y machete (7). Q / E pasa de una a la otra, y tocando el arma de abajo a la izquierda se abre el arsenal completo. Se juntan
+en las cajas de la calle; en la plaza donde arranca el juego hay una caja de cada una. Los datos, los modelos y el reparto están en
+`game/arsenal.js` (para sumar un arma: una línea en `ARMAS`, su modelo en `MODELOS` y su lugar en `ORDEN`); las llamas, los tajos y lo que
+vuela o explota, en `game/armas.js`.
 
 Hay once tanques de agua que se rompen con física (`game/destruccion.js`, sobre el motor cannon-es, licencia MIT, incluido en
 `game/vendor/`): el de La Unidad, que existe, y diez de chapa en lugares inventados. En la vereda más cómoda cerca de cada uno hay un
