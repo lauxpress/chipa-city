@@ -1291,6 +1291,7 @@ function createMatch(opts, done) {
     VW = Math.ceil(innerWidth / SC); VH = Math.ceil(innerHeight / SC);
     cv.width = VW; cv.height = VH; cv.style.width = VW * SC + 'px'; cv.style.height = VH * SC + 'px';
     ctx.imageSmoothingEnabled = false;
+    if (V3) V3.medir();
   }
 
   // ---- mundo proyectado: x igual, y * PY - z * PZ
@@ -1536,6 +1537,7 @@ function createMatch(opts, done) {
   }
 
   // ---- dibujo en vivo
+  let V3 = null; // la vista en 3D (futbol3d.js); sin WebGL queda la de siempre, en 2D
   const P = (x, y, z = 0) => [Math.round(x - camX + shx), Math.round(y * PY - z * PZ - camY + shy)];
   function updateCamera(dt, snap) {
     let fx = ball.x + ball.vx * 0.25, fy = ball.y + ball.vy * 0.2;
@@ -1861,7 +1863,21 @@ function createMatch(opts, done) {
     // papelitos
     for (const c of M.conf) { ctx.fillStyle = c.col; ctx.fillRect(Math.round(c.x), Math.round(c.y), c.w, c.w === 2 ? 1 : 2); }
   }
+  // en 3D la cancha va en su propio lienzo y acá queda lo pixelado: marcador, radar, carteles y la barra de fuerza
+  function draw3D(dt) {
+    ctx.clearRect(0, 0, VW, VH); V3.dibujar(dt);
+    const c = M.ctrl;
+    if (c && !DEMO && (c.charging || c.charge > 0) && ['play', 'kickoff', 'restart', 'dead'].includes(M.phase)) {
+      const [px, py] = V3.punto(c.x, c.y), sx = Math.round(px * VW), sy = Math.round(py * VH) + 5, w = 20;
+      ctx.fillStyle = '#000'; ctx.fillRect(sx - w / 2 - 1, sy, w + 2, 5);
+      ctx.fillStyle = c.charge < 0.5 ? '#40e060' : c.charge < 0.85 ? '#ffe040' : '#ff4040'; ctx.fillRect(sx - w / 2, sy + 1, Math.round(c.charge * w), 3);
+    }
+    if (M.phase !== 'intro') drawHUD();
+    drawBig();
+    drawOverlays();
+  }
   function draw(dt) {
+    if (V3) return draw3D(dt);
     updateCamera(dt);
     ctx.fillStyle = '#05060c'; ctx.fillRect(0, 0, VW, VH);
     // torres de luz de atrás
@@ -1914,27 +1930,31 @@ function createMatch(opts, done) {
     removeEventListener('blur', onBlur); removeEventListener('resize', resize);
     setTimeout(() => AU.close(), 1200);
     document.body.classList.remove('en-futbol');
-    cv.remove();
+    cv.remove(); if (V3) V3.cerrar();
     try { if (Chipa.closeModal) Chipa.closeModal(); } catch (e) { console.error(e); }
     const r = M.result || { ok: false, golesJugador: M.score[0], golesRival: M.score[1] };
     if (Chipa.futbol._dbg && Chipa.futbol._dbg.M === M) Chipa.futbol._dbg.closed = true;
     done(r);
   }
   function start() {
+    if (window.FUTBOL3D && opts.vista !== '2d') {
+      try { V3 = window.FUTBOL3D({ F, JAULA, LOOKS, players, ball, REF, M, titulo: (JAULA && JAULA.nombre || opts.titulo || 'Cancha del Globo').toUpperCase(), trapos: JAULA && JAULA.trapos, hora: opts.hora }); } catch (e) { console.warn('[futbol] sin 3D:', e); V3 = null; }
+    }
+    if (V3) { cv.style.background = 'transparent'; document.body.appendChild(V3.lienzo); }
     resize();
-    buildGround(); buildFronts(); buildCrowd();
+    if (!V3) { buildGround(); buildFronts(); buildCrowd(); }
     document.body.appendChild(cv); document.body.classList.add('en-futbol');
     addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true);
     addEventListener('blur', onBlur); addEventListener('resize', resize);
     AU.init();
     // posiciones iniciales para la presentación
     for (const p of players) { p.x = fromU(p.team, Math.min(p.bu * 0.92, 0.44)); p.y = p.bv * FH; p.face = M.side[p.team] === 1 ? 0 : Math.PI; }
-    updateCamera(0, true);
+    if (V3) V3.dibujar(0, true); else updateCamera(0, true);
     last = performance.now(); raf = requestAnimationFrame(frame);
   }
   // para probar desde la consola / simular partidos
   const dbg = {
-    M, ball, players, update, draw, roles, close, canvas: cv,
+    M, ball, players, update, draw, roles, close, canvas: cv, get v3() { return V3; },
     sim(secs, input) { M.forceInput = input || null; const n = Math.round(secs / STEP); for (let i = 0; i < n && !closed; i++) update(STEP); M.forceInput = null; },
     setInput(o) { M.forceInput = o; },
   };

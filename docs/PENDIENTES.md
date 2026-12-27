@@ -230,3 +230,9 @@ píxel a otro. Ahora sale de un entero por edificio (`aSem`, en `toMesh`). Adem�
 - Sin confirmar: calles del Aerobus (solo se conocen las cabeceras) y colores de las líneas 108, 109, 110 y Aerobus. Faltan el 106 D y la colectora del 105 A
   (sin recorrido publicado) y la del 103 C (casi toda al sur del mapa).
 - El mapa termina al sur en -27,4935: las líneas que siguen (Santa Catalina, Riachuelo, Esperanza, Laguna Brava) dan la vuelta en el borde.
+
+## Canchas, golf y deportes en 3D (27/12/2026)
+
+- Falta que alguien juegue todo con las manos y en un celular real: la dificultad se ajustó con partidos jugados por un programa.
+- La puerta de `Básquet en Regatas` sigue siendo el concurso de un minuto; el partido es "Tres contra tres" en el menú.
+- El pool no se tocó. Si se vuelven a bajar los datos de Overture hay que correr `tools/make_canchas.py`.
