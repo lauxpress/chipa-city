@@ -461,7 +461,7 @@
       requestAnimationFrame(raf);
     })(last);
     { const r = R3(); if (r && r.setDay) r.setDay(S.hora); }
-    C.vida = { save, card, setHora: h => { S.hora = ((h % 24) + 24) % 24; }, sprite, nearWalk, bldXY, placeXY, poiXY, cobrar, libre: () => !busy() && !job && !race && !C.wantedLevel(), get marker() { return marker; }, TALLERES, PICADAS, get race() { return race; }, S, LUGARES, CHIPAS, VENDEDORAS, setHora: h => { S.hora = h; lastMin = -1; }, say, get job() { return job; }, startJob };
+    C.vida = { save, card, sprite, nearWalk, bldXY, placeXY, poiXY, cobrar, libre: () => !busy() && !job && !race && !C.wantedLevel(), get marker() { return marker; }, TALLERES, PICADAS, get race() { return race; }, S, LUGARES, CHIPAS, VENDEDORAS, setHora: h => { S.hora = h; lastMin = -1; }, say, get job() { return job; }, startJob };
   }
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot);
 })();

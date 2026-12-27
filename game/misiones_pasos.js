@@ -60,7 +60,7 @@
   }
   // la mano sin terminar de la Ruta 12 (la arma el mapa en window.RUTA12); si no está, el trazado de la ruta que hay
   function ruta12() {
-    const R = window.RUTA12; if (R && R.obra && R.obra.length > 1) return { k: camino(R.obra), w: R.w || 40, pozos: R.pozos || [], obra: true };
+    const R = window.RUTA12; if (R && R.obra && R.obra.length > 1) return { k: camino(R.obra), w: (R.w || 20) * 2, pozos: R.pozos || [], obra: true };
     const a = donde([-27.4795, -58.7834]), b = donde([-27.4470, -58.7487]), e = C.nearestDriveEdge(a[0], a[1]), f = C.nearestDriveEdge(b[0], b[1]), l = e >= 0 && f >= 0 && (M.routeEdges(e, G.ea[f]) || M.routeEdges(e, G.eb[f])); if (!l) return null;
     return { k: camino(l.map(i => [G.nx[G.ea[i]], G.ny[G.ea[i]]]).concat([[G.nx[G.eb[l[l.length - 1]]], G.ny[G.eb[l[l.length - 1]]]]])), w: 34, pozos: [], obra: false };
   }
@@ -69,7 +69,7 @@
 
   STEPS.ruta12 = (st, run) => {
     const R = ruta12(); if (!R) return Promise.resolve(); const { k, w } = R, largo = Math.min(k.l, st.largo || 26000), rnd = azar(1865 + run.fallos * 7), facil = Math.min(4, run.fallos);
-    let carga = 100, hp = null, s = 0, t0 = 0, cool = 0, afuera = 0, vivoT = 6, lejosMax = 0, rg = null, dicho = 0; const L = [], frases = (st.frases || []).slice();
+    let carga = 100, hp = null, s = 0, t0 = 0, cool = 0, afuera = 0, vivoT = 6, lejosMax = 0, rg = null, dicho = 0, gomero = false; const L = [], frases = (st.frases || []).slice();
     // lo que hay en el camino, sorteado de una vez: siempre queda un hueco por donde pasar
     const paso = (st.cada || 330) * (1 + facil * 0.18), ancho = w / 2 - 4;
     for (let q = 520, n = 0; q < largo - 420; q += paso * (0.72 + rnd() * 0.56), n++) {
@@ -78,10 +78,15 @@
       else if (c < 0.8) { const lado = libre > 0 ? -1 : 1; L.push({ tipo: 'choque', s: q, lado: lado * ancho * 0.55, a: rnd() * 6.28, b: rnd() * 6.28 }); for (let i = 0; i < 3; i++) L.push({ tipo: 'cono', s: q - 46 - i * 13, lado: lado * ancho * (0.9 - i * 0.28) }); }
       else { const lado = rnd() < 0.5 ? -1 : 1; for (let i = 0; i < 6; i++) L.push({ tipo: 'cono', s: q + i * 15, lado: lado * ancho * (1 - i * 0.2) }); L.push({ tipo: 'pozo', s: q + 130, lado: lado * ancho * -0.5, r: 9 }); }
     }
-    for (const p of R.pozos) { const c = k.cae(p.x, p.y); L.push({ tipo: 'pozo', s: c.s, lado: c.t, r: p.r, hecho: true }); }
+    // con la obra del mapa los pozos y las máquinas ya están (y pegan solos): acá se suman nada más que choques, donde quede media calzada libre
+    if (R.obra) {
+      const N = R.pozos.map(p => { const c = k.cae(p.x, p.y); return { tipo: 'pozo', s: c.s, lado: c.t, r: p.r, hecho: true }; }), despejado = (q, m) => { if (N.some(o => Math.abs(o.s - q) < 52 + o.r && o.lado * m > -o.r - 2)) return false; for (let a = -60; a <= 60; a += 12) for (const f of [0.25, 0.55, 0.85]) { const p = k.en(q + a, m * ancho * f); if (C.solidPx(p.x, p.y)) return false; } return true; };
+      L.length = 0; for (let q = 700, n = 0; q < largo - 600; q += 40) { const m = rnd() < 0.5 ? 1 : -1, lado = despejado(q, m) ? -m : despejado(q, -m) ? m : 0; if (!lado) continue; L.push({ tipo: 'choque', s: q, lado: lado * ancho * 0.6, a: rnd() * 6.28, b: rnd() * 6.28 }); for (let i = 0; i < 3; i++) L.push({ tipo: 'cono', s: q - 52 - i * 14, lado: lado * ancho * (0.9 - i * 0.24) }); n++; q += (rnd() * 500 + 700) * (1 + facil * 0.25); }
+      L.push(...N);
+    }
     L.sort((a, b) => a.s - b.s);
     const fin = k.en(largo - 40), dano = (n, por) => { carga -= n * (1 - facil * 0.12); if (cool <= 0) { cool = 2.6; if (frases.length) { const f = frases.shift(); frases.push(f); say(st.who, f, 2.6); } } run.stats.carga = Math.max(0, Math.round(carga)); if (carga <= 0) failRun(run, st.onRoto || por); };
-    run.timeLeft = Math.round(largo / (st.ritmo || 128) * (1 + facil * 0.2)); run.stats.carga = 100; run.hint = st.hint;
+    run.timeLeft = Math.round(largo / (st.ritmo || 90) * (1 + facil * 0.2)); run.stats.carga = 100; run.hint = st.hint;
     const poner = o => {
       const p = k.en(o.s, o.lado); o.x = p.x; o.y = p.y; o.on = true;
       if (o.tipo === 'pozo') o.m = o.hecho ? null : malla(run, pozo(o.r, rnd), p.x, p.y);
@@ -97,14 +102,16 @@
       s = c.s; run.target = k.en(Math.min(largo, s + 260));
       for (const o of L) { if (!o.on && !o.ya && o.s > s - 200 && o.s < s + 1150) poner(o); else if (o.on && (o.s < s - 480 || o.s > s + 1500)) { quitar(o); o.ya = o.s < s; }
         if (!o.on || o.tocado || Math.abs(o.s - s) > 60) continue; const q = Math.hypot(o.x - v.x, o.y - v.y);
-        if (o.tipo === 'pozo' && q < o.r + 4 && !(v.z > 2)) { o.tocado = true; if (vel > 62) { const f = clamp((vel - 40) / 190, 0.15, 1); C.motor.temblor(0.25 + f * 0.3); C.sfx.burst(0.25, 0.4, 260); C.damageCar(v, 3 + f * 5); hp = v.hp; v.vx *= 0.66; v.vy *= 0.66; v.spin = (v.spin || 0) + rand(-0.5, 0.5) * f; run.stats.pozos = (run.stats.pozos || 0) + 1; dano(5 + f * 11, 'La carga quedó en un pozo de la 12. Como el presupuesto.'); if (M.activa !== run) return false; } }
+        if (o.tipo === 'pozo' && q < o.r + 4 && !(v.z > 2)) { o.tocado = true; if (o.hecho) { if (vel > 40) { run.stats.pozos = (run.stats.pozos || 0) + 1; dano(1 + clamp(vel / 190, 0, 1) * 2.2, 'La carga quedó en un pozo de la 12. Como el presupuesto.'); if (M.activa !== run) return false; } } else if (vel > 62) { const f = clamp((vel - 40) / 190, 0.15, 1); C.motor.temblor(0.25 + f * 0.3); C.sfx.burst(0.25, 0.4, 260); C.damageCar(v, 3 + f * 5); hp = v.hp; v.vx *= 0.66; v.vy *= 0.66; v.spin = (v.spin || 0) + rand(-0.5, 0.5) * f; run.stats.pozos = (run.stats.pozos || 0) + 1; dano(3 + f * 7, 'La carga quedó en un pozo de la 12. Como el presupuesto.'); if (M.activa !== run) return false; } }
         else if (o.tipo === 'cono' && q < 9 && vel > 20) { o.tocado = true; if (o.m) { const m = o.m; o.m = null; ESQ.push({ m, vx: v.vx * 0.8 + rand(-20, 20), vy: -v.vy * 0.8 + rand(-20, 20), vz: 55, g: 7, t: 3 }); m.position.z = 1; } C.sfx.burst(0.08, 0.2, 1500); }
       }
-      if (v.hp < hp - 1.5) { const n = hp - v.hp; dano(n * 0.9, 'Chocaste tanto que la carga pidió la baja.'); if (M.activa !== run) return false; } hp = v.hp;
+      if (v.hp < hp - 1.5) { const n = hp - v.hp; v.hp += n * 0.45; // la chata aguanta: lo frágil es la carga
+        dano(n * (R.obra ? 0.32 : 0.7), 'Chocaste tanto que la carga pidió la baja.'); if (M.activa !== run) return false; } hp = v.hp;
       // un choque que pasa adelante tuyo: uno que se cruza sin mirar desde la banquina
       if ((vivoT -= dt) <= 0 && vel > 90 && s < largo - 900) { vivoT = rand(9, 15) * (1 + facil * 0.3); const l = rnd() < 0.5 ? -1 : 1, p = k.en(s + vel * 2 + 90, l * (w / 2 + 34)), q = k.en(s + vel * 2 + 120, -l * 6); if (!C.solidPx(p.x, p.y)) { const a = Math.atan2(q.y - p.y, q.x - p.x), z = autoMision(run, p.x, p.y, a, { type: pick(['sedan', 'pickup']) }); z.vx = Math.cos(a) * 125; z.vy = Math.sin(a) * 125; z.spin = l * 1.4; z.hp = 30; C.sfx.blip(392, 0.4, 0.12); C.sfx.blip(494, 0.4, 0.1); L.push({ tipo: 'choque', s: s + vel * 2 + 90, lado: 0, on: true, x: p.x, y: p.y, c: [z] }); } }
       // la mano asfaltada está cortada
       if (Math.abs(c.t) > w / 2 + 26) { afuera += dt; run.override = { hint: `POR AHÍ ESTÁ CORTADO: VOLVÉ A LA OBRA ${Math.max(0, Math.ceil(12 - afuera))}`, target: k.en(s + 40) }; if (afuera > 12) { failRun(run, st.onAfuera || 'Gendarmería te mandó de vuelta: "La mano buena es para el que inaugura".'); return false; } } else afuera = Math.max(0, afuera - dt * 2);
+      if (st.gomeria && !gomero && s / largo > 0.5) { gomero = true; v.hp = Math.min(100, v.hp + 45); C.sfx.blip(700, 0.12, 0.12); banner('<small>GOMERÍA DE CAMPAÑA</small><br>AUTO +45%', 2, 'small'); say(st.gomeria[0], st.gomeria[1], 4); }
       if (st.hitos && dicho < st.hitos.length && s / largo > st.hitos[dicho][0]) { say(st.hitos[dicho][1], st.hitos[dicho][2], 4); dicho++; }
       lejosMax = Math.max(lejosMax, s); setBar((st.carga || 'CARGA').toUpperCase() + ' ' + Math.max(0, Math.round(carga)) + '%', carga / 100, carga > 60 ? '#80e060' : carga > 30 ? '#f0c030' : '#ff4060');
       run.extra = `FALTAN ${((largo - s) * (px2m(1)) / 1000).toFixed(1)} km · ${run.stats.pozos || 0} POZOS COMIDOS`;
@@ -250,16 +257,17 @@
   STEPS.corso = (st, run) => {
     let b = null, espera = 0; const pide = clamp((st.pide || 0.5) - run.fallos * 0.1, 0.2, 1); run.hint = st.hint || 'BAILÁ: FLECHAS AL RITMO';
     if (!C.corsos) return Promise.resolve(); const largar = () => { for (let i = 0; i < 8; i++) { let h; try { h = C.corsos.cabeza(i); } catch (e) { break; } if (isFinite(h) && h > 60 && h < 900) { C.corsos.empezar(i); return; } } };
+    { const h = C.vida ? C.vida.S.hora : 21; if (h < 20 && h > 4 && C.vida.setHora) C.vida.setHora(20.7); } const pista = donde('corsodromo'); run.target = { x: pista[0], y: pista[1] };
     return waitTick(run, dt => { espera += dt; const q = C.corsos.baile; if (q) { b = q; run.extra = `PÚBLICO ${Math.round(q.bien / Math.max(1, q.notas.filter(n => n.ok || n.mal).length) * 100)}% · PEDÍS ${Math.round(pide * 100)}%`; return false; }
       if (!b) { if (espera > 1 && (espera % 1) < dt) largar(); run.extra = 'ESPERÁ LA COMPARSA…'; if (espera > 40) return true; return false; }
       const vistas = b.notas.filter(n => n.ok || n.mal).length, r = b.bien / Math.max(1, vistas); run.stats.baile = r; if (vistas < b.notas.length * 0.5) { failRun(run, 'Dejaste la comparsa por la mitad. Las plumas no perdonan.'); return false; } if (r < pide) { failRun(run, st.onFail || 'La tribuna bostezó. Dos pies izquierdos.'); return false; } return true; });
   };
 
   // ============================================================ GOLF
-  STEPS.golf = async (st, run) => { const o = Object.assign({}, st.opts); o.dificultad = Math.max(1, (o.dificultad || 3) - run.fallos); const r = await M.external(run, st, 'golf', q => q.play(o), 'GOLF'); if (r && M.activa === run) run.stats.golf = [r.golpes, r.golpesRival]; };
+  STEPS.golf = async (st, run) => { const o = Object.assign({}, st.opts); o.dificultad = Math.max(1, (o.dificultad || 3) - run.fallos); o.empateGana = run.fallos > 0; const r = await M.external(run, st, 'golf', q => q.play(o), 'GOLF'); if (r && M.activa === run) run.stats.golf = [r.golpes, r.golpesRival]; };
 
   // ============================================================ CAMPANA
-  const LC = document.createElement('canvas'); LC.id = 'm-campana'; LC.width = 1040; LC.height = 640; LC.style.cssText = 'position:fixed;left:50%;bottom:5vh;transform:translateX(-50%);width:min(520px,92vw);z-index:33;display:none;cursor:pointer'; document.body.appendChild(LC); const lx = LC.getContext('2d');
+  const LC = document.createElement('canvas'); LC.id = 'm-campana'; LC.width = 1040; LC.height = 640; LC.style.cssText = 'position:fixed;left:50%;bottom:15vh;transform:translateX(-50%);width:min(520px,92vw);z-index:33;display:none;cursor:pointer'; document.body.appendChild(LC); const lx = LC.getContext('2d');
   let toque = null; const tan = (f, v = 0.2) => { for (const [k, a, t] of [[1, 1, 2.6], [2.01, 0.55, 1.9], [2.76, 0.4, 1.3], [5.4, 0.16, 0.5]]) C.sfx.blip(f * k, t, v * a); };
   C.missions.tan = tan;
   LC.addEventListener('click', () => { if (toque) toque(); }); C.hooks.keydown.push(e => { if (!toque || !/^(Space|Enter|NumpadEnter)$/.test(e.code)) return false; if (!e.repeat) toque(); return true; });

@@ -131,7 +131,7 @@ Object.assign(window.MISSION_CAST, { 'Ramona': LOOK.ramona, 'Comandante Baliza':
     id: 'm14_la12', n: 14, title: 'La 12', figurita: LOOK.cata,
     tagline: 'A Santa Ana por la mano sin terminar: pozos, choques y Ña Cata con el badajo adentro del chipá.',
     giver: { name: 'Ña Cata', at: 'salida_12', look: LOOK.cata },
-    unlock: ['m13_proximamente'], reward: { money: 8000 }, par: 560, extra: { t: 'CARGA ARRIBA DEL 70%', f: r => (r.stats.carga || 0) >= 70 },
+    unlock: ['m13_proximamente'], reward: { money: 8000 }, par: 560, extra: { t: 'CARGA ARRIBA DEL 60%', f: r => (r.stats.carga || 0) >= 60 },
     diario: { titulo: 'UN AUTO CRUZÓ LA 12 ENTERO: INVESTIGAN SI ES MILAGRO', bajada: 'Ingenieros, curas y gomeros analizan el caso. Los gomeros están preocupados.' },
     steps: [
       { type: 'cine', tomas: [
@@ -146,7 +146,7 @@ Object.assign(window.MISSION_CAST, { 'Ramona': LOOK.ramona, 'Comandante Baliza':
         { who: 'Ña Cata', text: 'Y ojo con los choques. Ahí el que no cayó en un pozo, chocó por esquivarlo.' },
       ] },
       { type: 'vehicle', kind: 'pickup', at: 'salida_12', color: '#c8282a', hint: 'SUBÍ A LA CHATA DE ÑA CATA' },
-      { type: 'ruta12', who: 'Ña Cata', carga: 'CHIPÁ', destino: 'Fin de la obra', bonus: 12, hint: 'ESQUIVÁ LOS POZOS Y LOS CHOQUES. DESPACIO DUELE MENOS', hintEntrada: 'METETE POR EL LADO SIN TERMINAR DE LA RUTA 12',
+      { type: 'ruta12', who: 'Ña Cata', carga: 'CHIPÁ', destino: 'Fin de la obra', bonus: 12, gomeria: ['El gomero', '¡Pará, pará! Te cambio las cuatro andando. Acá abajo de un árbol facturo más que la ruta.'], hint: 'ESQUIVÁ LOS POZOS Y LOS CHOQUES. DESPACIO DUELE MENOS', hintEntrada: 'METETE POR EL LADO SIN TERMINAR DE LA RUTA 12',
         frases: ['¡Mi columna! ¡La única que tengo!', '¡Ese pozo lo conozco! ¡Cumple años en mayo!', '¡Seis chipás! ¡Seis!', '¿Vos manejás o estás buscando petróleo?', '¡Ay, Itatí querida!', '¡Eso no era un pozo, era un sótano!'],
         hitos: [[0.12, 'Ña Cata', 'Mirá la mano de al lado, lisita. Con moño y todo. Esperando un corte de cinta.'], [0.34, 'Ña Cata', 'Allá chocó mi sobrino. Y ahí. Y ahí también. Es distraído.'], [0.55, 'La radio', 'Atención, Ruta 12: demoras por obra, por falta de obra y por tres vacas.'], [0.76, 'Ña Cata', 'Falta poco. Si llegamos enteros, te enseño la receta. Media receta.']],
         onRoto: 'Se hizo chipá rallado. Ña Cata no te habla. Lo cual es peor.', onFail: 'Llegó la noche en la 12. De noche los pozos se mudan.' },
