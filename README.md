@@ -39,6 +39,9 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 
 **Con quién jugás:** en el menú (ESC), *Personaje* deja elegir entre diez. Cambia el aspecto, no las reglas, y queda guardado.
 
+**Proponer un lugar:** en el menú (ESC), abre un formulario de Google con el punto del mapa ya cargado. El formulario se crea con
+`tools/formulario_lugares.gs`, y su enlace va en `game/proponer.js`; mientras esté vacío, la entrada no aparece.
+
 **Calidad gráfica:** en el menú (ESC), *Opciones* → *Calidad gráfica*: Ultra, Alta (la normal en compu), Media (la normal en celular) o Baja.
 Si el juego viene lento, baja solo la resolución.
 
