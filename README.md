@@ -238,6 +238,12 @@ con sus dos láminas y la corona, y la torre de vidrio con voladizo más al sur,
 La Unidad (la ex cárcel: muralla de ladrillo con almenas y torreones, el portón, el panóptico en cruz con la pirámide de
 vidrio, el edificio del CIT y la torre "vela" con el techo en diagonal).
 
+### Paseos de la Costanera
+
+`game/paseos.js` arma cuatro lugares sobre fotos y satelitales: el **Paseo Terrazas del Paraná** frente al Pío XI (tres terrazas que se
+recorren por arriba, con escaleras y murales), la **Punta Tacuara** con el **Museo de Ciencias Naturales Amado Bonpland** (se entra por el hall
+al patio) y el barco pirata de los juegos, la **Virgen Stella Maris** con su fuente, y el **Paseo Pedro Ferré** con el monumento.
+
 ### Plazas y sitios históricos
 
 `game/plazas.js` arma la **Plaza 25 de Mayo** (monumento a San Martín, fuente, glorieta sin techo, senderos y arboleda), los
