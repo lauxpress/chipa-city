@@ -4,7 +4,7 @@
 // (grupo, vía U.person en scenes.js) y los retratos (foto). Medidas en px del mundo: 12 px de alto, x = adelante, y = costado, z = arriba.
 //
 //   cuerpo  medio · flaco · grande · alto · bajo · nene          figura  'f' marca cintura y cadera
-//   pelo    corto · largo · melena · rodete · colita · trenzas · rulos · afro · calva · rapado · cresta
+//   pelo    corto · largo · melena · rodete · colita · trenzas · rulos · rizado · afro · calva · rapado · cresta
 //   arriba  remera · musculosa · camisa · floreada · campera · traje · delantal · chaleco · guardapolvo · ambo · rayas · poncho · overol · antibalas · nada
 //   abajo   pantalon · short · pollera · vestido · bombacha · malla · boxer        tela2  segundo color de la prenda
 //   gorro   gorra · gorraatras · sombrero · boina · casco · panuelo · vincha · capucha · quepis · plumas        colGorro
@@ -91,7 +91,7 @@
     if (hay('bigote')) q('c', 1.68, 0, 0.92, 0.3, 1.5, 0.35, hair);
     if (hay('anteojos') || hay('negros')) { const n = hay('negros'); for (const s of [1, -1]) { q('c', 1.72, s * 0.76, 1.75, 0.12, 1.2, 0.95, '#1a1a22'); q('c', 1.76, s * 0.76, 1.75, 0.12, 0.9, 0.65, n ? '#2a3448' : '#bfe0f0'); q('c', 0.8, s * 1.62, 1.85, 1.9, 0.14, 0.2, '#1a1a22'); } q('c', 1.72, 0, 1.85, 0.12, 0.5, 0.2, '#1a1a22'); }
     // ---- pelo
-    const gor = o.gorro, tapa = gor && gor !== 'vincha' && gor !== 'plumas', pl = tapa && { cresta: 'rapado', rodete: 'corto', afro: 'melena', rulos: f ? 'melena' : 'corto' }[o.pelo] || o.pelo || 'corto';
+    const gor = o.gorro, tapa = gor && gor !== 'vincha' && gor !== 'plumas', pl = tapa && { cresta: 'rapado', rodete: 'corto', afro: 'melena', rizado: 'corto', rulos: f ? 'melena' : 'corto' }[o.pelo] || o.pelo || 'corto';
     const casquete = (k = 1) => { if (!tapa) { q('c', -0.15, 0, 3.15, 3.35, 3.35, 0.8, hair, k); q('c', 1.45, 0, 2.85, 0.45, 3.15, 0.45, hair, k); } q('c', -1.45, 0, 2.05, 0.6, 3.35, 2.2, hair, k); for (const s of [1, -1]) q('c', -0.55, s * 1.58, 2.45, 1.9, 0.3, 1.2, hair, k); };
     if (pl === 'corto') { casquete(); if (!tapa && o.jopo) q('c', 0.9, 0, 3.65, 1.7, 2.7, 0.75, hair, 1.08); }
     else if (pl === 'largo') { casquete(); q('c', -1.55, 0, 0.7, 0.95, 3.5, 4.4, hair); for (const s of [1, -1]) q('c', -0.65, s * 1.7, 1.1, 1.6, 0.5, 3.6, hair, 0.94); }
@@ -100,6 +100,9 @@
     else if (pl === 'colita') { casquete(); q('c', -1.95, 0, 2.6, 0.7, 0.9, 0.8, o.colGomita || '#e04a8a'); q('c', -2.45, 0, 1.25, 1, 1.15, 3.1, hair, 0.96, 0, 0.25); }
     else if (pl === 'trenzas') { casquete(); for (const s of [1, -1]) { q('c', -0.7, s * 1.95, 0.5, 0.85, 0.85, 2.9, hair); q('c', -0.7, s * 1.95, -0.85, 0.95, 0.95, 0.4, o.colGomita || '#f0c030'); } }
     else if (pl === 'rulos') { if (tapa) q('b', -0.6, 0, 1.7, 3.9, 4.5, 2.8, hair); else { q('b', -0.65, 0, 2.7, 4, 4.3, 3.2, hair); for (const s of [1, -1]) { q('b', -0.5, s * 1.7, 1.9, 2.3, 1.7, 2.2, hair, 0.93); q('b', 0.7, s * 0.8, 3.5, 1.9, 1.9, 1.5, hair, 1.08); } } }
+    else if (pl === 'rizado') { // rulos marcados: muchas bolitas sueltas sobre el casquete
+      casquete(); for (let i = 0; i < 26; i++) { const h = 1 - (i + 0.5) / 26, r = Math.sqrt(1 - h * h), a = i * 2.39996, x = Math.cos(a) * r, y = Math.sin(a) * r; if (x > 0.45 && h < 0.5) continue; q('b', -0.25 + x * 2, y * 2.1, 1.7 + h * 2.5, 1.35, 1.35, 1.3, hair, i % 3 ? 1 : 1.9); }
+      for (const s of [1, -1]) for (let i = 0; i < 3; i++) q('b', -1.5 + i * 0.75, s * 1.9, 1.5 + (i % 2) * 0.5, 1.2, 1, 1.3, hair, i % 2 ? 1.9 : 1); }
     else if (pl === 'afro') { q('b', -0.75, 0, 2.7, 4.7, 5.4, tapa ? 3 : 4.6, hair); }
     else if (pl === 'calva') { q('c', -1.4, 0, 1.7, 0.6, 3.35, 1.3, hair); for (const s of [1, -1]) q('c', -0.5, s * 1.6, 1.95, 1.8, 0.35, 0.9, hair); if (!tapa) q('c', -0.1, 0, 3.2, 2.5, 2.5, 0.3, skin, 1.08); }
     else if (pl === 'rapado') { if (!tapa) q('c', -0.15, 0, 2.95, 3.2, 3.2, 0.6, hair, 1.35); q('c', -1.4, 0, 2.1, 0.4, 3.2, 1.8, hair, 1.35); }

@@ -254,6 +254,13 @@ plazoleta donde empieza el puerto (el monumento del mástil, al que se sube por 
 estacionamiento). Cordón, vereda y muro salen de una sola línea, el eje de la calzada norte (`EJE`); para abrir otra entrada alcanza con
 sumar un renglón a `PASOS`.
 
+### El Edificio Lavalle y la Quinta Los Limones
+
+`game/edificio_lavalle.js` hace el Edificio Lavalle (tres torres unidas, con cocheras y patio al fondo) y la casa de los arcos de la
+esquina. En la vereda espera **Limonacho**, que da la misión secundaria "Los limones de Limonacho": ir en la chata hasta su quinta de
+Santa Ana (`game/quinta_limones.js`), sacudir los limoneros sin que Pocha, la gansa, te corra a picotazos, y volver con la carga.
+El viaje se puede manejar entero o acortar. Las misiones secundarias van en `game/missions_sec.js`.
+
 ### Plazas y sitios históricos
 
 `game/plazas.js` arma la **Plaza 25 de Mayo** (monumento a San Martín, fuente, glorieta sin techo, senderos y arboleda), los
