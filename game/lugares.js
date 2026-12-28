@@ -102,12 +102,10 @@
   add('Colegio Pío XI (capilla)', 1, [[872.4, 830.6], [878.8, 831.2], [878, 841], [871.6, 840.4]]);
   for (const q of [[851.4, 841.2, 861.6, 841.9, 1.4], [851, 849.6, 861.2, 850.4, 1.4]]) add('Colegio Pío XI', 2, wing(...q)); add('Colegio Pío XI', 2, wing(852.6, 842.6, 852.2, 848.6, 1.4));
   L.claustro = [[854, 843.6, 861, 844.1], [853.8, 847.7, 860.8, 848.2]]; L.courts.push({ x: 872, y: 863.4, a: 0.08, l: 13, w: 7, gris: 1 }); L.clear.push([872, 863, 9], [857, 846, 5]);
-  // el portal de dos arcos que mira a la Costanera, la estatua de Don Bosco en el jardín y la entrada verde sobre la avenida
+  // el portal de dos arcos que mira a la Costanera (la entrada verde, el cerco y el jardín de Don Bosco están en pio.js)
   LM['Colegio Pío XI (portal)'] = { height: 10, storey: 10, wall: '#d2ae88', trim: '#a87f5e', style: 'lisa', roof: { shape: 'hip', color: '#b8563a', rise: 12, tex: 'teja' } };
   add('Colegio Pío XI (portal)', 2, [[849.2, 843.2], [852.4, 843.4], [852.2, 847.6], [849, 847.4]]); L.caras.push({ x: 849.05, y: 845.3, a: Math.PI / 2 + 0.05, tipo: 'pio' }, { x: 850.6, y: 847.55, a: 0.06, tipo: 'pio' });
-  L.carteles.push({ x: 850.7, y: 848.4, a: 0.06, w: 48, z: 34, h: 11, t: 'PÍO XI', bg: '#7a4a30', fg: '#fff8ec', solo: 1 }, { x: 836.6, y: 847.6, a: -0.78, w: 84, z: 15, h: 10, t: 'CASA SALESIANA PÍO XI', bg: '#1f5a40', fg: '#f4f4ec', solo: 1 });
-  L.donBosco = [[844.6, 846.6], [836.6, 847.6]]; L.round.push([844.6, 846.6, 0.7]); for (const s of [-1, 1]) L.round.push([836.6 + s * 2.75, 847.6 - s * 2.72, 0.5]); L.clear.push([842, 846, 7.5]);
-  L.tiles.push([wing(836, 848, 848.6, 845.2, 1.1), T.SIDE, [T.YARD, T.GRASS, T.BLOCK, 8]], [wing(833.4, 845, 837, 850, 1.6), T.SIDE, [T.YARD, T.GRASS]]); L.globos.push([841, 844.6], [841.6, 848.6]);
+  L.carteles.push({ x: 850.7, y: 848.4, a: 0.06, w: 48, z: 34, h: 11, t: 'PÍO XI', bg: '#7a4a30', fg: '#fff8ec', solo: 1 });
   // (V) la Usina: dos naves de ladrillo con linterna en la cumbrera, el cuerpo largo sobre Edison y la estación transformadora
   L.remove.push([833.6, 896], [826, 876]);
   { const w = { height: 13, storey: 6.5, wall: '#a87a5e', trim: '#d8c8aa', style: 'ladrillo' }; LM['Usina de Corrientes'] = { ...w, roof: { shape: 'gable', color: '#74433b', tex: 'chapa' } };
@@ -219,7 +217,7 @@
     for (const t of L.tiles) linea(t[0]); for (const l of [L.walls, L.zonas, L.cascos]) l.forEach(linea); for (const d of L.defensas) { linea(d.R); pt(d.dentro); } for (const d of L.decks) linea(d.p); linea(L.subest); linea(L.vela);
     for (const l of [L.remove, L.names, L.clear, L.round, L.globos, L.lights, L.bulbs, L.trafos, L.paja, L.terminal.cols, L.terrazaU]) l.forEach(pt); for (const l of [L.courts, L.carteles]) l.forEach(obj); pt(L.playon); pt(L.tanque);
     for (const a of L.arboles) { a[1] += DX; a[2] += DY; } for (const p of L.pergolas) for (const i of [0, 2]) { p[i] += DX; p[i + 1] += DY; } for (const l of [L.claustro, L.linternas, L.porticos]) l.forEach(pares); pares(L.muelle.eje); pt(L.muelle.cabezal); pt(L.muelle.medio); pares(L.espigon);
-    L.terminal.x += DX * 12; L.terminal.y += DY * 12; N.docks.forEach(pares); N.fences.forEach(f => { f[0] += DX; f[1] += DY; f[2] += DX; f[3] += DY; }); for (const l of [N.boats, N.parasols, N.flags, N.turrets]) l.forEach(pt); pt(L.tanqueU); L.caras.forEach(obj); obj(L.nac); obj(L.quincho); L.donBosco.forEach(pt); obj(L.porton); pt(M.poi.patagonia);
+    L.terminal.x += DX * 12; L.terminal.y += DY * 12; N.docks.forEach(pares); N.fences.forEach(f => { f[0] += DX; f[1] += DY; f[2] += DX; f[3] += DY; }); for (const l of [N.boats, N.parasols, N.flags, N.turrets]) l.forEach(pt); pt(L.tanqueU); L.caras.forEach(obj); obj(L.nac); obj(L.quincho); obj(L.porton); pt(M.poi.patagonia);
   }
   for (const k in N) P[k].push(...N[k]);
   // para plazas.js, que se carga después del corrimiento: alta de un edificio en tiles ya corridos, y dónde solo crece lo plantado a mano
@@ -314,7 +312,7 @@
     const pared = c => { const x = X(c.x), y = X(c.y), ux = Math.cos(c.a), uy = Math.sin(c.a), P = (s, z, o = 0.4) => [x + ux * s - uy * o, y + uy * s + ux * o, z]; return {
       P, paño: (s0, s1, z0, z1, col, o) => quad4(g, P(s0, z0, o), P(s1, z0, o), P(s1, z1, o), P(s0, z1, o), col), caja: (s, medio, prof, z0, z1, col, o = 0) => { const q = P(s, 0, o + prof); obox(g, q[0], q[1], ux, uy, medio, prof, z0, z1, col, mul(col, 0.85)); },
       arco: (s, w, z0, z1, col, o) => { const z = z1 - w; quad4(g, P(s - w, z0, o), P(s + w, z0, o), P(s + w, z, o), P(s - w, z, o), col); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 8, b = a + Math.PI / 8; tri3(g, P(s, z, o), P(s + Math.cos(a) * w, z + Math.sin(a) * w, o), P(s + Math.cos(b) * w, z + Math.sin(b) * w, o), col); } } }; };
-    const oscuro = rgb('#241c1a'), piedra = rgb('#e6dcc2'), ladr = rgb('#9a4a34'), verde = rgb('#1f5a40');
+    const oscuro = rgb('#241c1a'), piedra = rgb('#e6dcc2');
     { const n = pared(L.nac); n.arco(0, 9.4, 2, 28, piedra, 0.5); n.arco(0, 7.4, 2, 25.6, rgb('#22342c'), 0.9); for (const s of [-5, -2.5, 0, 2.5, 5]) n.paño(s - 0.25, s + 0.25, 2, 18, rgb('#4f7a60'), 1.2); for (const s of [-1, 1]) for (const d of [12.4, 16.6]) { const c = n.P(d * s, 0, 2.6); prism8(g, c[0], c[1], 1.7, 0, 25, piedra, piedra); prism8(g, c[0], c[1], 2.4, 23.6, 25.6, piedra, piedra); }
       n.caja(0, 21, 2.2, 25.6, 28, piedra); n.caja(0, 21, 1.4, 35, 37, piedra); for (let k = 0; k < 3; k++) n.caja(0, 15 + (2 - k) * 2, 2 + (2 - k) * 1.4, 0, 0.8 * (k + 1), rgb('#8a7f74')); }
     for (const c of L.caras) { const n = pared(c); if (c.tipo === 'pio') { for (const [z0, z1] of [[0, 14.6], [18.4, 30]]) { n.arco(0, 8.6, z0, z1 + 1.4, rgb('#e0c09a'), 0.5); n.arco(0, 7.2, z0, z1, oscuro, 0.9); } n.caja(0, 21, 0.9, 15.6, 17.4, rgb('#a87f5e')); }
@@ -329,9 +327,6 @@
     { const q = L.quincho, x = X(q.x), y = X(q.y), ux = Math.cos(q.a), uy = Math.sin(q.a), R = 21, e = (s, t, z) => [x + ux * s - uy * t, y + uy * s + ux * t, z], ch = rgb('#e8ebec'); obox(g, x, y, ux, uy, R, R, 0, 3, rgb('#6a625c'), rgb('#4a4440')); for (const s of [-1, 0, 1]) for (const t of [-1, 0, 1]) if (s || t) { const c = e(s * R, t * R, 0); obox(g, c[0], c[1], ux, uy, 0.9, 0.9, 0, 12, iron, iron); }
       obox(g, x, y, ux, uy, R - 0.6, R - 0.6, 3, 11, rgb('#5a7480'), rgb('#6f8f9c')); const B = [e(-R - 4, -R - 4, 12), e(R + 4, -R - 4, 12), e(R + 4, R + 4, 12), e(-R - 4, R + 4, 12)]; for (let k = 0; k < 4; k++) { tri3(g, B[k], B[(k + 1) % 4], [x, y, 23], mul(ch, [1, 0.86, 0.8, 0.94][k])); for (let i = 1; i < 6; i++) { const a = B[k], b = B[(k + 1) % 4], t = i / 6, m = 1 - Math.abs(2 * t - 1), p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 12.3]; viga(p, [p[0] + (x - p[0]) * m, p[1] + (y - p[1]) * m, 12.3 + 11 * m], 0.25, mul(ch, 0.7)); } } obox(g, x, y, ux, uy, R + 4.4, R + 4.4, 11, 12, iron, iron); prism8(g, x, y, 2, 20, 40, iron, rgb('#2a2c30')); prism8(g, x, y, 3, 39, 41, iron, iron);
       rail([[793, 856], [797, 855.4], [802.6, 855]].map(([a, b]) => [X(a + q.x - 797.6), X(b + q.y - 848.6)]), wood, 5); }
-    // Pío XI: Don Bosco sobre su pedestal y los dos pilares de la entrada con sus faroles
-    { const [[a, b], [c, d]] = L.donBosco.map(([p, q]) => [X(p), X(q)]); prism8(g, a, b, 5, 0, 7, ladr, ladr); prism8(g, a, b, 4.2, 7, 12, white, white); prism8(g, a, b, 3.2, 12, 18, white, white); prism8(g, a, b, 4, 18, 20.5, white, white); prism8(g, a, b, 1.9, 20.5, 24.4, white, white);
-      for (const s of [-1, 1]) { const x = c + s * 33, y = d - s * 32.6; obox(g, x, y, 0.71, -0.71, 3.4, 3.4, 0, 16, ladr, mul(ladr, 0.85)); prism8(g, x, y, 2.6, 16, 20, white, white); for (let k = 3; k < 17; k += 3) { const m = s * (33 - k); bar(c + m, d - m, c + m + 0.4, d - m, 0.4, 0.5, 14, verde); } } bar(c - 33, d + 32.6, c + 33, d - 32.6, 1.4, 14, 17, verde); }
   };
   // de noche: guirnaldas, neón del pool y reflejos. F: { halo, addLight, K (0..1), warm, neon }
   L.frame = function (F) {

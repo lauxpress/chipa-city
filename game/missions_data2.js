@@ -4,7 +4,8 @@
 'use strict';
 Object.assign(window.MISSION_PLACES, {
   salida_12:      [-27.47640, -58.78720], // el último mostrador antes de la Ruta 12
-  tacuara:        [-27.46290, -58.84870], // Paseo Punta Tacuara
+  tacuara:        [-27.46290, -58.84870], // el río, frente a la Punta Tacuara
+  punta_tacuara:  [-27.46478, -58.84748], // Paseo Punta Tacuara, del lado de adentro de la barrera
   plaza_italia:   [-27.46100, -58.83640],
   plaza_vera:     [-27.46290, -58.83560],
   shopping_c:     [-27.47130, -58.80830], // avenida Centenario
@@ -75,7 +76,7 @@ Object.assign(window.MISSION_CAST, { 'Ramona': LOOK.ramona, 'Comandante Baliza':
         { who: 'Gladys', text: 'Mirá para dónde miran ellos. Vos, por la espalda. Llegás, te quedás quietito y ¡clic!' },
       ] },
       { type: 'foto', blancos: [
-        { who: 'Lic. Ñoquetti', at: 'tacuara', ronda: [[80, 10], [20, 60]], titulo: 'Ñoquetti y la valija que no es de él', linea: ['Gladys', '(por la radio) ¡Esa valija dice "RUTA 12, ETAPA 14"! Seguí, que falta.'] },
+        { who: 'Lic. Ñoquetti', at: 'punta_tacuara', ronda: [[80, 10], [20, 60]], titulo: 'Ñoquetti y la valija que no es de él', linea: ['Gladys', '(por la radio) ¡Esa valija dice "RUTA 12, ETAPA 14"! Seguí, que falta.'] },
         { who: 'Chiquito Mbareté', at: 'plaza_italia', ronda: [[-70, 20], [40, 70], [60, -20]], titulo: 'Chiquito vende el asfalto por bolsa', linea: ['Gladys', '(por la radio) ¡Vende el asfalto suelto, como el chipá! Uno más.'] },
         { who: 'Ministro Sobreprecio', at: 'plaza_vera', ronda: [[60, 0], [60, 60], [-30, 40]], titulo: 'El Asesor, el plano y el hoyo 18', linea: ['Gladys', '(por la radio) Ese plano no es de una ruta. ¡Es una cancha de golf!'] },
       ], hint: 'SACALES UNA FOTO: ACERCATE POR LA ESPALDA Y QUEDATE QUIETO', enojos: ['¿Quién anda ahí? ¿Es de prensa?', '¡Sin fotos! ¡Tengo fueros! ¿Tengo fueros?', '¿Vos no sos el del remís?'] },
