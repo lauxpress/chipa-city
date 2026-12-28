@@ -247,6 +247,13 @@ vidrio, el edificio del CIT y la torre "vela" con el techo en diagonal).
 recorren por arriba, con escaleras y murales), la **Punta Tacuara** con el **Museo de Ciencias Naturales Amado Bonpland** (se entra por el hall
 al patio) y el barco pirata de los juegos, la **Virgen Stella Maris** con su fuente, y el **Paseo Pedro Ferré** con el monumento.
 
+### El muro del puerto
+
+`game/muro_puerto.js` hace la vereda y el muro con rejas de la Costanera desde el puerto hasta el Club Talleres, antes del Parque Mitre, y la
+plazoleta donde empieza el puerto (el monumento del mástil, al que se sube por las gradas, los ocho mástiles, el pabellón de madera y el
+estacionamiento). Cordón, vereda y muro salen de una sola línea, el eje de la calzada norte (`EJE`); para abrir otra entrada alcanza con
+sumar un renglón a `PASOS`.
+
 ### Plazas y sitios históricos
 
 `game/plazas.js` arma la **Plaza 25 de Mayo** (monumento a San Martín, fuente, glorieta sin techo, senderos y arboleda), los
