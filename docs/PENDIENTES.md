@@ -145,7 +145,10 @@ Hecho en `plazas.js` con las 15 fotos de Lau. De paso: el altar del Gauchito Gil
 del mapa, así que la de la Escuela Nacional lo corría; ahora solo cuenta las rojas.
 
 A confirmar: el frente del Teatro Vera, la Casa de Gobierno y la Escuela Sarmiento miran al oeste o al este, y la cámara del juego
-mira desde el sur, así que se ven de costado. El convento de al lado de La Merced y la Legislatura están hechos solo con la toma aérea.
+mira desde el sur, así que se ven de costado. La Legislatura está hecha solo con la toma aérea.
+
+La Merced se rehízo el 28/12/2026 en `merced.js` con dos fotos de frente y la satelital de Lau. Por suposición, sin foto: los arcos que dan al patio,
+el aljibe, la sacristía y el fondo. La puerta del convento está abierta para poder entrar al patio.
 
 ## Bajada del puente y Rotonda Poncho Verde (26/12/2026)
 
