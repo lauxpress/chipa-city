@@ -2518,22 +2518,19 @@ function updateParts(dt) {
 
 // ---- Pickups (cajas con armas y vida)
 const PICK_TYPES = window.ARSENAL.cajas(player);
-const PICK_ORDEN = window.ARSENAL.ORDEN.map(id => PICK_TYPES.find(t => t.id === id));
 function placePickups() {
   const r = rng(99);
   let n = 0, tries = 0;
-  const [Cx, Cy, Cw, Ch] = MD.centro || [0, 0, W, H], tot = MD.centro ? 260 : 120, cen = 120;
-  while (n < tot && tries++ < 20000) { // 120 en el centro y el resto por toda la zona
+  const [Cx, Cy, Cw, Ch] = MD.centro || [0, 0, W, H], tot = MD.centro ? 84 : 40, cen = 40, vida = PICK_TYPES.find(t => t.id === 'vida');
+  while (n < tot && tries++ < 20000) { // la vida, en las veredas: 40 en el centro y el resto por toda la zona
     const tx = Math.floor(n < cen ? Cx + r() * Cw : r() * W), ty = Math.floor(n < cen ? Cy + r() * Ch : r() * H), t = tileAt(tx, ty);
     if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH ) continue;
-    pickups.push({ x: (tx + 0.5) * TS, y: (ty + 0.5) * TS, type: PICK_ORDEN[n % PICK_ORDEN.length], respawn: 0 }); n++;
+    pickups.push({ x: (tx + 0.5) * TS, y: (ty + 0.5) * TS, type: vida, respawn: 0 }); n++;
   }
-  // cerca del inicio hay una caja de cada arma, para probarlas a todas; la UZI, la más a mano
-  const cerca = ['uzi', ...window.ARSENAL.ORDEN.filter((id, i, l) => id !== 'uzi' && id !== 'vida' && l.indexOf(id) === i)], ya = [], sx = Math.floor(SPAWN.x / TS), sy = Math.floor(SPAWN.y / TS);
-  for (let d = 3; d < 60 && ya.length < cerca.length; d++) for (let k = 0; k < d * 6 && ya.length < cerca.length; k++) {
-    const a = k / (d * 6) * Math.PI * 2, tx = sx + Math.round(Math.cos(a) * d), ty = sy + Math.round(Math.sin(a) * d), t = tileAt(tx, ty), x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
-    if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH || solidPx(x, y) || ya.some(q => Math.hypot(q[0] - tx, q[1] - ty) < 6)) continue;
-    ya.push([tx, ty]); pickups.push({ x, y, type: PICK_TYPES.find(p => p.id === cerca[ya.length - 1]), respawn: 0 });
+  // la UZI, a mano en la plaza donde se arranca; las demás armas las esconde armas.js cuando ya están armados los lugares
+  for (let d = 3; d < 30; d++) {
+    const tx = Math.floor(SPAWN.x / TS) + d, ty = Math.floor(SPAWN.y / TS);
+    if (WALK_CALM[tileAt(tx, ty)]) { pickups.push({ x: (tx + 0.5) * TS, y: (ty + 0.5) * TS, type: PICK_TYPES.find(t => t.id === 'uzi'), respawn: 0 }); break; }
   }
 }
 

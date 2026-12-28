@@ -71,8 +71,8 @@ de Gobierno y una oficina con tablero eléctrico. Y hay un partido de fútbol en
 ## Armas y destrucción
 
 Hay 21 armas, en siete grupos que se eligen con los números: pistolas (1), subfusiles (2), escopetas (3), fusiles (4), pesadas (5),
-explosivos (6) y machete (7). Q / E pasa de una a la otra, y tocando el arma de abajo a la izquierda se abre el arsenal completo. Se juntan
-en las cajas de la calle; en la plaza donde arranca el juego hay una caja de cada una. Los datos, los modelos y el reparto están en
+explosivos (6) y machete (7). Q / E pasa de una a la otra, y tocando el arma de abajo a la izquierda se abre el arsenal completo. La
+UZI está en la plaza donde arranca el juego; las demás, escondidas en patios y rincones de todo el mapa (`esconder` en `game/armas.js`). Los datos, los modelos y el reparto están en
 `game/arsenal.js` (para sumar un arma: una línea en `ARMAS`, su modelo en `MODELOS` y su lugar en `ORDEN`); las llamas, los tajos y lo que
 vuela o explota, en `game/armas.js`.
 

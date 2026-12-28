@@ -68,8 +68,24 @@
   const LETRAS = { A: '010101111101101', C: '111100100100111', D: '110101101101110', E: '111100110100111', F: '111100110100100', G: '111100101101111', K: '101101110101101', L: '100100100100111', M: '101111111101101', P: '110101110100100', R: '110101110101101', T: '111010010010010', U: '101101101101111', X: '101101010101101' };
   const cajas = player => [...ARMAS.filter(w => w.da).map(w => ({ id: w.id, col: w.col, glyph: LETRAS[w.letra], give: () => { if (w.unica) { player.ammo[w.id] = 1; return w.name; } player.ammo[w.id] += w.da; return w.name + ' +' + w.da; } })),
     { id: 'vida', col: '#ff4f6f', glyph: '000010111010000', give: () => { player.hp = Math.min(100, player.hp + 50); return 'VIDA +50'; } }];
-  // en qué orden se reparten; las primeras son las de siempre, para que en el centro haya de todo
+  // en qué orden se esconden por el mapa (armas.js)
   const ORDEN = ['uzi', 'escopeta', 'vida', 'fusil', 'granada', 'vida', 'revolver', 'molotov', 'vida', 'misil', 'ar', 'vida', 'recortada', 'lanzallamas', 'vida', 'ak', 'dinamita', 'vida', 'mp5', 'mag', 'vida', 'mira', 'lanzagranadas', 'vida', 'fmk3', 'auto12', 'vida', 'machete', 'minigun', 'vida'];
+
+  // ---------------------------------------------------------------- el código: se escribe jugando, como los de antes, o en ESC → Partida
+  const CODIGOS = { herramientasprofesionales() { for (const w of ARMAS) if (w.da) C.player.ammo[w.id] = w.unica ? 1 : Math.max(C.player.ammo[w.id] || 0, w.da * 6); C.savePlayer(); C.showMsg('¡HERRAMIENTAS PROFESIONALES!', 1.8); setTimeout(() => mostrar(3), 2000); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => C.sfx.blip(f, 0.12, 0.12), i * 90)); } };
+  const limpio = t => String(t).toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
+  function codigo(t) { const f = CODIGOS[limpio(t)]; if (!f || !C || C.state !== 'play') return false; f(); return true; }
+  // desde la segunda letra las teclas no le llegan al juego: si no, al escribir se abrirían el mapa, la radio o una changa
+  let escrito = '', ultima = 0;
+  addEventListener('keydown', e => {
+    if (!C || C.state !== 'play' || C.modal || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/i.test(e.key) || e.target.closest && e.target.closest('input, textarea')) { if (!/^Shift|^CapsLock/.test(e.key)) escrito = ''; return; }
+    if (e.repeat) { if (escrito.length > 1) e.stopImmediatePropagation(); return; }
+    const t = performance.now(); if (t - ultima > 2500) escrito = ''; ultima = t; const antes = escrito; escrito += e.key.toLowerCase();
+    if (!Object.keys(CODIGOS).some(k => k.startsWith(escrito))) { escrito = Object.keys(CODIGOS).some(k => k[0] === e.key.toLowerCase()) ? e.key.toLowerCase() : ''; return; }
+    if (!antes) return; e.stopImmediatePropagation(); e.preventDefault();
+    if (escrito.length === 3) { const a = document.getElementById('title'); if (a) a.style.display = 'none'; } // la H del principio abre la ayuda
+    if (codigo(escrito)) escrito = '';
+  }, true);
 
   // ---------------------------------------------------------------- la fila de armas
   const iconos = {};
@@ -120,6 +136,6 @@
       if (tapa > 0 && (tapa -= dt) <= 0) abrir(false);
     });
   }
-  window.ARSENAL = { ARMAS, GRUPOS, MODELOS, ORDEN, cajas, dibujar, boca, icono, elegir, mostrar, abrir, balas };
+  window.ARSENAL = { ARMAS, GRUPOS, MODELOS, ORDEN, cajas, dibujar, boca, icono, elegir, mostrar, abrir, balas, codigo };
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot, { once: true });
 })();
