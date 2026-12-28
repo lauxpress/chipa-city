@@ -18,6 +18,9 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 - `game/paseos.js` — paseos de la Costanera: Paseo Terrazas del Paraná (frente al Pío XI), Punta Tacuara con el Museo Amado Bonpland, Virgen Stella Maris y Paseo Pedro Ferré. `barrera(pts)` levanta los pilares con caños y frena a jugador y autos; `camino`, `plaza`, `monte` y `banco` arman el resto. Las terrazas se caminan por arriba: `altura(t, r)` se encadena a `TERRAZA.nivel`. El lugar de misión `punta_tacuara` va del lado de adentro de la barrera; `tacuara` es el río, para las lanchas.
 - `game/piletas.js` — piletas flotantes de Regatas, caminables: suma su `nivel` al de `TERRAZA`. `game/ioscor.js` — base y torres del IOSCor.
 - `game/casino.js` — casino (en la punta) y Hotel de Turismo con su torre y su pileta, en un marco propio en px: `t(s, o)`, con s por Pellegrini y o desde la Costanera.
+- `game/edificio_lavalle.js` — Edificio Lavalle: tres torres de ladrillo unidas por la escalera, con cocheras en planta baja, y la casa de los arcos en la esquina. `EDIFICIO_LAVALLE.espera` es donde para Limonacho.
+- `game/quinta_limones.js` — Quinta Los Limones, en Santa Ana. `QUINTA_LIMONES` da la `entrada`, los `arboles` y el puesto de la `gansa`; los troncos no frenan.
+- `game/missions_sec.js` — misiones secundarias (`MISSIONS_SEC`): mismo formato que las de historia, pero no suman a las 20 y llevan su propia línea en el álbum.
 - `game/kit3d.js` — herramientas para modelar a mano (`KIT3D(A)`: caños, cajas, barandas, cascos de barco, láminas pintadas con luces de noche).
 - `game/avion.js` — aviones (`C.cars` con `c.fly`): física, paracaídas, vuelo de bautismo. `game/corsos.js` — público, comparsas, batucada y baile (`player.baile`).
 - `game/landmarks.js` — fichas de edificios emblemáticos (por nombre de OSM o puestos a mano en build_map.py).
@@ -176,6 +179,7 @@ Un lugar (`at`) es `[lat, lon]` o el nombre de una entrada de `MISSION_PLACES`. 
 | `rio` | `por: [lugares]`, `pegado` (s), `kind`: seguir una embarcación sin despegarse |
 | `corso`, `golf`, `campana` | `pide` (0-1 de público) · `opts` de `Chipa.golf.play` · `veces`, `voces` |
 | `viaje` | `desde`, `at`, `antes` (m): elipsis; reaparecés en auto a esa distancia del destino |
+| `limones` | `pide`, `time`, `vel` (px/s de la gansa): sacudir los limoneros quieto al lado y juntar lo que cae; cada picotazo tira dos |
 | `marca` | `f(run)`: anota algo en `run.stats` para las medallas |
 
 **Presentación de las misiones:** `game/cine.js` (`CINE`) maneja la cámara de las charlas y las tomas, la tapa de El Chamigo y el álbum.

@@ -8,6 +8,7 @@
 //   corso    bailar con una comparsa y que el público responda
 //   golf     partido en el Golf Club (Chipa.golf, si está)
 //   viaje    elipsis: una toma y aparecés sobre la ruta, a `antes` metros del destino (para no manejar 10 km de campo)
+//   limones  sacudir limoneros y juntar lo que cae, con una gansa que no quiere visitas
 //   campana  tocar la campana a tiempo con el vaivén
 // Los objetivos son lat/lon o nombres de MISSION_PLACES / MAPDATA.poi, nunca px fijos: el mapa puede crecer.
 'use strict';
@@ -265,6 +266,44 @@
     Object.assign(c, { x, y, a: ang, vx: Math.cos(ang) * 60, vy: Math.sin(ang) * 60 }); P.x = x; P.y = y; if (c.hp < 70) c.hp = 70;
   };
 
+  // ============================================================ LIMONES
+  // Pararse al lado de un limonero lo sacude y caen limones; se juntan pisándolos. La gansa corre a quien ande por el limonar:
+  // si te alcanza, se te caen dos (quedan en el piso, se pueden volver a juntar).
+  function gansa() { const g = new T.Group(), b = (r, c, x, z, l = 1, h = 1) => { const m = new T.Mesh(new T.SphereGeometry(r, 9, 7), mat(c)); m.scale.set(l, 1, h); m.position.set(x, 0, z); g.add(m); return m; }; b(2.3, '#f6f5ee', 0, 3.4, 1.4, 0.95); b(0.95, '#f6f5ee', -3.2, 4.4, 1.3, 0.8); g.add(caja(1, 1, 4.6, '#f6f5ee', 2.7, 0, 6.6)); b(1.1, '#f6f5ee', 3, 9, 1.15); g.add(caja(1.6, 0.8, 0.6, '#f08a24', 4.7, 0, 8.8)); for (const e of [-1, 1]) { g.add(caja(0.3, 0.3, 0.4, '#1a1a1a', 3.7, e * 0.85, 9.4)); const p = caja(0.5, 0.5, 2, '#f08a24', 0, e * 0.9, 1); p.userData.pata = e; g.add(p); const al = caja(3.6, 0.5, 2, '#e4e3da', -0.4, e * 2.3, 4); al.userData.ala = e; g.add(al); } return g; }
+  STEPS.limones = (st, run) => {
+    const Q = window.QUINTA_LIMONES; if (!Q) return Promise.resolve();
+    const pide = Math.max(6, (st.pide || 12) - run.fallos * 2), P = C.player, n = Math.min(Q.arboles.length, Math.ceil(pide / 3) + 2), piso = [], rnd = azar(731 + run.fallos * 31);
+    // árboles sorteados, separados entre sí
+    const A = []; for (let k = 0; A.length < n && k < 400; k++) { const q = Q.arboles[Math.floor(rnd() * Q.arboles.length)]; if (A.every(a => d(a, q) > (k < 200 ? 62 : 20))) A.push({ x: q.x, y: q.y, prog: 0, listo: false }); }
+    for (const a of A) a.rg = ring(run, a.x, a.y, 13, '#d8e03a', 'Limonero');
+    let lleva = 0, aviso = 0; const G0 = { x: Q.gansa.x, y: Q.gansa.y, a: 0, t: 0, calma: 3, grito: 0, m: malla(run, gansa(), Q.gansa.x, Q.gansa.y) }, vel = st.vel || 50;
+    const cae = (x, y, r0, r1) => { const a = rand(0, 6.283), r = rand(r0, r1), q = { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r }; if (C.solidPx(q.x, q.y)) { q.x = x + Math.cos(a) * 5; q.y = y + Math.sin(a) * 5; } q.z = 9; q.vz = rand(8, 26); q.t = 0; const o = new T.Mesh(new T.SphereGeometry(1.5, 8, 6), mat('#f4d92a', { emissive: 0x4a3c00 })); o.scale.set(1.25, 1, 1); q.m = malla(run, o, x, y, 9); q.x0 = x; q.y0 = y; piso.push(q); };
+    return waitTick(run, dt => {
+      const pie = !P.car && !P.bus, quieto = pie && Math.hypot(P.x - (run.lx || 0), P.y - (run.ly || 0)) < 30 * dt; run.lx = P.x; run.ly = P.y;
+      if (!pie) run.override = { hint: 'Los limones se juntan a pie: bajate (ENTER)' };
+      // sacudir
+      let cerca = null, bd = 1e9; for (const a of A) if (!a.listo) { const q = d(P, a); if (q < bd) { bd = q; cerca = a; } }
+      if (cerca && pie && bd < 19) {
+        if (quieto) { cerca.prog += dt; setBar('SACUDIENDO EL LIMONERO…', cerca.prog / 1.3, '#d8e03a'); if (cerca.prog >= 1.3) { cerca.listo = true; unring(run, cerca.rg); hideBar(); C.sfx.burst(0.25, 0.25, 700); for (let i = 0; i < 4; i++) cae(cerca.x, cerca.y, 11, 24); } } else { hideBar(); run.override = { hint: 'Quedate quieto para sacudir el limonero' }; }
+      } else hideBar();
+      // los que cayeron
+      for (let i = piso.length - 1; i >= 0; i--) { const q = piso[i]; q.t += dt; const k = Math.min(1, q.t / 0.45); q.vz -= 120 * dt; q.z = Math.max(1.4, q.z + q.vz * dt); if (q.z <= 1.4 && q.vz < -20) q.vz *= -0.4; if (q.m) { q.m.position.set(q.x0 + (q.x - q.x0) * k, -(q.y0 + (q.y - q.y0) * k), q.z); q.m.rotation.z += dt * 2 * (1 - k); }
+        if (k === 1 && pie && d(P, q) < 9) { lleva++; piso.splice(i, 1); if (q.m) sacar(q.m); C.sfx.blip(700 + lleva * 25, 0.07, 0.1); } }
+      // la gansa
+      const g = G0, dp = d(g, P), adentro = pie && Q.dentro(P.x, P.y); g.calma -= dt; g.grito -= dt; aviso -= dt; g.t += dt;
+      const va = adentro && g.calma <= 0 && dp < 330 ? P : g.calma > 0 && dp < 60 ? { x: g.x * 2 - P.x, y: g.y * 2 - P.y } : d(g, Q.gansa) > 14 ? Q.gansa : null;
+      if (va) { const a = Math.atan2(va.y - g.y, va.x - g.x), v = (va === P ? vel * (1 - 0.1 * Math.min(4, run.fallos)) : 26) * dt; g.a += clamp(dif(a, g.a), -4 * dt, 4 * dt); const x = g.x + Math.cos(g.a) * v, y = g.y + Math.sin(g.a) * v; if (!C.solidPx(x, g.y)) g.x = x; if (!C.solidPx(g.x, y)) g.y = y; }
+      if (va === P && g.grito <= 0) { g.grito = rand(2.4, 4); C.sfx.blip(310, 0.09, 0.14); setTimeout(() => C.sfx.blip(240, 0.14, 0.14), 100); }
+      if (adentro && g.calma <= 0 && dp < 9) { g.calma = 5; const k = Math.min(2, lleva); lleva -= k; for (let i = 0; i < k; i++) cae(P.x, P.y, 14, 26); C.sfx.burst(0.2, 0.3, 1200); banner(`<small>¡TE PICÓ POCHA!</small><br>${k ? 'SE TE CAYERON ' + k + ' LIMONES' : 'Y ESO QUE NO LLEVABAS NADA'}`, 1.8, 'small'); run.stats.picotazos = (run.stats.picotazos || 0) + 1; }
+      if (g.m) { g.m.position.set(g.x, -g.y, 0); g.m.rotation.z = -g.a; const f = va ? Math.sin(g.t * 16) : 0; for (const o of g.m.children) { if (o.userData.pata) o.position.x = f * o.userData.pata * 1.1; if (o.userData.ala) o.rotation.x = va === P ? o.userData.ala * (0.5 + 0.4 * Math.sin(g.t * 22)) : 0; } }
+      // si se acabaron los árboles y no alcanza, vuelven a cargar
+      if (!cerca && !piso.length && lleva < pide) for (const a of A.slice(0, 2)) { a.listo = false; a.prog = 0; a.rg = ring(run, a.x, a.y, 13, '#d8e03a', 'Limonero'); }
+      let pr = null, bp = 1e9; for (const q of piso) { const z = d(P, q); if (z < bp) { bp = z; pr = q; } }
+      run.hint = st.hint || 'SACUDÍ LOS LIMONEROS MARCADOS Y JUNTÁ LO QUE CAE'; run.extra = `LIMONES ${Math.min(lleva, pide)}/${pide}`; run.target = pr && bp < 70 ? pr : cerca || pr;
+      return lleva >= pide;
+    });
+  };
+
   // ============================================================ CORSO
   STEPS.corso = (st, run) => {
     let b = null, espera = 0; const pide = clamp((st.pide || 0.5) - run.fallos * 0.1, 0.2, 1); run.hint = st.hint || 'BAILÁ: FLECHAS AL RITMO';
@@ -298,5 +337,5 @@
     }).then(cerrar);
   };
 
-  for (const k of ['ruta12', 'acoso', 'foto', 'romper', 'vuelo', 'rio', 'corso', 'golf', 'campana']) ACCION.add(k);
+  for (const k of ['ruta12', 'acoso', 'foto', 'romper', 'vuelo', 'rio', 'corso', 'golf', 'campana', 'limones']) ACCION.add(k);
 })();

@@ -248,6 +248,7 @@ function boot() {
       else if (ic === 'billete' || ic === 'plata') { R(g, '#1a4a2a', x0, y0 + 2, 11, 7); R(g, '#3c9a5a', x0 + 1, y0 + 3, 9, 5); R(g, '#1a4a2a', x0 + 5, y0 + 3, 1, 5); R(g, '#8ad0a0', x0 + 2, y0 + 4, 1, 1); }
       else if (ic === 'mate') { R(g, '#3a2010', x0 + 2, y0 + 2, 7, 8); R(g, '#7a4a2a', x0 + 3, y0 + 3, 5, 6); R(g, '#3a7a2a', x0 + 4, y0 + 3, 3, 2); R(g, '#d0d0d8', x0 + 7, y0, 1, 5); }
       else if (ic === 'expediente' || ic === 'carpeta' || ic === 'papel') { R(g, '#6a5020', x0, y0 + 1, 11, 9); R(g, '#e0c070', x0 + 1, y0 + 2, 9, 7); for (let y = 4; y < 9; y += 2) R(g, '#8a7040', x0 + 2, y0 + y, 6, 1); }
+      else if (ic === 'limon') { R(g, '#8a7010', x0 + 2, y0 + 2, 7, 7); R(g, '#8a7010', x0 + 1, y0 + 3, 9, 5); R(g, '#f2d62c', x0 + 2, y0 + 3, 7, 5); R(g, '#fff2a0', x0 + 3, y0 + 4, 2, 1); R(g, '#4c8a36', x0 + 6, y0, 3, 2); }
       else if (ic === 'llave') { R(g, '#806010', x0 + 1, y0 + 2, 4, 4); R(g, '#f0c030', x0 + 2, y0 + 3, 2, 2); R(g, '#f0c030', x0 + 5, y0 + 4, 5, 1); R(g, '#f0c030', x0 + 8, y0 + 5, 1, 2); }
       else if (ic === 'ofrenda' || ic === 'vela') { R(g, '#5a0a0a', x0 + 2, y0 + 3, 7, 7); R(g, '#d82020', x0 + 3, y0 + 4, 5, 5); R(g, '#f4f4f0', x0 + 5, y0 + 2, 1, 2); R(g, '#ffd030', x0 + 5, y0, 1, 2); R(g, '#ff9020', x0 + 4, y0 + 1, 1, 1); R(g, '#ff7070', x0 + 3, y0 + 4, 1, 3); }
       else if (ic === 'estrella') { R(g, '#f0c030', x0 + 5, y0, 1, 10); R(g, '#f0c030', x0, y0 + 4, 11, 2); R(g, '#f0c030', x0 + 3, y0 + 2, 5, 6); R(g, '#fff0a0', x0 + 4, y0 + 3, 2, 2); }
@@ -413,7 +414,7 @@ function boot() {
     for (const chars of [window.MISSION_CAST, window.MISSION_CHARACTERS, window.MISSION_CHARS]) if (chars && chars[name]) return chars[name].look || chars[name];
     if (run && run.m.giver && run.m.giver.name === name && run.m.giver.look) return run.m.giver.look;
     if (run && run.looks && run.looks[name]) return run.looks[name];
-    for (const m of MISSIONS) if (m.giver && m.giver.name === name && m.giver.look) return m.giver.look;
+    for (const m of [...MISSIONS, ...SEC]) if (m.giver && m.giver.name === name && m.giver.look) return m.giver.look;
     return lookFromName(name);
   }
   function dialog(lines) {
@@ -499,13 +500,16 @@ function boot() {
   const usingFallback = !(Array.isArray(window.MISSIONS) && window.MISSIONS.length) || /pruebas/.test(location.hash);
   const MISSIONS = (usingFallback ? buildFallback() : window.MISSIONS)
     .filter(m => m && m.id && Array.isArray(m.steps)).slice().sort((a, b) => (a.n || 99) - (b.n || 99));
-  const byId = id => MISSIONS.find(m => m.id === id);
+  // secundarias (missions_sec.js): las da alguien en la calle como las otras, pero no suman a la historia ni al álbum
+  const SEC = usingFallback ? [] : (window.MISSIONS_SEC || []).filter(m => m && m.id && Array.isArray(m.steps));
+  const byId = id => MISSIONS.find(m => m.id === id) || SEC.find(m => m.id === id);
   const isDone = m => !!progress.done[m.id];
   const isUnlocked = m => (m.unlock || []).every(id => progress.done[id] || !byId(id));
   const CINE = window.CINE || { on: false, charla() {}, soltar() {}, tomas: () => Promise.resolve(), foto: () => Promise.resolve(null), saltar() {} };
   const statusOf = m => isDone(m) ? 'completada' : isUnlocked(m) ? 'disponible' : 'bloqueada';
   const difficulty = m => clamp(Math.round(m.difficulty || Math.ceil((m.n || 1) / 4)), 1, 5);
   const starsHTML = n => '<i class="star on"></i>'.repeat(n) + '<i class="star"></i>'.repeat(5 - n);
+  const colorDe = m => SEC.includes(m) ? '#d8e03a' : '#ff9f3f'; // aro y punto en el mapa de quien da la misión
   const money = m => (m.reward && m.reward.money) || 0;
 
   // ---- dadores en el mundo
@@ -515,7 +519,7 @@ function boot() {
     givers.clear();
     // primero las disponibles: si un personaje da varias misiones en el mismo lugar (Ña Cata en la Plaza 25 de Mayo),
     // se ve una sola vez y ENTER ofrece la que está disponible; las repeticiones quedan para cuando no hay otra.
-    const order = MISSIONS.map(m => ({ m, st: statusOf(m) })).filter(o => o.st !== 'bloqueada')
+    const order = [...MISSIONS, ...SEC].map(m => ({ m, st: statusOf(m) })).filter(o => o.st !== 'bloqueada')
       .sort((a, b) => (a.st === 'disponible' ? 0 : 1) - (b.st === 'disponible' ? 0 : 1) || (b.m.n || 0) - (a.m.n || 0));
     for (const { m, st } of order) {
       const at = resolveAt(m.giver && m.giver.at, { x: C.player.x + 40, y: C.player.y });
@@ -526,17 +530,17 @@ function boot() {
         if (st !== 'disponible' && same) continue;   // la misma persona: se ve una vez (con la misión nueva)
         [x, y] = snapWalk(x + 22, y + 10);
       }
-      const color = st === 'completada' ? '#9aa0a8' : '#ff9f3f';
+      const color = st === 'completada' ? '#9aa0a8' : colorDe(m);
       const prop = addProp(x, y, giverFrames(m.giver && m.giver.look, color), { fps: 4, a: Math.PI / 2 });
       enCuerpo(prop, normLook(m.giver && m.giver.look)); prop.aro = color;
       const g = { m, x, y, prop, marker: null, status: st };
-      if (st === 'disponible' && !active) { g.marker = addMarker(x, y, '#ff9f3f', (m.giver && m.giver.name) || m.title, 10); g.marker.persona = true; }
+      if (st === 'disponible' && !active) { g.marker = addMarker(x, y, colorDe(m), (m.giver && m.giver.name) || m.title, 10); g.marker.persona = true; }
       givers.set(m.id, g);
     }
   }
   function giverMarkers(on) {
     for (const g of givers.values()) {
-      if (on && g.status === 'disponible' && !g.marker) { g.marker = addMarker(g.x, g.y, '#ff9f3f', (g.m.giver && g.m.giver.name) || g.m.title, 10); g.marker.persona = true; }
+      if (on && g.status === 'disponible' && !g.marker) { g.marker = addMarker(g.x, g.y, colorDe(g.m), (g.m.giver && g.m.giver.name) || g.m.title, 10); g.marker.persona = true; }
       if (!on && g.marker) { removeMarker(g.marker); g.marker = null; }
     }
   }
@@ -557,7 +561,7 @@ function boot() {
   }
   function renderCard() {
     const m = card.m, replay = isDone(m);
-    ui.card.innerHTML = `<div class="m-plate-top"><span class="cs-seal"></span><span>Misión N° ${esc(m.n || '?')}<b>CHIPA CITY</b></span></div>` +
+    ui.card.innerHTML = `<div class="m-plate-top"><span class="cs-seal"></span><span>${SEC.includes(m) ? 'Misión secundaria' : 'Misión N° ' + esc(m.n || '?')}<b>CHIPA CITY</b></span></div>` +
       `<div class="m-card-title">${esc(m.title)}</div>` +
       (m.tagline ? `<div class="m-card-tag">${esc(m.tagline)}</div>` : '') +
       `<div class="m-card-row"><span>DIFICULTAD</span><span class="m-stars">${starsHTML(difficulty(m))}</span></div>` +
@@ -583,6 +587,7 @@ function boot() {
     ui.list.innerHTML = `<div class="m-plate-top"><span class="cs-seal"></span><span>Álbum de figuritas<b>MISIONES · ${MISSIONS.filter(isDone).length}/${MISSIONS.length} · DE ORO ${oros}</b></span></div>` +
       `<div class="m-li-wrap">${CINE.album ? CINE.album(l, list.sel) : ''}</div><div class="cn-det"><b>${esc(m.n)} · ${st === 'bloqueada' ? 'Figurita que falta' : esc(m.title)}</b><br>` +
       `${st === 'bloqueada' ? 'Antes hacé: ' + esc(need.join(', ')) : esc(m.tagline || '') + (st === 'completada' && m.extra ? ' · Para el oro: sin fallar, en menos de ' + fmtTime(m.par || 600) + ' y ' + esc(m.extra.t.toLowerCase()) : '')}</div>` +
+      (SEC.length ? `<div class="m-sec"><b>SECUNDARIAS · ${SEC.filter(isDone).length}/${SEC.length}</b> ${SEC.map(q => esc(q.title) + (isDone(q) ? ' ✓' : ' · ' + esc(q.lugar || ''))).join(' · ')}</div>` : '') +
       `<div class="m-keys">FLECHAS elegir · ENTER marcar en el mapa · TAB/L/ESC cerrar</div>`;
     for (const c of ui.list.querySelectorAll('canvas[data-f]')) { const g = c.getContext('2d'), q = MISSIONS[+c.dataset.f]; g.drawImage(portrait(q.figurita || (q.giver && q.giver.look), q.giver && q.giver.name), 0, 0, 192, 192); }
     const on = ui.list.querySelector('.cn-fig.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
@@ -1710,7 +1715,7 @@ function boot() {
 
   // API para depurar / otros módulos
   C.missions = {
-    list: MISSIONS, usingFallback,
+    list: MISSIONS, secundarias: SEC, usingFallback,
     get active() { return active; }, get failed() { return failed; }, get progress() { return progress; },
     status: id => { const m = byId(id); return m ? statusOf(m) : null; },
     start(id) { const m = byId(id); if (m && !active) startMission(m); return !!m; },

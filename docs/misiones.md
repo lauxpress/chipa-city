@@ -120,6 +120,9 @@ doble fondo: un badajo. La campana cuenta de quién es la costa, y el Ministro (
 
 Al cumplir, El Chamigo saca su tapa y se reparten tres metas: sin fallar, en menos de `par` y la `extra` de cada misión (oro, plata, bronce).
 
+**Secundarias (`missions_sec.js`).** No suman a las 20. Por ahora hay una: "Los limones de Limonacho" (`choice`, `viaje`, `limones`), que
+empieza en la vereda del Edificio Lavalle y va a la Quinta Los Limones, en Santa Ana. Meta extra: ni un picotazo de la gansa.
+
 ---
 
 ## 5. Las misiones
