@@ -2,7 +2,7 @@
 // LINK es el enlace prellenado que da tools/formulario_lugares.gs, con UBICACION donde va el punto. Vacío: no aparece en el menú.
 (function () {
   'use strict';
-  const LINK = '';
+  const LINK = 'https://docs.google.com/forms/d/e/1FAIpQLSeRjr1f8HfixvqzalF-6CIPRvjdeDvIyuyBEy4yyIIrjMEE_w/viewform?usp=pp_url&entry.378827113=UBICACION';
   window.PROPONER = {
     link: LINK,
     get activo() { return /^https:\/\/docs\.google\.com\/forms\/.*UBICACION/.test(this.link); },
