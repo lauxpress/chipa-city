@@ -15,6 +15,7 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 - `game/terraza.js` — terraza y escalera del Paseo del Puerto. `TERRAZA.nivel(e)` da la altura de quien anda a pie (`e.arriba`). Ojo al poner a alguien de una misión: `snapWalk` mira el tile, no si hay un edificio encima.
 - `game/puerto.js` — puerto comercial y astillero (contenedores, grúa, galpones, barcos). `J(u, v)` pasa píxeles de la satelital a tiles; suma el Pasaje Mantilla a la red vial (en las aristas, 3 es doble mano y 1 mano única). Los cascos frenan (`L.walls`), también a quien ande en lancha.
 - `game/piletas.js` — piletas flotantes de Regatas, caminables: suma su `nivel` al de `TERRAZA`. `game/ioscor.js` — base y torres del IOSCor.
+- `game/casino.js` — casino (en la punta) y Hotel de Turismo con su torre y su pileta, en un marco propio en px: `t(s, o)`, con s por Pellegrini y o desde la Costanera.
 - `game/kit3d.js` — herramientas para modelar a mano (`KIT3D(A)`: caños, cajas, barandas, cascos de barco, láminas pintadas con luces de noche).
 - `game/avion.js` — aviones (`C.cars` con `c.fly`): física, paracaídas, vuelo de bautismo. `game/corsos.js` — público, comparsas, batucada y baile (`player.baile`).
 - `game/landmarks.js` — fichas de edificios emblemáticos (por nombre de OSM o puestos a mano en build_map.py).

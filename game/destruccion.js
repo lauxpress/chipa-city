@@ -12,7 +12,7 @@
     ['chapa', 1912, 763], ['chapa', 1378, 1054], ['chapa', 1126, 973], ['chapa', 1693, 1084], ['chapa', 1492, 1114],
     // el surtidor va en la estación de 3 de Abril y Blas de la Vega; los demás, en veredas anchas, baldíos y frentes, también inventados
     ['kiosco', 1816, 801], ['kiosco', 1464, 466], ['kiosco', 1342, 457], ['kiosco', 935, 1022], ['kiosco', 787, 878], ['kiosco', 717, 1219],
-    ['cartel', 2344, 1384], ['cartel', 1655, 440], ['cartel', 894, 1060], ['cartel', 1198, 615], ['cartel', 151, 508], ['cartel', 2142, 459], ['cartel', 448, 119], ['cartel', 2321, 1248], ['cartel', 1910, 316], ['cartel', 756, 1219], ['cartel', 1293, 1117], ['cartel', 848, 866], ['cartel', 1076, 660], ['cartel', 2451, 845],
+    ['cartel', 2344, 1384], ['cartel', 1655, 440], ['cartel', 894, 1060], ['cartel', 1190, 626], ['cartel', 151, 508], ['cartel', 2142, 459], ['cartel', 448, 119], ['cartel', 2321, 1248], ['cartel', 1910, 316], ['cartel', 756, 1219], ['cartel', 1293, 1117], ['cartel', 848, 866], ['cartel', 1076, 660], ['cartel', 2451, 845],
     ['antena', 1956, 1548], ['antena', 2234, 558], ['antena', 308, 157], ['antena', 2294, 220], ['antena', 781, 1049], ['antena', 1704, 592],
     ['garrafas', 2112, 1532], ['garrafas', 1287, 623.67], ['garrafas', 1582, 875], ['garrafas', 1482, 1514.67], ['garrafas', 2107, 1232.67], ['garrafas', 915, 1586.67], ['garrafas', 2317, 662.33], ['garrafas', 1937, 573], ['garrafas', 814, 918],
     ['sandias', 527, 105], ['sandias', 2214, 730], ['sandias', 74, 439], ['sandias', 1849, 448], ['sandias', 2350, 311], ['sandias', 356, 212], ['sandias', 1011, 1554], ['sandias', 975, 710], ['sandias', 1263, 678],
