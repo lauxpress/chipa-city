@@ -58,10 +58,6 @@
   LM['Palacio Legislativo de la Provincia de Corrientes'] = { height: 13, storey: 6.5, wall: '#cfd0cc', trim: '#ecebe4', style: 'clasico', roof: { shape: 'flat', color: '#7f909c', tex: 'chapa' }, parapet: '#e6e5de' };
   LM['Ministerio de Seguridad'] = { height: 11.5, storey: 5.75, wall: '#dcd9ce', trim: '#f0ede4', style: 'clasico', roof: { shape: 'flat', color: '#8797a4', tex: 'chapa' }, parapet: '#eceae2', patios: [[0.1, 0, 0.32, 0.36]], patioColor: '#6f6a62' };
   LM['Ministerio de Obras y Servicios Públicos'] = { height: 12, storey: 6, wall: '#e2cd8e', trim: '#f2e4b8', style: 'clasico', roof: { shape: 'flat', color: '#8d9fac', tex: 'chapa' }, parapet: '#eedc9e' };
-  LM['Iglesia Nuestra Señora de la Merced'] = { height: 15, storey: 7.5, wall: '#efeadd', trim: '#ffffff', style: 'iglesia', roof: { shape: 'flat', color: '#9fb0bc', tex: 'chapa' }, parapet: '#f2eee4' };
-
-  LM['Convento de la Merced'] = { height: 8, storey: 8, wall: '#ece6d8', trim: '#fbf8ef', style: 'clasico', roof: { shape: 'flat', color: '#9fb0bc', tex: 'chapa' }, parapet: '#f2eee4' };
-  L.names.push([...N(1412, 1505), 'Convento de la Merced', 12]);
 
   // ================================================================ TEATRO VERA (San Juan 637) y el balcón de la esquina con 25 de Mayo
   // F(s, o): s corre por el frente de norte a sur, o entra en la manzana hacia el este
@@ -176,12 +172,6 @@
     for (let i = 0; i < n; i++) { const s = (i + 0.5) * paso, med = i === 4; d.vent(s, med ? 4 : 2.9, med ? 1 : 11, 27, { marco: cl, hoja: med ? '#3a2a20' : '#2a323a', luz: med }); if (med) d.fronton(s, 8, 29.4, 4, cl); else d.fronton(s, 4.8, 28.8, 2.6, cl); d.balaustres(s - 3.6, s + 3.6, 7.4, 10.6, cl, '#8f918f'); }
     for (let i = 0; i <= n; i++) d.pilastra(Math.min(W - 1.4, Math.max(1.4, i * paso)), 1.4, 10, 34, cl); d.R(0, W, 34, 36, cl); d.cornisa(37.4, cl, 2); d.balaustres(0, W, H - 3.4, H, cl, '#9a9c9a');
   }
-  // La Merced, costado: recova baja de arcos anchos y ventanas en arco arriba, entre contrafuertes
-  function merced(d) {
-    const { W, H } = d, p = '#eee9dc', cl = '#fdfbf4', n = 11, paso = W / n; d.R(0, W, 0, H, p); d.R(0, W, 0, 2, '#b9b3a4');
-    for (let i = 0; i < n; i++) { const s = (i + 0.5) * paso; d.arco(s, 8, 1.4, 21, cl); d.vent(s, 6.4, 1.4, 19, { arco: 1, hoja: '#4b463f', ciega: 1 }); d.vent(s, 2.6, 29, 40, { arco: 1, marco: cl, hoja: '#35414a' }); }
-    d.R(0, W, 23, 25, cl); d.R(0, W, 22.4, 23, 'rgba(0,0,0,.25)'); for (let i = 0; i <= n; i++) d.pilastra(Math.min(W - 1, Math.max(1, i * paso)), 1.1, 25, 44, cl); d.cornisa(H - 4, cl, 2);
-  }
   // Teatro Vera: tres planos (ala, cuerpo central, ala) en amarillo pálido con guirnaldas, leones y la hilera de ventanas altas
   const vera = (central) => d => {
     const { W, H } = d, p = '#e8d6a4', cl = '#faf0cc', os = '#c4a75e', c = W / 2, mad = '#6a3322'; d.R(0, W, 0, H, p); d.R(0, W, 0, 24, '#dcc692'); d.hilada(0, W, 3, 24, 2.3, 'rgba(90,60,0,.12)'); d.R(0, W, 24, 26, cl); d.R(0, W, 23.4, 24, 'rgba(90,60,0,.3)');
@@ -217,7 +207,7 @@
     // frontis semicircular macizo, sobre el parapeto
     const timpano = (g, f, s, w, o0, o1, z, h, col) => { const M = 9; for (let i = 0; i < M; i++) { const a = Math.PI * i / M, b = Math.PI * (i + 1) / M, p = (t, o) => f.P(s - Math.cos(t) * w, z + Math.sin(t) * h, o); tri3(g, f.P(s, z, o1), p(a, o1), p(b, o1), mul(col, 0.94)); tri3(g, f.P(s, z, o0), p(a, o0), p(b, o0), mul(col, 0.8)); quad4(g, p(a, o0), p(b, o0), p(b, o1), p(a, o1), col); } };
     const figura = (g, x, y, z, h, col, a = 0) => { const c = Math.cos(a), s = Math.sin(a), q = (u, v, w) => [x + c * u - s * v, y + s * u + c * v, z + w * h]; tubo(g, q(0, 0, 0), q(0, 0, 0.5), h * 0.17, h * 0.12, col, 7); tubo(g, q(0, 0, 0.5), q(0, 0, 0.8), h * 0.11, h * 0.14, col, 7); bola(g, x, y, z + h * 0.91, h * 0.085, col); tubo(g, q(0, h * 0.13, 0.78), q(h * 0.14, h * 0.12, 0.55), h * 0.045, h * 0.035, col, 5); tubo(g, q(0, -h * 0.13, 0.78), q(h * 0.1, -h * 0.17, 0.62), h * 0.045, h * 0.035, col, 5); };
-    Z.kit = { tubo, cil, bola, torneado, cara, baranda, balcon, timpano, sale, nueva }; // para centro.js
+    Z.kit = { tubo, cil, bola, torneado, cara, baranda, balcon, timpano, figura, sale, nueva }; // para centro.js y merced.js
 
     const g = nueva(), blanco = rgb('#f3f2ec'), hierro = rgb('#2f3a36'), bronce = rgb('#5d7059'), piedra = rgb('#c3b290');
 
@@ -309,14 +299,6 @@
       const [x, y] = f.P(f.W / 2, 0, -62), plata = rgb('#a9aaa2'), R = 25, z = H + 17; cil(m, x, y, R + 5, R + 4, H, H + 5, mul(cl, 0.94), 24); cil(m, x, y, R, R, H + 5, z, cl, 24); cil(m, x, y, R + 1.4, R + 1.4, z - 2, z, cl, 24); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, u = Math.cos(a), v = Math.sin(a); obox(m, x + u * R, y + v * R, -v, u, 1.5, 0.5, H + 7, H + 13, rgb('#39424a'), rgb('#39424a')); }
       for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI / 2, b = (k + 1) / 7 * Math.PI / 2; for (let i = 0; i < 24; i++) { const q = (t, i2) => [x + Math.cos(i2 / 24 * 6.28319) * Math.cos(t) * R * 0.98, y + Math.sin(i2 / 24 * 6.28319) * Math.cos(t) * R * 0.98, z + Math.sin(t) * R * 0.98]; quad4(m, q(a, i), q(a, i + 1), q(b, i + 1), q(b, i), mul(plata, i % 3 ? 1 : 0.84)); } } torneado(m, x, y, [[2.4, z + 24], [2.4, z + 27], [0.7, z + 29], [0.2, z + 35]], cl, 8);
       { const [u, v] = f.P(f.W / 2, 0, -178), a = 48, b = 27, corr = (r, z0, z1, col, tapa) => { const pts = Array.from({ length: 24 }, (_, i) => { const t = (i + 0.5) / 24 * 6.28319, e = Math.cos(t), s = Math.sin(t); return [u + Math.sign(e) * (a - b) + e * b * r, v + s * b * r]; }); for (let i = 0; i < 24; i++) { const p0 = pts[i], p1 = pts[(i + 1) % 24]; quad4(m, [...p0, z0], [...p1, z0], [...p1, z1], [...p0, z1], col); if (tapa) tri3(m, [...p0, z1], [...p1, z1], [u, v, z1 + tapa], mul(plata, 0.96)); } }; corr(1.3, H, H + 7, mul(cl, 0.94), 0.1); corr(1, H + 7, H + 16, cl, 7); corr(1.04, H + 14.4, H + 16, cl); } }
-
-    // ---------------------------------------------------------------- La Merced: el campanario en la esquina y las recovas del costado
-    { const m = nueva(), cl = rgb('#faf6ea'), p = rgb('#efeadd'), v = rgb('#3a3630'), a = -1.475, [x, y] = px(N(1401, 1499)), u = [0.995, 0.098], c = (r, z0, z1, col = p) => obox(m, x, y, -u[0], -u[1], r, r, z0, z1, mul(col, 1.03), col), e = (s, o, k) => { const d = [[u[0], u[1]], [-u[1], u[0]], [-u[0], -u[1]], [u[1], -u[0]]][k]; return [x + d[0] * o - d[1] * s, y + d[1] * o + d[0] * s, d]; };
-      const E = cara(N(1401.25, 1517.5), N(1402, 1497.33)), O = cara(N(1399.08, 1496.25), N(1396.5, 1520.5)); for (const f of [E, O]) { f.lamina(50, merced); f.caja(m, 0, f.W, 0, 2, 46, 48.4, cl); f.caja(m, 0, f.W, 0, 1.4, 23, 25, cl); } void a;
-      c(17, 0, 62); c(18.4, 0, 4, rgb('#c9c2b2')); c(18.6, 47, 50, cl); c(19, 60, 63.4, cl); for (let k = 0; k < 4; k++) { for (const s of [-15, 15]) { const q = e(s, 17.4, k); obox(m, q[0], q[1], q[2][0], q[2][1], 0.8, 2, 4, 60, cl, cl); } const q = e(0, 17.3, k); obox(m, q[0], q[1], q[2][0], q[2][1], 0.5, 5, 52, 58, v, v); tubo(m, [q[0], q[1], 40], [q[0] + q[2][0] * 0.6, q[1] + q[2][1] * 0.6, 40], 4.4, 4.4, cl, 14); tubo(m, [q[0], q[1], 40], [q[0] + q[2][0], q[1] + q[2][1], 40], 3.4, 3.4, v, 14); }
-      c(14.4, 63.4, 66, cl); c(13.6, 66, 92); for (let k = 0; k < 4; k++) { const vano = (w, z0, z1, o, col) => { const q = e(0, o, k), d = q[2]; obox(m, q[0], q[1], d[0], d[1], 0.3, w, z0, z1, col, col); tubo(m, [q[0] - d[0] * 0.3, q[1] - d[1] * 0.3, z1], [q[0] + d[0] * 0.3, q[1] + d[1] * 0.3, z1], w, w, col, 14); }; vano(5.4, 68, 81, 13.7, cl); vano(4, 68, 81, 14, v); { const q = e(0, 14.4, k); torneado(m, q[0], q[1], [[1.4, 77], [2, 74], [2.6, 71.6]].reverse(), rgb('#8a7440'), 8); } for (const s of [-11.4, 11.4]) { const q = e(s, 13.9, k); obox(m, q[0], q[1], q[2][0], q[2][1], 0.6, 1.5, 66, 90, cl, cl); } }
-      c(15.6, 89.6, 92.6, cl); c(16.4, 92.6, 93.8, cl); for (const i of [-1, 1]) for (const j of [-1, 1]) { const X0 = x + u[0] * 13.6 * i - u[1] * 13.6 * j, Y0 = y + u[1] * 13.6 * i + u[0] * 13.6 * j; torneado(m, X0, Y0, [[1.7, 93.8], [1.7, 96], [0.8, 97], [1.7, 99.4], [0.2, 103]], cl, 7); }
-      torneado(m, x, y, [[11, 93.8], [11, 101], [12.2, 102], [12.2, 103.4]], p, 8); for (let i = 0; i < 8; i++) { const t = (i + 1) * Math.PI / 4; obox(m, x + Math.cos(t) * 10.2, y + Math.sin(t) * 10.2, Math.cos(t), Math.sin(t), 0.5, 1.6, 95.6, 100.4, v, v); } torneado(m, x, y, [[10.4, 103.4], [6, 121], [1.2, 139]], mul(cl, 0.93), 8); bola(m, x, y, 140, 1.8, cl); cil(m, x, y, 0.5, 0.5, 141, 152, hierro, 5); obox(m, x, y, 1, 0, 3.4, 0.5, 147.6, 148.6, hierro, hierro); }
 
     // ---------------------------------------------------------------- Teatro Vera
     { const m = nueva(), H = 80, cl = rgb('#faf0cc'), p = rgb('#e8d6a4'), mar = rgb('#e6e4de'), hi = rgb('#26302e'), est = rgb('#e9dcb4');

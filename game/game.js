@@ -276,6 +276,7 @@ for (const pl of MD.paths || []) for (let i = 0; i + 3 < pl.length; i += 2) {
   let st = -1; for (let k = 0; k <= n; k++) { const ok = k < n && !hug((k + 0.5) / n); if (ok && st < 0) st = k; else if (!ok && st >= 0) { put(ax + (bx - ax) * st / n, ay + (by - ay) * st / n, ax + (bx - ax) * k / n, ay + (by - ay) * k / n); st = -1; } }
 }
 
+const sinPileta = (tx, ty) => LUG && LUG.sinPiletas && LUG.sinPiletas.some(q => inTiles(q, tx, ty)); // terrenos con yuyo que no son el fondo de una casa
 const pathsIn = boxIndex(PATHS);
 // Canteros de las avenidas: polígonos exactos (build_map.py), que se pintan encima del asfalto. Los tiles T_MEDIAN de abajo
 // solo cuentan para el tránsito y los choques.
@@ -1198,7 +1199,7 @@ function buildChunkHD(cx, cy) {
   for (let ly = 0; ly < CH; ly++) for (let lx = 0; lx < CH; lx++) {
     const tx = x0 + lx, ty = y0 + ly, px = lx * TS, py = ly * TS, t = tileAt(tx, ty);
     if (t === T_YARD) { // (la línea municipal ya la marca el pase de bordes suaves)
-      if (hash(tx, ty, 21) < 0.012 && tileAt(tx + 1, ty) === T_YARD && tileAt(tx, ty + 1) === T_YARD && tileAt(tx + 1, ty + 1) === T_YARD
+      if (hash(tx, ty, 21) < 0.012 && !sinPileta(tx, ty) && tileAt(tx + 1, ty) === T_YARD && tileAt(tx, ty + 1) === T_YARD && tileAt(tx + 1, ty + 1) === T_YARD
           && [[-2, 0], [3, 0], [0, -2], [0, 3], [3, 3], [-2, -2]].some(([dx, dy]) => isBuilding(tileAt(tx + dx, ty + dy)))) { // pileta: solo en el fondo de una casa
         g.fillStyle = '#e8e8e0'; g.fillRect(px + 4, py + 4, 16, 10);
         g.fillStyle = '#2f8cc4'; g.fillRect(px + 5, py + 5, 14, 8);
@@ -1338,7 +1339,7 @@ function buildChunk(cx, cy) {
       if (side(tileAt(tx - 1, ty))) g.fillRect(px, py, 2, TS);
       if (side(tileAt(tx + 1, ty))) g.fillRect(px + TS - 2, py, 2, TS);
       // alguna pileta en el fondo
-      if (hash(tx, ty, 21) < 0.012 && tileAt(tx + 1, ty) === T_YARD && tileAt(tx, ty + 1) === T_YARD && tileAt(tx + 1, ty + 1) === T_YARD) {
+      if (hash(tx, ty, 21) < 0.012 && !sinPileta(tx, ty) && tileAt(tx + 1, ty) === T_YARD && tileAt(tx, ty + 1) === T_YARD && tileAt(tx + 1, ty + 1) === T_YARD) {
         g.fillStyle = '#e8e8e0'; g.fillRect(px + 4, py + 4, 16, 10);
         g.fillStyle = '#3a9ad0'; g.fillRect(px + 5, py + 5, 14, 8);
         g.fillStyle = '#7ccaf0'; g.fillRect(px + 6, py + 6, 6, 1); g.fillRect(px + 12, py + 9, 5, 1);
@@ -2518,22 +2519,19 @@ function updateParts(dt) {
 
 // ---- Pickups (cajas con armas y vida)
 const PICK_TYPES = window.ARSENAL.cajas(player);
-const PICK_ORDEN = window.ARSENAL.ORDEN.map(id => PICK_TYPES.find(t => t.id === id));
 function placePickups() {
   const r = rng(99);
   let n = 0, tries = 0;
-  const [Cx, Cy, Cw, Ch] = MD.centro || [0, 0, W, H], tot = MD.centro ? 260 : 120, cen = 120;
-  while (n < tot && tries++ < 20000) { // 120 en el centro y el resto por toda la zona
+  const [Cx, Cy, Cw, Ch] = MD.centro || [0, 0, W, H], tot = MD.centro ? 84 : 40, cen = 40, vida = PICK_TYPES.find(t => t.id === 'vida');
+  while (n < tot && tries++ < 20000) { // la vida, en las veredas: 40 en el centro y el resto por toda la zona
     const tx = Math.floor(n < cen ? Cx + r() * Cw : r() * W), ty = Math.floor(n < cen ? Cy + r() * Ch : r() * H), t = tileAt(tx, ty);
     if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH ) continue;
-    pickups.push({ x: (tx + 0.5) * TS, y: (ty + 0.5) * TS, type: PICK_ORDEN[n % PICK_ORDEN.length], respawn: 0 }); n++;
+    pickups.push({ x: (tx + 0.5) * TS, y: (ty + 0.5) * TS, type: vida, respawn: 0 }); n++;
   }
-  // cerca del inicio hay una caja de cada arma, para probarlas a todas; la UZI, la más a mano
-  const cerca = ['uzi', ...window.ARSENAL.ORDEN.filter((id, i, l) => id !== 'uzi' && id !== 'vida' && l.indexOf(id) === i)], ya = [], sx = Math.floor(SPAWN.x / TS), sy = Math.floor(SPAWN.y / TS);
-  for (let d = 3; d < 60 && ya.length < cerca.length; d++) for (let k = 0; k < d * 6 && ya.length < cerca.length; k++) {
-    const a = k / (d * 6) * Math.PI * 2, tx = sx + Math.round(Math.cos(a) * d), ty = sy + Math.round(Math.sin(a) * d), t = tileAt(tx, ty), x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
-    if (t !== T_SIDE && t !== T_PEAT && t !== T_PATH || solidPx(x, y) || ya.some(q => Math.hypot(q[0] - tx, q[1] - ty) < 6)) continue;
-    ya.push([tx, ty]); pickups.push({ x, y, type: PICK_TYPES.find(p => p.id === cerca[ya.length - 1]), respawn: 0 });
+  // la UZI, a mano en la plaza donde se arranca; las demás armas las esconde armas.js cuando ya están armados los lugares
+  for (let d = 3; d < 30; d++) {
+    const tx = Math.floor(SPAWN.x / TS) + d, ty = Math.floor(SPAWN.y / TS);
+    if (WALK_CALM[tileAt(tx, ty)]) { pickups.push({ x: (tx + 0.5) * TS, y: (ty + 0.5) * TS, type: PICK_TYPES.find(t => t.id === 'uzi'), respawn: 0 }); break; }
   }
 }
 

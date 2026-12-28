@@ -74,8 +74,8 @@ de Gobierno y una oficina con tablero eléctrico. Y hay un partido de fútbol en
 ## Armas y destrucción
 
 Hay 21 armas, en siete grupos que se eligen con los números: pistolas (1), subfusiles (2), escopetas (3), fusiles (4), pesadas (5),
-explosivos (6) y machete (7). Q / E pasa de una a la otra, y tocando el arma de abajo a la izquierda se abre el arsenal completo. Se juntan
-en las cajas de la calle; en la plaza donde arranca el juego hay una caja de cada una. Los datos, los modelos y el reparto están en
+explosivos (6) y machete (7). Q / E pasa de una a la otra, y tocando el arma de abajo a la izquierda se abre el arsenal completo. La
+UZI está en la plaza donde arranca el juego; las demás, escondidas en patios y rincones de todo el mapa (`esconder` en `game/armas.js`). Los datos, los modelos y el reparto están en
 `game/arsenal.js` (para sumar un arma: una línea en `ARMAS`, su modelo en `MODELOS` y su lugar en `ORDEN`); las llamas, los tajos y lo que
 vuela o explota, en `game/armas.js`.
 
@@ -241,12 +241,20 @@ con sus dos láminas y la corona, y la torre de vidrio con voladizo más al sur,
 La Unidad (la ex cárcel: muralla de ladrillo con almenas y torreones, el portón, el panóptico en cruz con la pirámide de
 vidrio, el edificio del CIT y la torre "vela" con el techo en diagonal).
 
+### Paseos de la Costanera
+
+`game/paseos.js` arma cuatro lugares sobre fotos y satelitales: el **Paseo Terrazas del Paraná** frente al Pío XI (tres terrazas que se
+recorren por arriba, con escaleras y murales), la **Punta Tacuara** con el **Museo de Ciencias Naturales Amado Bonpland** (se entra por el hall
+al patio) y el barco pirata de los juegos, la **Virgen Stella Maris** con su fuente, y el **Paseo Pedro Ferré** con el monumento.
+
 ### Plazas y sitios históricos
 
 `game/plazas.js` arma la **Plaza 25 de Mayo** (monumento a San Martín, fuente, glorieta sin techo, senderos y arboleda), los
 edificios que la rodean (Casa de Gobierno, Legislatura, Jefatura de Policía, Escuela N° 2 Sarmiento y La Merced) y el
 **Teatro Vera** con el balcón de la esquina de San Juan y 25 de Mayo. Los frentes son "láminas": dibujos en alta hechos por
 código sobre la pared, con molduras, columnas y balcones en volumen por delante. No se usan las fotos de referencia en el juego.
+`game/merced.js` arma la **Parroquia de la Merced** (pórtico, torre del reloj, nave y ábside) con el convento en U y su patio interno, al que se
+entra a pie por 25 de Mayo.
 `game/plazas_centro.js` suma la **Plaza Cabral** (el sargento, las letras CORRIENTES, la Catedral y la Escuela Belgrano), la
 **Plaza Libertad** (el monumento con su fuente y la vieja Estación) y la **Plaza de la Cruz** (el Dr. José Ramón Vidal, el monumento a la Cruz,
 la glorieta y el templo). La planta está calcada de tomas aéreas: las coordenadas son píxeles de la toma y `marco()` las lleva al mapa.

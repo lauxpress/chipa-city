@@ -145,7 +145,10 @@ Hecho en `plazas.js` con las 15 fotos de Lau. De paso: el altar del Gauchito Gil
 del mapa, así que la de la Escuela Nacional lo corría; ahora solo cuenta las rojas.
 
 A confirmar: el frente del Teatro Vera, la Casa de Gobierno y la Escuela Sarmiento miran al oeste o al este, y la cámara del juego
-mira desde el sur, así que se ven de costado. El convento de al lado de La Merced y la Legislatura están hechos solo con la toma aérea.
+mira desde el sur, así que se ven de costado. La Legislatura está hecha solo con la toma aérea.
+
+La Merced se rehízo el 28/12/2026 en `merced.js` con dos fotos de frente y la satelital de Lau. Por suposición, sin foto: los arcos que dan al patio,
+el aljibe, la sacristía y el fondo. La puerta del convento está abierta para poder entrar al patio.
 
 ## Bajada del puente y Rotonda Poncho Verde (26/12/2026)
 
@@ -240,3 +243,12 @@ píxel a otro. Ahora sale de un entero por edificio (`aSem`, en `toMesh`). Adem�
 ## Veinte misiones (27/12/2026)
 - Probado con piloto automático: los pasos nuevos uno por uno y el orden de las 20. Falta que una persona las juegue enteras y diga qué está muy fácil o muy difícil.
 - La 14 y la 20 se lucen con el mapa ampliado (`RUTA12`, `MAPDATA.poi.resistencia`) y la 16 necesita `Chipa.golf`; sin eso, la 14 usa la ruta común y la 20 termina en la subida al puente.
+
+## Paseos de la Costanera (28/12/2026)
+
+Hecho en `paseos.js` con las fotos y las satelitales de Lau: Paseo Terrazas del Paraná, Punta Tacuara con el Museo Amado Bonpland,
+Virgen Stella Maris y Paseo Pedro Ferré. La barrera sigue las líneas que marcó Lau; `L.zonas` corta el muro automático en esos lugares.
+
+- El juego tiene el piso plano, así que las terrazas se levantan del paseo y bajan escalonadas a la playa (en la realidad se baja desde la avenida).
+- Los murales son dibujos propios, inspirados en los reales. Sin foto de frente: los fondos del museo y la nave del río.
+- Falta: confirmar con Lau el renglón "Punta" de su mensaje, que quedó sin completar, y probar en un celular real.

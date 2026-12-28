@@ -235,10 +235,34 @@
       const s = clamp(13 / k.largo, 1, 1.9); window.ARSENAL.dibujar(w.id, D3.part, c, -k.medio * s, 0, 8.4 + Math.sin(t * 2.4 + k.y) * 0.8, s, t);
     }
   }
+  // las armas están escondidas: patios, fondos y rincones lejos de la calle, a los que se llega caminando
+  function esconder() {
+    let s = 7331; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }, TS = C.TS, MD = C.MD, W = MD.w, H = MD.h, t = C.T, [cx, cy, cw, ch] = MD.centro || [0, 0, W, H], p0 = MD.spawn, puestas = [];
+    const libre = (x, y, m) => !C.solidPx(x - m, y - m) && !C.solidPx(x + m, y - m) && !C.solidPx(x - m, y + m) && !C.solidPx(x + m, y + m), pisa = q => q === t.GRASS || q === t.PARK || q === t.SIDE || q === 5 || q === 6 || q === 10 || q === 11 || q === 14;
+    const RUMBOS = Array.from({ length: 12 }, (_, k) => [Math.cos(k * Math.PI / 6), Math.sin(k * Math.PI / 6)]), l = window.ARSENAL.ORDEN.filter(id => id !== 'vida').map(id => X.PICK_TYPES.find(q => q.id === id)), CEN = MD.centro ? 130 : 60, TOT = MD.centro ? 210 : 60;
+    // se llega a pie desde una calle, sin pasar por el agua
+    const llega = (tx, ty) => {
+      const visto = new Set([ty * W + tx]), cola = [[tx, ty]];
+      for (let i = 0; i < cola.length && i < 5000; i++) {
+        const [a, b] = cola[i]; if (C.tileAt(a, b) === t.ROAD) return true;
+        for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = a + u, y = b + v, k = y * W + x; if (visto.has(k)) continue; visto.add(k); const q = C.tileAt(x, y); if ((q === t.ROAD || q === t.MEDIAN || pisa(q)) && libre((x + 0.5) * TS, (y + 0.5) * TS, 4) && libre((x + 0.5 - u / 2) * TS, (y + 0.5 - v / 2) * TS, 4)) cola.push([x, y]); }
+      }
+      return false;
+    };
+    for (let i = 0; i < 400000 && puestas.length < TOT; i++) {
+      const c = puestas.length < CEN, tx = Math.floor(c ? cx + r() * cw : r() * W), ty = Math.floor(c ? cy + r() * ch : r() * H), q = C.tileAt(tx, ty); if (!pisa(q) || q === t.SIDE) continue;
+      const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS; if (Math.hypot(tx - p0[0], ty - p0[1]) < 70 || !libre(x, y, 6) || puestas.some(o => Math.hypot(o[0] - tx, o[1] - ty) < 45)) continue;
+      let tapado = 0, calle = false; for (const [u, v] of RUMBOS) for (let d = 1; d < 11; d++) { const X1 = x + u * d * TS, Y1 = y + v * d * TS; if (C.solidPx(X1, Y1)) { tapado++; break; } if (d < 6 && C.tileAtPx(X1, Y1) === t.ROAD) calle = true; }
+      if (calle || tapado < 5 || Math.max(techo(x, y + 14), techo(x, y + 28) - 10, techo(x, y + 48) - 24) > 14) continue; // que la cámara la vea desde el sur
+      if (X.pickups.some(p => Math.hypot(p.x - x, p.y - y) < 30) || !llega(tx, ty)) continue;
+      X.pickups.push({ x, y, type: l[puestas.length % l.length], respawn: 0 }); puestas.push([tx, ty]);
+    }
+  }
   function boot() {
     C = window.Chipa; X = C.motor; C.hooks.update.push(paso);
     const V = window.VEHICULOS; if (V) (V.escena = V.escena || []).push(cajas);
     for (let i = X.pickups.length - 1; i >= 0; i--) if (C.solidPx(X.pickups[i].x, X.pickups[i].y)) X.pickups.splice(i, 1); // las que quedaron adentro de algo
+    esconder();
     // un lanzamisiles en la vereda más cercana a cada torre
     const tipo = X.PICK_TYPES.find(t => t.id === 'misil'); if (!D()) return;
     // la mejor vereda es la que queda cerca, sin un edificio alto en el medio y con la torre a la vista (la cámara mira desde el sur)
