@@ -192,4 +192,16 @@
     { const s = 1030, o = -15, ro = rgb('#d23a2e'), am = rgb('#e8c02e'), az = rgb('#2f66b8'); for (const [u, v] of [[-6, -6], [6, -6], [6, 6], [-6, 6]]) { const [x, y] = Q(s + u, o + v); cil(m, x, y, 0.6, 0.6, 0, 16, az, 6); } B(s - 6, s + 6, o - 6, o + 6, 6.4, 7.2, am); { const c = [[-7, -7], [7, -7], [7, 7], [-7, 7]]; for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; tri3(m, Q(s + a[0], o + a[1], 16), Q(s + b[0], o + b[1], 16), Q(s, o, 23), i % 2 ? ro : mul(ro, 0.86)); } } quad4(m, Q(s + 6, o - 2.4, 7), Q(s + 6, o + 2.4, 7), Q(s + 22, o + 2.4, 0.6), Q(s + 22, o - 2.4, 0.6), ro); for (const e of [-2.6, 2.6]) tubo(m, Q(s + 6, o + e, 8), Q(s + 22, o + e, 1.4), 0.5, 0.5, am, 5); }
     return sale;
   };
+
+  // ================================================================ entrar: el salón es la escena scenes/casino.js
+  addEventListener('load', () => {
+    const C = window.Chipa; if (!C || !C.scenes || !C.vida) return; const V = C.vida, S = V.S.casino = V.S.casino || { cort: 0, neto: 0 }, G = C.player, PUERTAS = [t(382, 322), t(384, 527)].map(q => [(q[0] + 0.5) * TS, (q[1] + 0.5) * TS]);
+    const cerca = r => !G.car && !G.bus && PUERTAS.some(q => Math.hypot(G.x - q[0], G.y - q[1]) < r), libre = () => !C.modal && !(C.missions && C.missions.active) && !C.wantedLevel();
+    // se apuesta con la plata del juego, en el momento: si se corta en el medio, lo apostado ya salió del bolsillo
+    const play = () => { let neto = 0; return C.scenes.play('casino', { saldo: G.score, alMover: n => { neto += n; G.score = Math.max(0, G.score + n); C.savePlayer(); }, cortesia: () => { if (S.cort > 0) return 0; S.cort = 24; V.save(); return 300; } }).then(r => { S.neto += neto; if (neto > 0) V.S.ganado += neto; V.save(); C.savePlayer(); return Object.assign(r || {}, { neto }); }); };
+    C.casino = { S, PUERTAS, play }; C.icons.push({ x: PUERTAS[0][0], y: PUERTAS[0][1], color: '#e070ff', ch: '$', name: 'Casino de la Costa' });
+    C.hooks.interact.push(car => { if (car || !cerca(34) || !libre() || C.cars.some(q => !q.wreck && Math.hypot(q.x - G.x, q.y - G.y) < 24)) return false; play().then(r => { if (C.modal) C.closeModal(); C.showMsg(r.neto > 0 ? 'SALISTE GANANDO $' + r.neto.toLocaleString('es-AR') : r.neto < 0 ? 'DEJASTE $' + (-r.neto).toLocaleString('es-AR') + ' EN EL CASINO' : 'SALISTE HECHO', 4); }); return true; });
+    let av = 0; C.hooks.update.push(dt => { if (S.cort > 0) S.cort -= dt / 60; av -= dt; if (av <= 0 && cerca(48) && libre()) { av = 6; C.showMsg('ENTER: ENTRAR AL CASINO', 2.6); } }); // cort: horas de juego hasta la próxima cortesía de la caja
+    if (C.menu) C.menu.MINI.push(['Casino de la Costa', 'slots, 21, ruleta, póker y más', play]);
+  });
 })();

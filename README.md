@@ -71,6 +71,13 @@ Milagros, las cuevas bajo el gomero del Parque Mitre, el santuario del Gauchito 
 de Gobierno y una oficina con tablero eléctrico. Y hay un partido de fútbol en la cancha de Huracán
 (ESPACIO/J patea, X/K pasa, C barre, Q cambia de jugador). Los personajes políticos son inventados.
 
+## El casino
+
+Al Casino de la Costa se entra a pie, con ENTER, por la Costanera o por Pellegrini (también está en los minijuegos del menú). Adentro se
+camina entre las fuentes, las máquinas y las mesas: slots, 21, ruleta, Texas hold'em contra cuatro, punto y banca, dados y rueda de la
+fortuna. Se apuesta con la plata del juego, que no es dinero real. Al que queda sin nada, la caja le da $300 una vez por día de juego.
+Las reglas y los pagos están en `game/scenes/casino_motor.js` y se prueban con `node tools/probar_casino.js`.
+
 ## Armas y destrucción
 
 Hay 21 armas, en siete grupos que se eligen con los números: pistolas (1), subfusiles (2), escopetas (3), fusiles (4), pesadas (5),

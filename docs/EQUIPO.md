@@ -17,7 +17,8 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 - `game/puerto.js` — puerto comercial y astillero (contenedores, grúa, galpones, barcos). `J(u, v)` pasa píxeles de la satelital a tiles; suma el Pasaje Mantilla a la red vial (en las aristas, 3 es doble mano y 1 mano única). Los cascos frenan (`L.walls`), también a quien ande en lancha.
 - `game/paseos.js` — paseos de la Costanera: Paseo Terrazas del Paraná (frente al Pío XI), Punta Tacuara con el Museo Amado Bonpland, Virgen Stella Maris y Paseo Pedro Ferré. `barrera(pts)` levanta los pilares con caños y frena a jugador y autos; `camino`, `plaza`, `monte` y `banco` arman el resto. Las terrazas se caminan por arriba: `altura(t, r)` se encadena a `TERRAZA.nivel`. El lugar de misión `punta_tacuara` va del lado de adentro de la barrera; `tacuara` es el río, para las lanchas.
 - `game/piletas.js` — piletas flotantes de Regatas, caminables: suma su `nivel` al de `TERRAZA`. `game/ioscor.js` — base y torres del IOSCor.
-- `game/casino.js` — casino (en la punta) y Hotel de Turismo con su torre y su pileta, en un marco propio en px: `t(s, o)`, con s por Pellegrini y o desde la Costanera.
+- `game/casino.js` — casino (en la punta) y Hotel de Turismo con su torre y su pileta, en un marco propio en px: `t(s, o)`, con s por Pellegrini y o desde la Costanera. Al final está la puerta del salón: `Chipa.casino.play()`, con la plata del jugador y la cortesía de la caja (una cada 24 horas de juego).
+- `game/scenes/casino*.js` — el salón por dentro, escena `casino`: `casino_motor.js` (reglas y pagos, sin pantalla; se prueba con `node tools/probar_casino.js`), `casino_piezas.js` (cartas, fichas, crupier, cámara, botones y ronda de apuestas), `casino_sala.js` (el lugar), `casino_juegos.js` (los siete juegos) y `casino.js` (entrar, caminar, sentarse, salir). `con` en la lista de `scenes.js` dice qué archivos se cargan antes.
 - `game/edificio_lavalle.js` — Edificio Lavalle: tres torres de ladrillo unidas por la escalera, con cocheras en planta baja, y la casa de los arcos en la esquina. `EDIFICIO_LAVALLE.espera` es donde para Limonacho.
 - `game/quinta_limones.js` — Quinta Los Limones, en Santa Ana. `QUINTA_LIMONES` da la `entrada`, los `arboles` y el puesto de la `gansa`; los troncos no frenan.
 - `game/missions_sec.js` — misiones secundarias (`MISSIONS_SEC`): mismo formato que las de historia, pero no suman a las 20 y llevan su propia línea en el álbum.
@@ -100,6 +101,7 @@ lámina 2D (nota, candado) y resuelve cuando `key` devuelve `true`.
 |---|---|---|
 | `casa_gobierno` | Interior de la Casa de Gobierno: salones, despachos, expedientes. Puzzle (encontrar/ordenar expedientes, abrir la caja fuerte con pistas) | tercera persona |
 | `patagonia` | Bar/cervecería Patagonia en la Costanera: partida de **truco** por turnos contra un personaje | primera persona en la mesa |
+| `casino` | Salón del Casino de la Costanera: slots, 21, ruleta, Texas hold'em, punto y banca, dados y rueda de la fortuna, con la plata del juego | tercera persona en el salón, primera persona en las mesas |
 | `trabajo` | Oficina del jugador (manzana Bolívar / Belgrano / P. Borgatti / Don Bosco): briefing + puzzle de tablero eléctrico | tercera persona |
 | `tunel` | Túneles coloniales bajo las iglesias (entrada en La Merced / Cruz de los Milagros): laberinto con antorcha, trampas y salida al río | primera persona (dungeon crawler) |
 | `higuera` | Cuevas bajo las raíces de la Higuera de la India del Parque Mitre: tesoros de la Guerra de la Triple Alianza | tercera persona |

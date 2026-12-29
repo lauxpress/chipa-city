@@ -18,6 +18,7 @@
 //   · st.nearest(items, x, z) → el {x, z, r} más cercano dentro de su radio (para carteles de interacción).
 //   · U.dampAngle(a, b, k, dt).
 //   · register(id, { smooth: true }): escena en alta (sin pixelado, con antialias y la tipografía del juego). U.texS = textura suavizada.
+//   · st.onEscape = () => bool: la escena usa ESC para otra cosa (levantarse de una mesa); con true no pregunta si abandonás.
 //   · Depuración: cada escena puede exponer instance.debug (window.__scenesCur.instance.debug) para ganar/perder
 //     o resolver puzzles desde la consola; test_scenes.html trae __adv/__run/__goM para probar sin la pestaña al frente.
 'use strict';
@@ -39,6 +40,8 @@
     { id: 'pesca', name: 'El dorado', view: 'desde la costa' },
     { id: 'cementerio', name: 'La Luz Mala', view: 'tercera persona' },
     { id: 'changos', name: 'Gran Premio del Chango', view: 'tercera persona' },
+    // con: archivos que se cargan antes que la escena, en ese orden
+    { id: 'casino', name: 'Casino de la Costa', view: 'tercera persona', con: ['casino_motor', 'casino_piezas', 'casino_sala', 'casino_juegos'] },
   ];
   let current = null;
 
@@ -640,7 +643,7 @@
           else if (e.code === 'KeyN' || e.code === 'Escape') { confirming = false; hud.confirm.style.display = 'none'; st.paused = false; }
           return;
         }
-        if (e.code === 'Escape') { if (st.done) return; confirming = true; st.paused = true; hud.confirm.style.display = 'flex'; st.keys = {}; return; }
+        if (e.code === 'Escape') { if (st.done || st.onEscape && st.onEscape()) return; confirming = true; st.paused = true; hud.confirm.style.display = 'flex'; st.keys = {}; return; }
         if (e.code === 'KeyH' && !(def.noHelpKey)) { if (hud.keys.style.opacity === '1' && keysT > 0) keysT = 0; else st.showKeys(null, 30); }
         st.keys[e.code] = true; st.hits[e.code] = true;
       } else st.keys[e.code] = false;
@@ -764,7 +767,7 @@
       const R = radius.toFixed(2), R2 = (radius * 0.4).toFixed(2);
       mat.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, seeU);
-        sh.vertexShader = 'varying vec3 vSeeWP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vSeeWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.vertexShader = 'varying vec3 vSeeWP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vec4 seeP = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n  seeP = instanceMatrix * seeP;\n#endif\n  vSeeWP = (modelMatrix * seeP).xyz;');
         sh.fragmentShader = 'uniform vec3 uSeeCam, uSeeTgt; uniform float uSeeOn; varying vec3 vSeeWP;\n' + sh.fragmentShader.replace('void main() {', `void main() {
           if (uSeeOn > 0.5) { vec3 ab = uSeeTgt - uSeeCam; float tt = dot(vSeeWP - uSeeCam, ab) / dot(ab, ab);
             if (tt > 0.0 && tt < 0.96) { float dd = length(vSeeWP - (uSeeCam + ab * tt)); float k = smoothstep(${R}, ${R2}, dd);
@@ -845,6 +848,7 @@
     }
     // depuración: avanzar n pasos y dibujar (sirve con la pestaña en segundo plano)
     st.debugStep = (n = 1, dt = 1 / 60) => { if (st._closed) return; for (let i = 0; i < n; i++) { tick(dt); if (st._closed) return; } draw(); }; // no hace nada si la escena ya se cerró
+    st.debugTick = tick; // un paso sin dibujar
     window.__scenesCur = st;
     function tick(rdt) {
       const dt = st.paused ? 0 : rdt;
@@ -904,12 +908,13 @@
   function load(id) {
     if (DEFS[id]) return Promise.resolve(DEFS[id]);
     if (!LIST.some(s => s.id === id)) return Promise.reject(new Error('escena desconocida: ' + id));
-    if (!loading[id]) loading[id] = new Promise((res, rej) => {
-      const s = document.createElement('script'); s.src = BASE + 'scenes/' + id + '.js';
-      s.onload = () => DEFS[id] ? res(DEFS[id]) : rej(new Error('la escena no se registró: ' + id));
-      s.onerror = () => { delete loading[id]; rej(new Error('no se pudo cargar scenes/' + id + '.js')); };
+    const traer = f => new Promise((res, rej) => {
+      const s = document.createElement('script'); s.src = BASE + 'scenes/' + f + '.js';
+      s.onload = res; s.onerror = () => { delete loading[id]; rej(new Error('no se pudo cargar scenes/' + f + '.js')); };
       document.head.appendChild(s);
     });
+    if (!loading[id]) loading[id] = [...(LIST.find(s => s.id === id).con || []), id].reduce((p, f) => p.then(() => traer(f)), Promise.resolve())
+      .then(() => { if (!DEFS[id]) throw new Error('la escena no se registró: ' + id); return DEFS[id]; });
     return loading[id];
   }
   const API = {
