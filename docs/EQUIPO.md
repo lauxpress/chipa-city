@@ -22,6 +22,9 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 - `game/edificio_lavalle.js` — Edificio Lavalle: tres torres de ladrillo unidas por la escalera, con cocheras en planta baja, y la casa de los arcos en la esquina. `EDIFICIO_LAVALLE.espera` es donde para Limonacho.
 - `game/aguas.js` — planta de Aguas de Corrientes: murito, piletas, edificios, campo de la cisterna y toma de agua. `J(u, v)` pasa píxeles de la satelital a tiles. El muelle de la toma se camina (`nivel` se encadena a `TERRAZA.nivel`) y corre la orilla hasta el alambrado. La torre cuadrada es el modelo `torre` de `rompibles.js`: `adorno` marca las piezas que no vuelan, `fuga` la mitad del lado del cajón.
 - `game/quinta_limones.js` — Quinta Los Limones, en Santa Ana. `QUINTA_LIMONES` da la `entrada`, los `arboles` y el puesto de la `gansa`; los troncos no frenan.
+- `game/otto.js` — puesto de Otto, el librero, en la Junín frente a la Plaza Vera. Usa el marco de la cuadra (`PLAZAS.junin`, de `centro.js`). `OTTO` da `espera`, `puesto` y `moto`.
+- `game/libros.js` — paso `libros` de las misiones: lectores que dicen qué buscan sin nombrar el libro.
+- `game/flecha.js` — la flecha guía: flota sobre el jugador y sigue `Chipa.gps` en cualquier misión que ponga `run.target`; `Chipa.flecha.rumbo` es el ángulo. Se apaga en Opciones.
 - `game/missions_sec.js` — misiones secundarias (`MISSIONS_SEC`): mismo formato que las de historia, pero no suman a las 20 y llevan su propia línea en el álbum.
 - `game/kit3d.js` — herramientas para modelar a mano (`KIT3D(A)`: caños, cajas, barandas, cascos de barco, láminas pintadas con luces de noche).
 - `game/avion.js` — aviones (`C.cars` con `c.fly`): física, paracaídas, vuelo de bautismo. `game/corsos.js` — público, comparsas, batucada y baile (`player.baile`).
@@ -182,6 +185,7 @@ Un lugar (`at`) es `[lat, lon]` o el nombre de una entrada de `MISSION_PLACES`. 
 | `rio` | `por: [lugares]`, `pegado` (s), `kind`: seguir una embarcación sin despegarse |
 | `corso`, `golf`, `campana` | `pide` (0-1 de público) · `opts` de `Chipa.golf.play` · `veces`, `voces` |
 | `viaje` | `desde`, `at`, `antes` (m): elipsis; reaparecés en auto a esa distancia del destino |
+| `libros` | `libros: [{id, t, a}]`, `entregas: [{who, at, look, zona, libro, pide, no, gracias}]`, `propina`: repartir en cualquier orden, eligiendo entre tres; los golpes los gastan y al reintentar vale lo entregado |
 | `limones` | `pide`, `time`, `vel` (px/s de la gansa): sacudir los limoneros quieto al lado y juntar lo que cae; cada picotazo tira dos |
 | `marca` | `f(run)`: anota algo en `run.stats` para las medallas |
 
