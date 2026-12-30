@@ -105,6 +105,9 @@ UZI está en la plaza donde arranca el juego; las demás, escondidas en patios y
 `game/arsenal.js` (para sumar un arma: una línea en `ARMAS`, su modelo en `MODELOS` y su lugar en `ORDEN`); las llamas, los tajos y lo que
 vuela o explota, en `game/armas.js`.
 
+La torre de agua de la planta de Aguas de Corrientes (Pampín y Juan Bautista Cabral) también se voltea: es la más grande y aguanta un misil,
+no dos.
+
 Hay once tanques de agua que se rompen con física (`game/destruccion.js`, sobre el motor cannon-es, licencia MIT, incluido en
 `game/vendor/`): el de La Unidad, que existe, y diez de chapa en lugares inventados. En la vereda más cómoda cerca de cada uno hay un
 lanzamisiles. Cada tanque está armado con las mismas piezas en las que se parte; el motor corre solo mientras hay escombros, que se van a
