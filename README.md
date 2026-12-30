@@ -95,6 +95,10 @@ de Gobierno y una oficina con tablero eléctrico. Y hay un partido de fútbol en
 Al Casino de la Costa se entra a pie, con ENTER, por la Costanera o por Pellegrini (también está en los minijuegos del menú). Adentro se
 camina entre las fuentes, las máquinas y las mesas: slots, 21, ruleta, Texas hold'em contra cuatro, punto y banca, dados y rueda de la
 fortuna. Se apuesta con la plata del juego, que no es dinero real. Al que queda sin nada, la caja le da $300 una vez por día de juego.
+El Casino del Centenario, en el shopping, es un teatro de carnaval: en el escenario bailan tres comparsas que se turnan (desde la mesa
+reservada, ENTER para mirar el show y aplaudir), con barra redonda, pecera y máquinas en ronda. Tiene 21, ruleta, hold'em, punto y banca,
+slots y uno propio: la carrera de yacarés. La cortesía de la caja es una sola entre los dos.
+
 Las reglas y los pagos están en `game/scenes/casino_motor.js` y se prueban con `node tools/probar_casino.js`.
 
 ## Armas y destrucción
