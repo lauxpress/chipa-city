@@ -238,6 +238,7 @@ píxel a otro. Ahora sale de un entero por edificio (`aSem`, en `toMesh`). Adem�
 
 - Falta que alguien juegue todo con las manos y en un celular real: la dificultad se ajustó con partidos jugados por un programa.
 - La puerta de `Básquet en Regatas` sigue siendo el concurso de un minuto; el partido es "Tres contra tres" en el menú.
+- 30/12/2026: Lau pidió menos de la mitad de las canchas de fútbol. Se deja una cada 550 m (`SEPARA` en `canchas.js`), con prioridad para las de clubes; los datos quedan enteros.
 - El pool no se tocó. Si se vuelven a bajar los datos de Overture hay que correr `tools/make_canchas.py`.
 
 ## Veinte misiones (27/12/2026)

@@ -51,7 +51,7 @@
     function recargar(f) { addEventListener('pagehide', f, { once: true }); location.reload(); }
     const PAGES = {
       main: () => ['Pausa', [['Seguir jugando', '', cerrar], ['Minijuegos', 'cuando quieras', () => ir('mini')], ['Personaje', GENTE.elegido.n, () => { ir('pers'); sel = GENTE.JUGADORES.indexOf(GENTE.elegido); dibujar(); }], ['Misiones', 'TAB', () => { cerrar(); tecla('Tab'); }], ['Cuaderno', 'G', () => { cerrar(); tecla('KeyG'); }],
-        ['Mapa de la ciudad', 'M', () => { cerrar(); tecla('KeyM'); }], ...(PROPONER.activo ? [['Proponer un lugar', 'para sumar al juego', () => ir('prop')]] : []), ['Opciones', '', () => ir('opc')], ['Partida', 'guardar / cargar', () => ir('part')], ['Controles', '', () => ir('ctrl')], ['Créditos', '', () => ir('cred')]]],
+        ['Mapa de la ciudad', 'M', () => { cerrar(); C.abrirMapa(); }], ...(PROPONER.activo ? [['Proponer un lugar', 'para sumar al juego', () => ir('prop')]] : []), ['Opciones', '', () => ir('opc')], ['Partida', 'guardar / cargar', () => ir('part')], ['Controles', '', () => ir('ctrl')], ...(window.ChipaMando ? [['Joystick', ChipaMando.conectado ? 'conectado' : 'USB o Bluetooth', () => ir('joy')]] : []), ['Créditos', '', () => ir('cred')]]],
       prop: () => ['Proponer un lugar', [['Proponer donde estoy', 'abre el formulario', () => PROPONER.abrir()], ['Volver', '', () => ir('main')]],
         '<p>¿Falta un lugar de Corrientes? Parate ahí, contanos qué es y pasanos fotos para modelarlo.</p><p>Estás ' + (PROPONER.punto().calle ? 'cerca de <b>' + PROPONER.punto().calle + '</b>' : 'en <b>' + PROPONER.punto().ll + '</b>') + '. Si el lugar es otro, lo cambiás en el formulario.</p><p>Se abre en Google Forms: para subir fotos hay que entrar con una cuenta de Google, y su nombre llega junto con las fotos.</p>'],
       mini: () => ['Minijuegos', [...(C.missions && C.missions.active ? [] : MINI.map(([n, d, f]) => [n, d, jugar(f)])), ['Volver', '', () => ir('main')]], C.missions && C.missions.active ? '<p>Terminá la misión primero.</p>' : ''],
@@ -65,6 +65,11 @@
       part: () => ['Partida', [['Descargar mi partida', '.json', exportar], ['Cargar una partida', '.json', importar], ['Escribir un código', '', codigo], [borrar ? '¿Seguro? Se pierde todo' : 'Empezar de cero', borrar ? 'tocá de nuevo' : '', () => { if (!borrar) { borrar = 1; dibujar(); } else recargar(() => { for (const k of KEYS) localStorage.removeItem(k); }); }], ['Volver', '', () => ir('main')]],
         '<p>El juego se guarda solo en este navegador. Descargá la partida para llevarla a otro.</p>'],
       ctrl: () => ['Controles', [['Volver', '', () => ir('main')]], '<p><b>WASD / flechas</b> caminar hacia ese lado · manejar</p><p><b>Shift</b> correr · <b>Espacio</b> tirar (apunta solo) o freno de mano</p><p><b>Enter</b> subir, bajar, hablar, taller, picada</p><p><b>B</b> bocina · <b>R</b> radio del auto · <b>Q / E</b> o <b>1 a 7</b> cambiar arma (o tocá el arma de abajo a la izquierda)</p><p><b>T</b> changa · <b>G</b> cuaderno · <b>M</b> mapa · <b>TAB</b> misiones · <b>N</b> sonido</p><p><b>Arrastrar</b> con el mouse o el dedo: girar e inclinar la cámara · <b>X / C</b> girar · <b>V</b> o la brújula: volver a la vista normal</p><p>En el mapa: <b>T</b> taller (arregla, pinta y despista a la cana), <b>P</b> picada, <b>H</b> hospital.</p>'],
+      joy: () => {
+        const J = ChipaMando, j = J.conectado, volver = ['Volver', '', () => ir('main')]; if (!j) return ['Joystick', [volver], '<p>No veo ningún joystick. Enchufalo a la compu y apretá cualquiera de sus botones: esta pantalla lo reconoce sola.</p>'];
+        return ['Joystick', [['Configurar los botones', j.propio ? '✓ a tu medida' : 'uno por uno', () => J.configurar(() => { if (open) dibujar(); })], ...(j.propio ? [['Volver a los de fábrica', '', () => { J.deFabrica(); dibujar(); }]] : []), ['Vibración', J.vibra ? 'sí' : 'no', () => { J.vibra = !J.vibra; dibujar(); }], volver],
+          '<p>Conectado: <b>' + j.nombre.replace(/[&<>"]/g, '') + '</b></p>' + (j.generico && !j.propio ? '<p>Es un modelo genérico: si algún botón no hace lo que dice acá, configuralo.</p>' : '') + J.ayuda()];
+      },
       cred: () => ['Créditos', [['Volver', '', () => ir('main')]], '<p>Mapa © OpenStreetMap contributors (ODbL).</p><p>Edificios © Microsoft Global ML Building Footprints (ODbL).</p><p>Alturas: Google Open Buildings (CC BY 4.0).</p><p>Three.js (MIT) · Tipografía Fredoka (OFL).</p><p>Música de la radio: temas originales de Chipa City.</p><p>Los personajes de las misiones son inventados.</p><p>Contador de jugadores anónimo: abacus.jasoncameron.dev' + (window.ChipaContador && ChipaContador.total ? ' · van <b>' + ChipaContador.total + '</b>' : '') + '</p>'],
     };
     const tecla = code => setTimeout(() => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); }, 30);
@@ -74,7 +79,7 @@
       root.innerHTML = '<div class="caja"><h2>' + t + '</h2>' + (extra || '') + its.map((i, k) => '<button data-k="' + k + '"' + (k === sel ? ' class="sel"' : '') + '><span>' + i[0] + '</span><small>' + i[1] + '</small></button>').join('') + '</div>';
       if (page === 'pers') { const j = GENTE.JUGADORES[sel] || GENTE.elegido, f = GENTE.foto(j.o, true, 360), v = root.querySelector('.foto'); if (f) v.appendChild(f); else v.remove(); }
     }
-    function abrir() { if (open) return; open = true; C.paused = true; root.style.display = 'flex'; ir('main'); }
+    function abrir() { if (open) return; C.cerrarMapa(); open = true; C.paused = true; root.style.display = 'flex'; ir('main'); }
     function cerrar() { if (!open) return; open = false; C.paused = false; root.style.display = 'none'; }
     root.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { sel = +b.dataset.k; items[sel][2](); } else if (e.target === root) cerrar(); });
     C.hooks.keydown.push(e => {
@@ -89,6 +94,7 @@
       if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat && !C.modal) { abrir(); return true; }
       return false;
     });
+    for (const t of ['gamepadconnected', 'gamepaddisconnected']) addEventListener(t, () => { if (open && page === 'joy') dibujar(); });
     addEventListener('blur', () => { if (C.state === 'play' && !C.modal && !window.__freeze && document.hidden) abrir(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && C.state === 'play' && !C.modal && !window.__freeze) abrir(); });
     if (!O.sonido) C.sfx.toggle();

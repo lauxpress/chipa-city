@@ -1474,7 +1474,7 @@ function scorch(x, y) {
   });
 }
 
-// Mapa grande: imagen reducida de toda la zona (1 px = MAPK tiles; entera pasaría el tamaño máximo de canvas de un celular).
+// Mapa de la ciudad (mapa.js): imagen reducida de toda la zona (1 px = MAPK tiles; entera pasaría el tamaño máximo de canvas de un celular).
 // Minimapa: un recorte a 1 px por tile alrededor del jugador, que se rehace al alejarse.
 const MAPCOL = ['#4b4554', '#6e6e7a', '#9a9aa4', '#3f8a3a', '#2a5aa8', '#d8c48a', '#a8584a', '#8a8a96', '#b0583a', '#5a5a66', '#c8b07e', '#56704a', '#8a8a96', '#46963f', '#8c7454'].map(hex2rgb);
 MAPCOL[T_PATH] = hex2rgb('#6a8a52');
@@ -1491,11 +1491,15 @@ function bigMapImg() {
   g.putImageData(id, 0, 0); if (window.ZONAS) window.ZONAS.mapa(g, 0, 0, 1 / MAPK); return mapImg = c;
 }
 const MINIW = 256, [miniImg, miniG] = canvas(MINIW, MINIW); let miniX = -1e9, miniY = -1e9;
+// recorte de lado n a 1 px por tile, con la esquina en (x0, y0): el minimapa y el mapa de cerca
+function recorte(c, g, x0, y0, n) {
+  const id = g.createImageData(n, n);
+  for (let y = 0, o = 0; y < n; y++) for (let x = 0; x < n; x++, o += 4) { const X = x0 + x, Y = y0 + y, q = MAPCOL[X < 0 || Y < 0 || X >= W || Y >= H ? T_WATER : tileGet(X, Y)]; id.data[o] = q[0]; id.data[o + 1] = q[1]; id.data[o + 2] = q[2]; id.data[o + 3] = 255; }
+  g.putImageData(id, 0, 0); if (window.ZONAS) window.ZONAS.mapa(g, x0, y0, 1); return c;
+}
 function miniAt(tx, ty) { // esquina del recorte (en tiles) que contiene lo que muestra el minimapa
   if (Math.abs(tx - miniX - MINIW / 2) > 42 || Math.abs(ty - miniY - MINIW / 2) > 42) { // el minimapa girado ve hasta 85 tiles en diagonal
-    miniX = Math.round(tx - MINIW / 2); miniY = Math.round(ty - MINIW / 2); const id = miniG.createImageData(MINIW, MINIW);
-    for (let y = 0, o = 0; y < MINIW; y++) for (let x = 0; x < MINIW; x++, o += 4) { const X = miniX + x, Y = miniY + y, q = MAPCOL[X < 0 || Y < 0 || X >= W || Y >= H ? T_WATER : tileGet(X, Y)]; id.data[o] = q[0]; id.data[o + 1] = q[1]; id.data[o + 2] = q[2]; id.data[o + 3] = 255; }
-    miniG.putImageData(id, 0, 0); if (window.ZONAS) window.ZONAS.mapa(miniG, miniX, miniY, 1);
+    miniX = Math.round(tx - MINIW / 2); miniY = Math.round(ty - MINIW / 2); recorte(miniImg, miniG, miniX, miniY, MINIW);
   }
 }
 
@@ -1577,7 +1581,7 @@ const randomOutfit = () => GENTE.alguien('dia');
 const sfx = (() => {
   let ac = null, noise = null, master = null, eng = null, engGain = null, sir = null, sirGain = null, muted = false;
   function init() {
-    if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; } ac = new (window.AudioContext || window.webkitAudioContext)();
     master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -1862,8 +1866,8 @@ function carPhysics(c, dt, inp) {
   const driven = !!inp && !c.wreck && c.hp > 0;
   if (driven) {
     const acc = c.acc || ACC, mv = c.maxv || MAXV;
-    if (inp.thr) { if (vf < -5) vf += FR * dt; else vf += acc * dt * (1 - clamp(vf / mv, 0, 1) * 0.55); }
-    if (inp.brk) { if (vf > 5) vf -= FR * dt; else vf = Math.max(-REVMAX, vf - acc * 0.7 * dt); }
+    if (inp.thr) { if (vf < -5) vf += FR * dt; else vf += acc * dt * inp.thr * /* true, o de 0 a 1 con el gatillo del joystick */ (1 - clamp(vf / mv, 0, 1) * 0.55); }
+    if (inp.brk) { if (vf > 5) vf -= FR * dt * inp.brk; else vf = Math.max(-REVMAX, vf - acc * 0.7 * dt * inp.brk); }
   }
   vf -= vf * (driven ? 0.45 : c.agua ? 0.7 : 1.6) * dt;
   if (!driven || (!inp.thr && !inp.brk)) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 30 * dt);
@@ -2725,16 +2729,17 @@ function updatePlayer(dt) {
   if (player.car) {
     const c = player.car;
     if (hit('KeyB')) { sfx.blip(392, 0.28, 0.12); sfx.blip(494, 0.28, 0.1); for (const o of NEARC) if (o.mode === 'ai' && dist2(o.x, o.y, c.x, c.y) < 90 * 90) o.stuck += 1; for (const p of peds) if (!p.dead && !p.cop && dist2(p.x, p.y, c.x + Math.cos(c.a) * 40, c.y + Math.sin(c.a) * 40) < 45 * 45) scare(p, c.x, c.y, 1.6); for (const f of HOOKS.horn) f(c); }
+    const J = STICK.mando, thr = U || J && J.gas, brk = D || J && J.freno, steer = clamp((R ? 1 : 0) - (L ? 1 : 0) + (J ? J.giro : 0), -1, 1); // teclado o joystick (mando.js)
     if (c.fly) {
       const up = down('Space', 'KeyE'), dn = down('ShiftLeft', 'ShiftRight', 'KeyQ');
-      carPhysics(c, dt, S ? { thr: Math.abs(sDiff) < 2.2, brk: Math.abs(sDiff) >= 2.2 && c.z < 1, steer: clamp(sDiff * 2, -1, 1), up, down: dn } : { thr: U, brk: D, steer: (R ? 1 : 0) - (L ? 1 : 0), up, down: dn });
+      carPhysics(c, dt, S ? { thr: Math.abs(sDiff) < 2.2, brk: Math.abs(sDiff) >= 2.2 && c.z < 1, steer: clamp(sDiff * 2, -1, 1), up, down: dn } : { thr: thr, brk: brk, steer, up, down: dn });
     } else if (S) {
       const back = Math.abs(sDiff) > 2.2; // apuntando para atrás: marcha atrás
       carPhysics(c, dt, { thr: !back, brk: back, steer: back ? 0 : clamp(sDiff * 2.2, -1, 1), hb: down('Space') });
     } else
-    carPhysics(c, dt, { thr: U, brk: D, steer: (R ? 1 : 0) - (L ? 1 : 0), hb: down('Space') });
+    carPhysics(c, dt, { thr, brk, steer, hb: down('Space') });
     player.x = c.x; player.y = c.y; player.vx = c.vx; player.vy = c.vy; player.z = c.z; player.onBridge = c.onBridge;
-    sfx.engine(!(VTYPE[c.type] || {}).remo, c.vf, U);
+    sfx.engine(!(VTYPE[c.type] || {}).remo, c.vf, thr);
     if (c.wreck) killPlayer();
     return;
   }
@@ -2772,16 +2777,17 @@ function updatePlayer(dt) {
 
 // ============================================================ INPUT
 const keys = {}, pressed = {};
-const STICK = { on: false, x: 0, y: 0 }; // joystick analógico de touch.js (Chipa.stick), en pantalla: x→derecha, y→abajo
+const STICK = { on: false, x: 0, y: 0, mando: null }; // joystick analógico de touch.js (Chipa.stick), en pantalla: x→derecha, y→abajo
 const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter']);
 addEventListener('keydown', e => {
   if (MODAL) return; // la escena o minijuego activo maneja sus propias teclas
+  if (showBig) { MAPA.tecla(e); return; }
   if (state === 'play' && HOOKS.keydown.some(f => f(e))) { e.preventDefault(); return; }
   if (GAME_KEYS.has(e.code)) e.preventDefault();
   if (!keys[e.code]) pressed[e.code] = true;
   keys[e.code] = true;
   if (state === 'title' && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) { startGame(); pressed[e.code] = false; }
-  else if (e.code === 'KeyM' && state === 'play') { showBig = !showBig ? 1 : showBig === 1 && MD.despl ? 2 : false; bigEl.style.display = showBig ? 'block' : 'none'; if (showBig) drawBigMap(); }
+  else if (e.code === 'KeyM' && state === 'play') abrirMapa();
   else if (e.code === 'KeyN') { const m = sfx.toggle(); showMsg(m ? 'SONIDO OFF' : 'SONIDO ON', 1); }
   else if (e.code === 'KeyH' && state === 'play') { titleEl.style.display = titleEl.style.display === 'none' ? 'flex' : 'none'; titleEl.querySelector('.start').textContent = 'H PARA VOLVER AL JUEGO'; }
 });
@@ -2795,7 +2801,7 @@ const hit = (...c) => c.some(k => pressed[k]);
 const $ = id => document.getElementById(id);
 const screen = $('screen'), sctx = screen.getContext('2d');
 const mini = $('minimap'), mctx = mini.getContext('2d');
-const bigEl = $('bigmap'), titleEl = $('title');
+const titleEl = $('title');
 const hud = { street: $('street'), score: $('score'), weapon: $('weapon'), speed: $('speed'), msg: $('msg'), wanted: $('wanted') };
 const hudCache = {};
 const setHud = (k, v) => { if (hudCache[k] !== v) { hudCache[k] = v; hud[k].innerHTML = v; } };
@@ -2899,33 +2905,12 @@ function drawMini() {
   g.save(); g.translate(S / 2, S / 2); g.rotate(a); g.fillStyle = '#10131c'; g.beginPath(); g.moveTo(5.4, 0); g.lineTo(-4, 4); g.lineTo(-2, 0); g.lineTo(-4, -4); g.fill();
   g.fillStyle = '#ff4060'; g.beginPath(); g.moveTo(4, 0); g.lineTo(-2.8, 2.8); g.lineTo(-1.2, 0); g.lineTo(-2.8, -2.8); g.fill(); g.restore();
 }
-function drawBigMap() {
-  const dpr = devicePixelRatio || 1;
-  bigEl.width = innerWidth * dpr; bigEl.height = innerHeight * dpr;
-  const g = bigEl.getContext('2d'); g.imageSmoothingEnabled = false;
-  // el centro solo, o toda la zona hasta Santa Ana (M pasa de uno a otro)
-  const all = showBig === 2 || !MD.despl, v = all ? [0, 0, W, H] : [clamp(player.x / TS - 1500, 0, W - 3000), clamp(player.y / TS - 950, 0, H - 1900), 3000, 1900];
-  const s = Math.min(bigEl.width / v[2], bigEl.height / v[3]) * 0.95, ox = (bigEl.width - v[2] * s) / 2 - v[0] * s, oy = (bigEl.height - v[3] * s) / 2 - v[1] * s;
-  g.fillStyle = '#16202e'; g.fillRect(0, 0, bigEl.width, bigEl.height); g.save(); g.beginPath(); g.rect(ox + v[0] * s, oy + v[1] * s, v[2] * s, v[3] * s); g.clip();
-  g.imageSmoothingEnabled = true; g.drawImage(bigMapImg(), ox, oy, W * s, H * s);
-  g.font = `600 ${Math.round(11 * dpr)}px Fredoka, system-ui, sans-serif`; g.textAlign = 'center';
-  for (const [name, x, y] of MD.places) {
-    if (!(all ? /^(Aeropuerto|Corsódromo|Cementerio|Shopping|Santa Ana|Plaza 25|Laguna|Puente|Rotonda de Res|Puerto Ant|Barrio Santa)/ : /^(Plaza|Parque|Hospital|Catedral|Iglesia|Universidad|Aeropuerto|Corsódromo|Cementerio|Shopping|Santa Ana|Laguna)/).test(name)) continue;
-    const m = g.measureText(name).width / 2 + 4 * dpr, X = clamp(ox + x * s, ox + v[0] * s + m, ox + (v[0] + v[2]) * s - m), Y = Math.max(oy + y * s, oy + v[1] * s + 14 * dpr); if (Math.abs(X - ox - x * s) > m) continue; // que no se corte en el borde
-    g.fillStyle = '#000'; g.fillText(name, X + 1, Y + 1);
-    g.fillStyle = '#f4f0d8'; g.fillText(name, X, Y);
-  }
-  for (const i of ICONS) { const x = ox + i.x / TS * s, y = oy + i.y / TS * s; g.fillStyle = '#10131c'; g.beginPath(); g.arc(x, y, 9 * dpr, 0, 7); g.fill(); g.fillStyle = i.color; g.beginPath(); g.arc(x, y, 7.4 * dpr, 0, 7); g.fill(); g.fillStyle = '#10131c'; g.font = `700 ${Math.round(10 * dpr)}px system-ui, sans-serif`; g.fillText(i.ch, x, y + 3.6 * dpr); }
-  for (const m of MARKERS) { const x = ox + m.x / TS * s, y = oy + m.y / TS * s; g.fillStyle = '#10131c'; g.fillRect(x - 7 * dpr, y - 7 * dpr, 14 * dpr, 14 * dpr); g.fillStyle = m.color || '#ffd030'; g.fillRect(x - 5 * dpr, y - 5 * dpr, 10 * dpr, 10 * dpr); }
-  const px = ox + player.x / TS * s, py = oy + player.y / TS * s;
-  g.fillStyle = '#ff4060'; g.beginPath(); g.arc(px, py, 6 * dpr, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#fff'; g.lineWidth = 2 * dpr; g.stroke();
-  g.restore(); g.textAlign = 'center';
-  g.font = `${Math.round(16 * dpr)}px Fredoka, system-ui, sans-serif`; g.fillStyle = '#f0c030';
-  g.fillText('CORRIENTES', bigEl.width / 2, 34 * dpr);
-  g.font = `600 ${Math.round(11 * dpr)}px Fredoka, system-ui, sans-serif`; g.fillStyle = '#f4f0d8';
-  g.fillText((all ? 'M PARA VOLVER ·' : 'M PARA VER TODO EL MAPA ·') + ' Mapa © OpenStreetMap contributors · Edificios © Microsoft (ODbL) · Google Open Buildings (CC BY 4.0)', bigEl.width / 2, bigEl.height - 14 * dpr);
-}
+const MAPA = window.MAPA_CIUDAD({ W, H, TS, MD, lejos: bigMapImg, cuadro: (x, y, n) => recorte(...canvas(n, n), x, y, n), iconos: ICONS, marcas: MARKERS, camino: () => GPS,
+  jugador: () => ({ x: player.x, y: player.y, a: player.car ? player.car.a : player.a }),
+  calles() { const l = []; for (let i = 0; i < EC; i++) { const t = MD.names[en[i]]; if (t) l.push({ t, x: (nx[ea[i]] + nx[eb[i]]) / 2 / TS, y: (ny[ea[i]] + ny[eb[i]]) / 2 / TS, a: Math.atan2(edy[i], edx[i]), l: elen[i] / TS, ave: AVE.has(i) }); } return l; } });
+function abrirMapa() { if (state !== 'play' || MODAL) return; showBig = true; MAPA.abrir(); }
+function cerrarMapa() { showBig = false; MAPA.cerrar(); }
+MAPA.alCerrar = cerrarMapa;
 
 // ============================================================ RENDER
 const VIEW_H = USE3D ? 270 : 300, ZMIN = 0.55; // en 3D la cámara inclinada ya muestra más ciudad hacia el fondo
@@ -2939,7 +2924,6 @@ function resize() {
   buf.width = Math.ceil(screen.width / (baseScale * ZMIN)) + 4; buf.height = Math.ceil(screen.height / (baseScale * ZMIN)) + 4;
   bctx.imageSmoothingEnabled = false; sctx.imageSmoothingEnabled = false;
   if (R3) R3.resize(Math.ceil(screen.width / baseScale), Math.ceil(screen.height / baseScale));
-  if (showBig) drawBigMap();
 }
 addEventListener('resize', resize);
 function drawRot(img, x, y, a, ox, oy) {
@@ -3221,7 +3205,7 @@ function loop(now) {
     for (const k in pressed) pressed[k] = false;
     if (state === 'title') { cam.x = player.x + Math.cos(now / 4000) * 60; cam.y = player.y + Math.sin(now / 4000) * 40; }
   }
-  render();
+  if (!showBig) render(); // el mapa tapa todo
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -3237,6 +3221,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     // abre una pantalla a pantalla completa (escena 3D, minijuego) y pausa el mundo; close() lo devuelve
     openModal(owner) { MODAL = owner || {}; sfx.engine(false, 0, false); [screen, $('screen3d')].forEach(c => c.style.visibility = 'hidden'); },
     closeModal() { MODAL = null; [screen, $('screen3d')].forEach(c => c.style.visibility = ''); last = performance.now(); acc = 0; },
+    abrirMapa, cerrarMapa, mapa: MAPA,
     get state() { return state; }, get paused() { return PAUSED; }, set paused(v) { PAUSED = !!v; if (v) { sfx.engine(false, 0, false); sfx.siren(0); } for (const k in keys) keys[k] = false; }, icons: ICONS, savePlayer, reviveSpots,
     // arregla y pinta un auto (el taller)
     fixCar(c, color) { c.hp = 100; c.burn = 0; c.smoke = 0; if (color && !c.custom && !c.cop && c.type !== 'police') { c.color = color; c.spr = carSprite(c.type, color, false, false, c.color2); } },
@@ -3249,7 +3234,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     // para armas.js y destruccion.js
     motor: { toPhys, herir, sfxAt, scorch, parts, balas: bullets, pickups, PICK_TYPES, solidDisco, solidClear, polesNear, visible, sameLevel,
       voltear(p, a) { if (p.down) return; p.down = true; p.fall = 0; p.fa = a; p.t = 45; DOWN.push(p); },
-      temblor(v) { shake = Math.max(shake, v); }, get simT() { return simT; } },
+      temblor(v) { shake = Math.max(shake, v); }, get simT() { return simT; }, get sacudon() { return shake; } },
     enAlto, ponerBus, makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,
     carSprite, busSprite, pedSprites, randomOutfit,
     nearestDriveEdge, nearestNode, findPath, streetName, lanePoint, laneInfo,

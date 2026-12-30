@@ -124,7 +124,7 @@
   // ---------------------------------------------------------------- cada paso: tablero, postales y reposición
   let tab = null, tabKey = '', cada = 0;
   function tablero(c) {
-    const f = TIPO[c.type], aire = c.z > 0.5, v = Math.abs(c.vf || 0), nudos = Math.round(v * 0.675), t = window.Chipa.stick.on;
+    const f = TIPO[c.type], aire = c.z > 0.5, v = Math.abs(c.vf || 0), nudos = Math.round(v * 0.675), t = window.Chipa.stick.on || !!window.Chipa.stick.mando;
     const ayuda = aire ? (t ? 'SUBIR / BAJAR con los botones' : 'ESPACIO sube · SHIFT baja · ENTER salta') : v > f.despega ? '¡YA PODÉS! ' + (t ? 'SUBIR' : 'ESPACIO') + ' PARA DESPEGAR' : v > 30 ? 'Tomá velocidad en la pista: ' + Math.round(f.despega * 0.675) + ' km/h' : (t ? 'JOYSTICK' : '↑') + ' acelera · seguí la línea amarilla hasta la pista';
     const k = [Math.round(c.z / VM), nudos, Math.round(c.gas * 100), ayuda].join('|'); if (k === tabKey) return; tabKey = k;
     tab.innerHTML = '<b>' + Math.round(c.z / VM) + '<small> m</small></b><b>' + nudos + '<small> km/h</small></b><b>' + Math.round((c.gas || 0) * 100) + '<small>% gas</small></b><i>' + ayuda + '</i>';

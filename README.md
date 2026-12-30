@@ -27,7 +27,7 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | G | cuaderno de la ciudad |
 | En un avión | ↑ acelera, ↓ frena, ← → dobla, ESPACIO sube, SHIFT baja; ENTER en el aire salta en paracaídas. El avión de línea pasa las nubes; la avioneta no |
 | En el corsódromo | de noche, ENTER junto a una comparsa para bailar (flechas al ritmo); de día, ENTER en el portal adelanta el reloj |
-| M | mapa del centro; otra vez M, el mapa entero, de Resistencia a Santa Ana |
+| M | mapa de toda la ciudad, de Resistencia a Santa Ana: arrastrá para recorrerlo y usá la ruedita para acercar o alejar (también flechas y + / −; ESPACIO vuelve a donde estás; M o ESC, al juego) |
 | N | sonido on/off |
 | Shift | correr |
 | Arrastrar con el mouse, o X / C | girar la cámara; arrastrando para arriba o para abajo se inclina |
@@ -36,6 +36,25 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | R | radio del auto: cambiar de tema o apagarla |
 | ESC / P | menú: minijuegos, opciones, guardar y cargar la partida |
 | H | ayuda |
+
+**Con joystick (USB o Bluetooth):** enchufalo y apretá cualquier botón. La palanca izquierda camina y dobla; la derecha gira la cámara.
+
+| Botón (Xbox / PlayStation) | A pie | En vehículo |
+|---|---|---|
+| A / ✕ | subir, hablar, entrar, aceptar | freno de mano · subir (en avión) |
+| B / ○ | correr · volver (en menús) | bocina |
+| X / □ | tirar | freno de mano · bajar (en avión) |
+| Y / △ | igual que A | bajarse |
+| RT / R2 · LT / L2 | tirar · – | acelerar · frenar, los dos de a poco |
+| LB / L1 · RB / R1 | cambiar arma | – · freno de mano |
+| Cruz | ↑ cuaderno · ← misiones · → changa | lo mismo, y ↓ radio (no en avión ni colectivo) |
+| START · SELECT | menú · mapa (mantenido, abandona la misión) | lo mismo |
+
+En el mapa, la palanca izquierda lo recorre, RT / R2 acerca, LT / L2 aleja, A vuelve a donde estás y B cierra.
+
+En pantalla aparece qué hace cada botón en cada lugar, también en las escenas y los minijuegos. Los joysticks genéricos que no coincidan se
+configuran en el menú (ESC), *Joystick* → *Configurar los botones*, y queda guardado. El código está en `game/mando.js`: cada botón "aprieta" una
+tecla según la tabla `T`, y las escenas usan lo que declaran en `touch`. Un minijuego nuevo que no sea escena necesita su renglón en `T`.
 
 **Con quién jugás:** en el menú (ESC), *Personaje* deja elegir entre diez. Cambia el aspecto, no las reglas, y queda guardado.
 
@@ -85,6 +104,9 @@ explosivos (6) y machete (7). Q / E pasa de una a la otra, y tocando el arma de 
 UZI está en la plaza donde arranca el juego; las demás, escondidas en patios y rincones de todo el mapa (`esconder` en `game/armas.js`). Los datos, los modelos y el reparto están en
 `game/arsenal.js` (para sumar un arma: una línea en `ARMAS`, su modelo en `MODELOS` y su lugar en `ORDEN`); las llamas, los tajos y lo que
 vuela o explota, en `game/armas.js`.
+
+La torre de agua de la planta de Aguas de Corrientes (Pampín y Juan Bautista Cabral) también se voltea: es la más grande y aguanta un misil,
+no dos.
 
 Hay once tanques de agua que se rompen con física (`game/destruccion.js`, sobre el motor cannon-es, licencia MIT, incluido en
 `game/vendor/`): el de La Unidad, que existe, y diez de chapa en lugares inventados. En la vereda más cómoda cerca de cada uno hay un
@@ -141,8 +163,8 @@ Aunque no hagas misiones, la ciudad sigue funcionando:
 
 ### Canchas y golf
 
-Todas las canchas del mapa se juegan: parate adentro y apretá ENTER, o entrá desde el menú. La **Copa de los Barrios** cuenta en cuántas
-ganaste y da premios a las 3, 8, 15, 30, 50 y 100. Los deportes son en 3D:
+De las canchas de fútbol reales queda una por zona (`SEPARA` en `canchas.js`); las de básquet, tenis y pádel están todas. Todas las del mapa se juegan: parate adentro y apretá ENTER, o entrá desde el menú. La **Copa de los Barrios** cuenta en cuántas
+ganaste y da premios a las 3, 8, 15, 30, 50 y 80. Los deportes son en 3D:
 
 - **Fútbol** (`futbol.js` tiene el partido y `futbol3d.js`, la vista; con `opts.vista: '2d'` o sin WebGL se ve como antes).
 - **Básquet**, tres contra tres a un aro: ESPACIO se mantiene y se suelta arriba del salto, E pasa o roba, Q amaga o cambia de jugador.
@@ -315,7 +337,7 @@ arrimarse a la costa. Otras salen solas de los muelles, dan una vuelta por el r�
 - `game/render3d.js`: motor 3D (edificios, fachadas, sprites).
 - `game/centro.js`: la Peatonal Junín (piso, locales con nombres inventados y mobiliario), el Poder Judicial y el Museo de Arte Contemporáneo.
 - `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`, `game/plazas_centro.js`, `game/vera-italia-mitre.js`, `game/entradas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano, las plazas, el Parque Mitre y la bajada del puente con la Rotonda Poncho Verde.
-- `game/canchas_data.js` (lo genera `tools/make_canchas.py` con los datos de Overture) y `game/canchas.js`: todas las canchas, pintadas y para jugar, y la Copa de los Barrios.
+- `game/canchas_data.js` (lo genera `tools/make_canchas.py` con los datos de Overture) y `game/canchas.js`: las canchas, pintadas y para jugar (de fútbol, una por zona), y la Copa de los Barrios.
 - `game/golf.js` (los 18 hoyos: suelo, alturas y árboles, y cómo se ven en la ciudad) y `game/scenes/golf.js` (el juego).
 - `game/deporte3d.js`: lo que comparten los deportes en 3D (cielo, atletas, público, árboles). `game/raquetas.js` (tenis y pádel), `game/basquet3d.js`, `game/futbol3d.js`.
 - `game/distrito.js`: el boulevard detrás del Marriott, su estacionamiento y las canchitas de Costa Sur (el partido está en `game/futbol.js`, opción `canchita`).

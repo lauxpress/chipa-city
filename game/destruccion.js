@@ -132,6 +132,7 @@
     };
     SITIOS.forEach(([t, x, y, a], k) => poner(t, x + DX, y + DY, k, a));
     if (LUG && LUG.tanqueU) poner('hormigon', LUG.tanqueU[0], LUG.tanqueU[1], 0);
+    if (LUG && LUG.torreAguas) poner('torre', LUG.torreAguas[0], LUG.torreAguas[1], 0); // aguas.js
   }
   const ocupar = o => { o.solidos = []; for (const [x, y, r] of o.d.choca) o.solidos.push(...X.solidDisco(o.x + x, o.y - y, r)); };
 
@@ -176,7 +177,7 @@
       for (let q = 0; q < a; q++) us.fill(1, k + q * N, k + q * N + w);
       const b = new Q.Body({ mass: 0, shape: new Q.Box(new Q.Vec3(w * D / 2, a * D / 2, z / 2)), collisionFilterGroup: PISO, collisionFilterMask: -1 }); b.position.set(x0 + (i + w / 2) * D, -(y0 + (j + a / 2) * D), z / 2); b.de = o; W.addBody(b);
     }
-    if (o.d.zocalo) { const b = new Q.Body({ mass: 0, shape: new Q.Box(new Q.Vec3(9.5, 9.5, 6)), collisionFilterGroup: PISO, collisionFilterMask: -1 }); b.position.set(o.x, -o.y, 6); b.de = o; W.addBody(b); }
+    if (o.d.zocalo && !o.d.fuga) { const b = new Q.Body({ mass: 0, shape: new Q.Box(new Q.Vec3(9.5, 9.5, 6)), collisionFilterGroup: PISO, collisionFilterMask: -1 }); b.position.set(o.x, -o.y, 6); b.de = o; W.addBody(b); }
   }
   // caja que envuelve a la pieza, algo más chica para que las vecinas no se empujen al separarse
   const m4 = () => new T.Matrix4();
@@ -229,7 +230,7 @@
     while (cuerpos.length > MAXC * 0.5) quitar(cuerpos[0]); // si ya hay mucho tirado, se va lo más viejo
     const l = Math.hypot(dx, dy) || 1, D = [dx / l, -dy / l], I = [x - o.x, -(y - o.y), clamp(z, 4, o.alto)], base = new Q.Vec3(o.x, -o.y, 0), grupos = new Map(), roca = o.d.ruido === 'hormigon';
     for (const p of o.d.P) {
-      if (MOVIL && p.zona === 'chico' && Math.random() < 0.6) continue;
+      if (p.adorno || MOVIL && p.zona === 'chico' && Math.random() < 0.6) continue;
       const m = malla([p], p.c); scene.add(m);
       const d = Math.hypot(p.c[0] - I[0], p.c[1] - I[1], p.c[2] - I[2]), chica = o.alto < 30, suelto = p.zona === 'chico' || chica || d < (o.d.rad || 12) + (p.zona === 'tanque' ? 3 : 0); // lo chico se desarma directo
       const k = suelto ? 's' + grupos.size : p.zona === 'arbol' ? 'a' : p.zona === 'pata' ? 'p' + p.pata : 't' + Math.floor((Math.atan2(p.c[1], p.c[0]) + Math.PI) / 6.2832 * 2.999);
@@ -264,6 +265,7 @@
     for (const o of objetos) {
       if (o.roto) continue; const h = Math.hypot(o.x - x, o.y - y), d = Math.max(0, h - o.r); if (d > radio) continue;
       o.vida -= dano * (1 - 0.7 * d / radio); if (o.vida <= 0) romper(o, x, y, z, dx || o.x - x, dy || o.y - y, mio);
+      else if (o.d.fuga && dano * (1 - 0.7 * d / radio) > 40) { for (let i = 0; i < 4; i++) chorro(o, x - (dx || 0), y - (dy || 0), 14); if (mio) C.showMsg('LA TORRE CRUJE: UN GOLPE MÁS', 2.2); } // la grande aguanta más de uno
     }
     for (const b of cuerpos) {
       const ex = b.position.x - x, ey = b.position.y + y, ez = b.position.z - z + 4, d = Math.hypot(ex, ey, ez); if (d > radio * 1.3 || b.edad < 0.1) continue;
@@ -271,12 +273,13 @@
     }
   }
 
+  function chorro(o, x, y, t) { const l = o.fugas = o.fugas || []; if (l.length > 5) l.shift(); l.push({ a: Math.atan2(y - o.y, x - o.x) + rnd(-0.7, 0.7), z: rnd(o.d.agua[0] + 2, o.d.agua[1] - 3), t }); }
   // tiros: lo endeble se gasta a balazos; al tanque le salen chorros
   function bala(x, y, dano) {
     if (!C) return;
     for (const o of objetos) {
       if (o.roto || Math.abs(o.x - x) > o.r + 8 || Math.abs(o.y - y) > o.r + 8) continue;
-      if (o.d.agua) { if (o.tipo === 'chapa') { const l = o.fugas = o.fugas || []; if (l.length > 5) l.shift(); const a = Math.atan2(C.player.y - o.y, C.player.x - o.x) + rnd(-0.7, 0.7); l.push({ a, z: rnd(o.d.agua[0] + 2, o.d.agua[1] - 3), t: 9 }); X.sfxAt(x, y, v => C.sfx.blip(rnd(240, 330), 0.25, 0.09 * v)); } return; }
+      if (o.d.agua) { if (o.tipo === 'chapa' || o.d.fuga) { chorro(o, C.player.x, C.player.y, 9); X.sfxAt(x, y, v => C.sfx.blip(rnd(240, 330), 0.25, 0.09 * v)); } return; }
       o.vida -= dano * (o.d.balas || 0); if (o.vida <= 0) romper(o, x, y, 6, o.x - C.player.x, o.y - C.player.y, true); return;
     }
   }
@@ -313,11 +316,11 @@
   function paso(dt) {
     atropellar(dt); quemar(dt);
     for (const o of objetos) {
-      if (o.fugas) { for (const f of o.fugas) { f.t -= dt; if (!MOVIL || Math.random() < 0.5) { const u = Math.cos(f.a), v = Math.sin(f.a), k = 20 + f.t * 4; window.ARMAS.gota(o.x + u * 13, o.y + v * 13, f.z, u * k + rnd(-3, 3), v * k + rnd(-3, 3), rnd(-2, 6)); } } o.fugas = o.fugas.filter(f => f.t > 0); if (!o.fugas.length) o.fugas = null; }
+      if (o.fugas) { for (const f of o.fugas) { f.t -= dt; if (!MOVIL || Math.random() < 0.5) { const u = Math.cos(f.a), v = Math.sin(f.a), k = 20 + f.t * 4; const q = o.d.fuga ? (o.d.fuga + 1) / Math.max(Math.abs(u), Math.abs(v)) : 13; window.ARMAS.gota(o.x + u * q, o.y + v * q, f.z, u * k + rnd(-3, 3), v * k + rnd(-3, 3), rnd(-2, 6)); } } o.fugas = o.fugas.filter(f => f.t > 0); if (!o.fugas.length) o.fugas = null; }
       if (o.agua) { // los litros que tenía adentro
-        const a = o.agua, F = window.ARMAS, [z0, z1, r] = o.d.agua; a.t -= dt; const n = (MOVIL ? 3 : 8) * Math.max(0.2, a.t / 1.5), av = (1.5 - a.t) * 20, baja = 52 * (1.5 - a.t) ** 2;
+        const a = o.agua, F = window.ARMAS, [z0, z1, r] = o.d.agua; a.t -= dt; const n = (MOVIL ? 3 : 8) * (o.d.caudal || 1) * Math.max(0.2, a.t / 1.5), av = (1.5 - a.t) * 20, baja = 52 * (1.5 - a.t) ** 2;
         for (let k = 0; k < n; k++) { const g = rnd(0, 6.28), q = Math.sqrt(Math.random()) * r; F.gota(a.x + a.D[0] * av + Math.cos(g) * q, a.y - a.D[1] * av + Math.sin(g) * q, Math.max(6, rnd(z0, z1) - baja), Math.cos(g) * 28 + a.D[0] * 26, Math.sin(g) * 28 - a.D[1] * 26, rnd(-40, 14)); }
-        if (a.t < 0.7 && !a.ch) { a.ch = true; charco(a.x + a.D[0] * 18, a.y - a.D[1] * 18, 34); X.sfxAt(a.x, a.y, v => C.sfx.burst(1.3, 0.4 * v, 1100)); }
+        if (a.t < 0.7 && !a.ch) { a.ch = true; charco(a.x + a.D[0] * 18, a.y - a.D[1] * 18, o.d.fuga ? 105 : 34); X.sfxAt(a.x, a.y, v => C.sfx.burst(1.3, 0.4 * v, 1100)); }
         if (a.t <= 0) o.agua = null;
       }
       if (!o.roto) continue; o.t += dt;
@@ -374,7 +377,7 @@
   }
   function boot() {
     C = window.Chipa; X = C.motor; if (!objetos.length) return;
-    for (const o of objetos) { ocupar(o); for (const [x, y, r] of o.d.chocaFijo || []) X.solidDisco(o.x + x, o.y - y, r); }
+    for (const o of objetos) { for (const [x, y, r] of o.d.chocaFijo || []) X.solidDisco(o.x + x, o.y - y, r); ocupar(o); }
     C.hooks.update.push(paso);
   }
   window.DESTRUCCION = { build3d, dibujar, onda, bala, romper, techo, objetos, get cuerpos() { return cuerpos; }, get mundo() { return W; } };
