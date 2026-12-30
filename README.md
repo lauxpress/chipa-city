@@ -37,6 +37,23 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | ESC / P | menú: minijuegos, opciones, guardar y cargar la partida |
 | H | ayuda |
 
+**Con joystick (USB o Bluetooth):** enchufalo y apretá cualquier botón. La palanca izquierda camina y dobla; la derecha gira la cámara.
+
+| Botón (Xbox / PlayStation) | A pie | En vehículo |
+|---|---|---|
+| A / ✕ | subir, hablar, entrar, aceptar | freno de mano · subir (en avión) |
+| B / ○ | correr · volver (en menús) | bocina |
+| X / □ | tirar | freno de mano · bajar (en avión) |
+| Y / △ | igual que A | bajarse |
+| RT / R2 · LT / L2 | tirar · – | acelerar · frenar, los dos de a poco |
+| LB / L1 · RB / R1 | cambiar arma | – · freno de mano |
+| Cruz | ↑ cuaderno · ← misiones · → changa | lo mismo, y ↓ radio (no en avión ni colectivo) |
+| START · SELECT | menú · mapa (mantenido, abandona la misión) | lo mismo |
+
+En pantalla aparece qué hace cada botón en cada lugar, también en las escenas y los minijuegos. Los joysticks genéricos que no coincidan se
+configuran en el menú (ESC), *Joystick* → *Configurar los botones*, y queda guardado. El código está en `game/mando.js`: cada botón "aprieta" una
+tecla según la tabla `T`, y las escenas usan lo que declaran en `touch`. Un minijuego nuevo que no sea escena necesita su renglón en `T`.
+
 **Con quién jugás:** en el menú (ESC), *Personaje* deja elegir entre diez. Cambia el aspecto, no las reglas, y queda guardado.
 
 **Proponer un lugar:** en el menú (ESC), abre un formulario de Google con el punto del mapa ya cargado. El formulario se crea con

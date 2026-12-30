@@ -286,6 +286,7 @@ function createMatch(opts, done) {
     if (M.forceInput) { Object.assign(IN, M.forceInput); return; }
     IN.x = (down('right') ? 1 : 0) - (down('left') ? 1 : 0);
     IN.y = (down('down') ? 1 : 0) - (down('up') ? 1 : 0);
+    const J = window.ChipaMando && ChipaMando.eje(); if (J) { IN.x = J.x; IN.y = J.y; } // joystick: cualquier dirección
     IN.kick = down('kick'); IN.kickP = was('kick'); IN.passP = was('pass'); IN.tackleP = was('tackle');
     IN.swP = was('sw'); IN.okP = was('ok');
   }

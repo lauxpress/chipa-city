@@ -64,7 +64,7 @@
       brujula();
       if (!usada && aviso > 0 && (aviso -= dt) <= 0 && !(C.missions && C.missions.active)) C.showMsg('ARRASTRÁ PARA GIRAR LA CÁMARA', 3);
     });
-    C.camara = { volver, poner(g, t) { giro = g; if (t !== undefined) tilt = clamp(t, MIN, MAX); }, get girando() { return pid !== null; } };
+    C.camara = { volver, girar(g, t) { giro += g; tilt = clamp(tilt + t, MIN, MAX); uso(); }, poner(g, t) { giro = g; if (t !== undefined) tilt = clamp(t, MIN, MAX); }, get girando() { return pid !== null; } };
   }
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot);
 })();

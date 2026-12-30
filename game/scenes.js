@@ -653,7 +653,8 @@
     window.addEventListener('resize', resize);
     st.down = (...c) => c.some(k => st.keys[k]);
     st.hit = (...c) => c.some(k => st.hits[k]);
-    st.axis = () => ({ x: (st.down('KeyD', 'ArrowRight') ? 1 : 0) - (st.down('KeyA', 'ArrowLeft') ? 1 : 0), y: (st.down('KeyW', 'ArrowUp') ? 1 : 0) - (st.down('KeyS', 'ArrowDown') ? 1 : 0) });
+    st.axis = () => { const m = window.ChipaMando && ChipaMando.eje(); return m ? { x: m.x, y: -m.y } : teclasEje(); };
+    const teclasEje = () => ({ x: (st.down('KeyD', 'ArrowRight') ? 1 : 0) - (st.down('KeyA', 'ArrowLeft') ? 1 : 0), y: (st.down('KeyW', 'ArrowUp') ? 1 : 0) - (st.down('KeyS', 'ArrowDown') ? 1 : 0) });
     st.action = () => !st.busy && st.hit('Space', 'Enter');
 
     st.sfx = makeAudio();

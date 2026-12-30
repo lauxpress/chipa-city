@@ -1577,7 +1577,7 @@ const randomOutfit = () => GENTE.alguien('dia');
 const sfx = (() => {
   let ac = null, noise = null, master = null, eng = null, engGain = null, sir = null, sirGain = null, muted = false;
   function init() {
-    if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; } ac = new (window.AudioContext || window.webkitAudioContext)();
     master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -1862,8 +1862,8 @@ function carPhysics(c, dt, inp) {
   const driven = !!inp && !c.wreck && c.hp > 0;
   if (driven) {
     const acc = c.acc || ACC, mv = c.maxv || MAXV;
-    if (inp.thr) { if (vf < -5) vf += FR * dt; else vf += acc * dt * (1 - clamp(vf / mv, 0, 1) * 0.55); }
-    if (inp.brk) { if (vf > 5) vf -= FR * dt; else vf = Math.max(-REVMAX, vf - acc * 0.7 * dt); }
+    if (inp.thr) { if (vf < -5) vf += FR * dt; else vf += acc * dt * inp.thr * /* true, o de 0 a 1 con el gatillo del joystick */ (1 - clamp(vf / mv, 0, 1) * 0.55); }
+    if (inp.brk) { if (vf > 5) vf -= FR * dt * inp.brk; else vf = Math.max(-REVMAX, vf - acc * 0.7 * dt * inp.brk); }
   }
   vf -= vf * (driven ? 0.45 : c.agua ? 0.7 : 1.6) * dt;
   if (!driven || (!inp.thr && !inp.brk)) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 30 * dt);
@@ -2725,16 +2725,17 @@ function updatePlayer(dt) {
   if (player.car) {
     const c = player.car;
     if (hit('KeyB')) { sfx.blip(392, 0.28, 0.12); sfx.blip(494, 0.28, 0.1); for (const o of NEARC) if (o.mode === 'ai' && dist2(o.x, o.y, c.x, c.y) < 90 * 90) o.stuck += 1; for (const p of peds) if (!p.dead && !p.cop && dist2(p.x, p.y, c.x + Math.cos(c.a) * 40, c.y + Math.sin(c.a) * 40) < 45 * 45) scare(p, c.x, c.y, 1.6); for (const f of HOOKS.horn) f(c); }
+    const J = STICK.mando, thr = U || J && J.gas, brk = D || J && J.freno, steer = clamp((R ? 1 : 0) - (L ? 1 : 0) + (J ? J.giro : 0), -1, 1); // teclado o joystick (mando.js)
     if (c.fly) {
       const up = down('Space', 'KeyE'), dn = down('ShiftLeft', 'ShiftRight', 'KeyQ');
-      carPhysics(c, dt, S ? { thr: Math.abs(sDiff) < 2.2, brk: Math.abs(sDiff) >= 2.2 && c.z < 1, steer: clamp(sDiff * 2, -1, 1), up, down: dn } : { thr: U, brk: D, steer: (R ? 1 : 0) - (L ? 1 : 0), up, down: dn });
+      carPhysics(c, dt, S ? { thr: Math.abs(sDiff) < 2.2, brk: Math.abs(sDiff) >= 2.2 && c.z < 1, steer: clamp(sDiff * 2, -1, 1), up, down: dn } : { thr: thr, brk: brk, steer, up, down: dn });
     } else if (S) {
       const back = Math.abs(sDiff) > 2.2; // apuntando para atrás: marcha atrás
       carPhysics(c, dt, { thr: !back, brk: back, steer: back ? 0 : clamp(sDiff * 2.2, -1, 1), hb: down('Space') });
     } else
-    carPhysics(c, dt, { thr: U, brk: D, steer: (R ? 1 : 0) - (L ? 1 : 0), hb: down('Space') });
+    carPhysics(c, dt, { thr, brk, steer, hb: down('Space') });
     player.x = c.x; player.y = c.y; player.vx = c.vx; player.vy = c.vy; player.z = c.z; player.onBridge = c.onBridge;
-    sfx.engine(!(VTYPE[c.type] || {}).remo, c.vf, U);
+    sfx.engine(!(VTYPE[c.type] || {}).remo, c.vf, thr);
     if (c.wreck) killPlayer();
     return;
   }
@@ -2772,7 +2773,7 @@ function updatePlayer(dt) {
 
 // ============================================================ INPUT
 const keys = {}, pressed = {};
-const STICK = { on: false, x: 0, y: 0 }; // joystick analógico de touch.js (Chipa.stick), en pantalla: x→derecha, y→abajo
+const STICK = { on: false, x: 0, y: 0, mando: null }; // joystick analógico de touch.js (Chipa.stick), en pantalla: x→derecha, y→abajo
 const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter']);
 addEventListener('keydown', e => {
   if (MODAL) return; // la escena o minijuego activo maneja sus propias teclas
@@ -3237,6 +3238,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     // abre una pantalla a pantalla completa (escena 3D, minijuego) y pausa el mundo; close() lo devuelve
     openModal(owner) { MODAL = owner || {}; sfx.engine(false, 0, false); [screen, $('screen3d')].forEach(c => c.style.visibility = 'hidden'); },
     closeModal() { MODAL = null; [screen, $('screen3d')].forEach(c => c.style.visibility = ''); last = performance.now(); acc = 0; },
+    cerrarMapa() { showBig = false; bigEl.style.display = 'none'; },
     get state() { return state; }, get paused() { return PAUSED; }, set paused(v) { PAUSED = !!v; if (v) { sfx.engine(false, 0, false); sfx.siren(0); } for (const k in keys) keys[k] = false; }, icons: ICONS, savePlayer, reviveSpots,
     // arregla y pinta un auto (el taller)
     fixCar(c, color) { c.hp = 100; c.burn = 0; c.smoke = 0; if (color && !c.custom && !c.cop && c.type !== 'police') { c.color = color; c.spr = carSprite(c.type, color, false, false, c.color2); } },
@@ -3249,7 +3251,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     // para armas.js y destruccion.js
     motor: { toPhys, herir, sfxAt, scorch, parts, balas: bullets, pickups, PICK_TYPES, solidDisco, solidClear, polesNear, visible, sameLevel,
       voltear(p, a) { if (p.down) return; p.down = true; p.fall = 0; p.fa = a; p.t = 45; DOWN.push(p); },
-      temblor(v) { shake = Math.max(shake, v); }, get simT() { return simT; } },
+      temblor(v) { shake = Math.max(shake, v); }, get simT() { return simT; }, get sacudon() { return shake; } },
     enAlto, ponerBus, makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,
     carSprite, busSprite, pedSprites, randomOutfit,
     nearestDriveEdge, nearestNode, findPath, streetName, lanePoint, laneInfo,
