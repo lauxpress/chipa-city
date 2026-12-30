@@ -1,4 +1,4 @@
-// CHIPA CITY — todas las canchas de la ciudad, pintadas donde están de verdad y para jugar: fútbol, básquet, tenis y pádel.
+// CHIPA CITY — las canchas de la ciudad, pintadas donde están de verdad y para jugar: básquet, tenis, pádel y una de fútbol por zona.
 // Los datos (game/canchas_data.js) salen de tools/make_canchas.py, en lat/lon. Se carga después de los lugares hechos a mano y antes de
 // game.js: pinta el piso (PLAZAS.ground), levanta arcos, aros y redes (PLAZAS.build3d) y, con el juego andando, abre el partido con ENTER.
 // Ganar en canchas distintas suma en la Copa de los Barrios:  Chipa.copa  (se guarda en vida.S.canchas).
@@ -18,8 +18,15 @@
     c.p = (s, t) => [c.x + u * s - v * t, c.y + v * s + u * t]; c.loc = (x, y) => { const dx = x - c.x, dy = y - c.y; return [dx * u + dy * v, dy * u - dx * v]; };
     const q = m => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => { const p = c.p(s * (c.l / 2 + m), t * (c.w / 2 + m)); return [p[0] / TS - 0.5, p[1] / TS - 0.5]; });
     c.aMano = piso === 'techada' || L.sembrados.some(z => inT(z, tx, ty)); // techada o en un lugar dibujado a mano: se juega, pero no se repinta
-    if (!c.aMano) L.sembrados.push(q(8)); LISTA.push(c);
+    if (!c.aMano) L.sembrados.push(c.zona = q(8)); LISTA.push(c);
   });
+
+  // De fútbol queda una por zona (Lau: "el mapa es puro canchas de fútbol"): primero las de clubes, después las que tienen nombre propio y las más grandes; ninguna
+  // a menos de SEPARA metros de otra. La dibujada a mano en Parque Mitre queda siempre. Las demás no se dibujan ni se juegan. Los datos quedan enteros: para que haya más o menos canchas, tocar SEPARA.
+  const SEPARA = 550, FUTBOL = LISTA.filter(c => c.dep === 'futbol'), propio = c => c.nombre && !/^cancha( de)? *(f[uú]tbol|basquet|\d|$)/i.test(c.nombre), valor = c => (c.aMano && c.piso !== 'techada' ? 1e4 : 0) + (/club|c\.d\.s|boca unidos/i.test(c.nombre) ? 400 : propio(c) ? 200 : 0) + c.lm;
+  const quedan = HECHAS.map(h => ({ x: (h[0] + 0.5) * TS, y: (h[1] + 0.5) * TS })), SACADAS = new Set();
+  for (const c of [...FUTBOL].sort((p, q) => valor(q) - valor(p) || p.i - q.i)) if (valor(c) < 1e4 && quedan.some(o => Math.hypot(o.x - c.x, o.y - c.y) < SEPARA * M)) SACADAS.add(c); else quedan.push(c);
+  for (const c of SACADAS) { LISTA.splice(LISTA.indexOf(c), 1); if (c.zona) L.sembrados.splice(L.sembrados.indexOf(c.zona), 1); }
 
   // ================================================================ el piso
   const CEM = [['#3d6478', '#9a4a38'], ['#44705a', '#a8803e'], ['#5c5078', '#b08c44'], ['#8e4a40', '#35546e'], ['#4c628a', '#b0aca0']];
@@ -77,12 +84,12 @@
   };
 
   // ================================================================ el partido y la copa
-  const PREMIOS = [[3, 150, 'Ya te conocen en el potrero'], [8, 400, 'Te saludan desde los autos'], [15, 800, 'Figura de los barrios'], [30, 1500, 'Hay un trapo con tu cara'], [50, 3000, 'Leyenda de Corrientes'], [100, 8000, 'Le ganaste a media ciudad']];
+  const PREMIOS = [[3, 150, 'Ya te conocen en el potrero'], [8, 400, 'Te saludan desde los autos'], [15, 800, 'Figura de los barrios'], [30, 1500, 'Hay un trapo con tu cara'], [50, 3000, 'Leyenda de Corrientes'], [80, 8000, 'Le ganaste a media ciudad']];
   const EQ = [['Los del Fondo', '#e8b526', '#22242a'], ['La Banda del Tereré', '#2a9a5a', '#f2f2ea'], ['Defensores de la Siesta', '#8040b0', '#f2f2ea'], ['Atlético Chipá', '#f0c030', '#c8382e'], ['Sapucay FC', '#d8402f', '#f2f2ea'], ['Los Yacaré', '#2f7a3a', '#e8e040'], ['Unión Lapacho', '#e86aa0', '#f2f2ea'], ['Los Surubí', '#4a5a78', '#f0c030'], ['Pombero Juniors', '#22242a', '#e87a20'], ['Real Mbareté', '#f2f2ea', '#2a4aa0']];
   const TENISTAS = ['La Zurda Ayala', 'El Profe Romero', 'Pochi Alegre', 'La Máquina Sosa', 'Beto Drop', 'Nati Globo', 'El Muro Ojeda', 'Doña Volea'];
   function boot() {
     const C = window.Chipa, P = C.player, V = C.vida; if (!V || C.copa) return;
-    const S = V.S.canchas = V.S.canchas || {}, ganadas = () => Object.values(S).filter(n => n > 0).length, busy = () => C.modal || C.missions && C.missions.active || C.wantedLevel();
+    const S = V.S.canchas = V.S.canchas || {}, ganadas = () => Object.values(S).filter(n => n > 0).length, total = () => new Set([...LISTA.map(c => c.id), ...Object.keys(S).filter(k => S[k] > 0)]).size, /* las que ganaste antes de sacar canchas siguen contando */ busy = () => C.modal || C.missions && C.missions.active || C.wantedLevel();
     for (const c of LISTA) { c.q = [c.x, c.y]; C.icons.push({ x: c.x, y: c.y, get color() { return S[c.id] ? '#ffd84a' : CH[c.dep][2]; }, ch: CH[c.dep][0], name: c.nombre || CH[c.dep][1] }); }
     const nombre = c => { if (c.nombre && !/^cancha/i.test(c.nombre)) return c.nombre; const s = C.streetName(c.x, c.y), t = s && (typeof s === 'string' ? s : s.name); return t ? 'Cancha de ' + t : 'Cancha del barrio'; };
     const dif = c => Math.min(10, 2 + Math.floor(az(c.i, 31) * 4) + Math.floor(ganadas() / 6) + (S[c.id] || 0));
@@ -94,7 +101,7 @@
     }
     function gano(c) {
       const antes = ganadas(); S[c.id] = (S[c.id] || 0) + 1; const g = ganadas(), plata = 60 + dif(c) * 15; P.score += plata; V.S.ganado += plata; const pr = g > antes && PREMIOS.find(p => p[0] === g); if (pr) P.score += pr[1]; V.save();
-      C.showMsg(pr ? '¡COPA DE LOS BARRIOS: ' + g + ' CANCHAS! ' + pr[2].toUpperCase() + ' · +$' + (plata + pr[1]) : '¡GANASTE! · +$' + plata + (g > antes ? ' · COPA: ' + g + '/' + LISTA.length : ''), pr ? 5 : 3);
+      C.showMsg(pr ? '¡COPA DE LOS BARRIOS: ' + g + ' CANCHAS! ' + pr[2].toUpperCase() + ' · +$' + (plata + pr[1]) : '¡GANASTE! · +$' + plata + (g > antes ? ' · COPA: ' + g + '/' + total() : ''), pr ? 5 : 3);
     }
     const adentro = c => { const [s, t] = c.loc(P.x, P.y); return Math.abs(s) < c.l / 2 + (c.piso === 'techada' ? 70 : 18) && Math.abs(t) < c.w / 2 + (c.piso === 'techada' ? 70 : 18); }, cerca = () => LISTA.find(c => Math.abs(c.x - P.x) < c.R + 80 && Math.abs(c.y - P.y) < c.R + 80 && adentro(c));
     const lanzar = c => Promise.resolve(jugar(c)).then(r => { if (C.modal) C.closeModal(); if (r && r.ok) gano(c); else if (!(r && r.data && r.data.quit)) C.showMsg('OTRA VEZ SERÁ', 2); return r; }).catch(e => { console.error(e); if (C.modal) C.closeModal(); });
