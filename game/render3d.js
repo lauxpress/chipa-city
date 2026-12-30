@@ -1479,7 +1479,7 @@ window.createRender3D = function (G) {
   function render() {
     frame++; builtBlocks = 0;
     tNow = performance.now() / 1000; medir(tNow * 1000);
-    const cam = G.cam, player = G.player, zoom = cam.zoom, view = G.view;
+    const cam = G.cam, player = G.player, zoom = cam.zoom, view = G.view, otros = window.ONLINE && window.ONLINE.cuadro(tNow * 1000); // los demás de la sala (online.js), o nada
     view.w = iw / zoom; view.h = ih / zoom; view.scale = G.baseScale * zoom;
     const baseZ = (player.car ? player.car.z : player.z) || 0;
     const giro = cam.giro, tilt = cam.tilt, sg = Math.sin(giro), cg = Math.cos(giro);
@@ -1535,7 +1535,7 @@ window.createRender3D = function (G) {
     sprites.reset(); shadows.reset(); casters.reset(); boxK = 0; haloK = 0; nLights = 0; GENTE.cuadro(tNow); FLOTA.reset(); buses.empezar();
     const vis = (x, y) => !lejos && x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
     const flash = (G.frameNo() >> 3) & 1;
-    for (const c of G.cars) {
+    for (const c of otros ? G.cars.concat(otros.autos) : G.cars) {
       if (!vis(c.x, c.y) && !(c.fly && (c === player.car || c.z > 60 && Math.hypot(c.x - cam.x, c.y - cam.y) < view.w || Math.abs(c.x - vcx) < gw / 2 + 200 && Math.abs(c.y - vcy) < gh / 2 + 200))) continue; // en el aire no vale lo que se ve del piso
       const siren = c.cop && !c.wreck && (c.mode === 'cop' || c === player.car);
       drawCar(c, siren && flash, c === player.car);
@@ -1557,6 +1557,7 @@ window.createRender3D = function (G) {
     }
     if (!player.car && !player.bus && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para);
     if (player.para) drawParacaidas(player);
+    if (otros) for (const p of otros.gente) if (vis(p.x, p.y)) { drawPed(p, p.spr.o, false); if (p.para) drawParacaidas(p); }
     for (const m of ESTAND) if (m) m.visible = false;
     if (window.CORSOS && window.CORSOS.dibujar && window.ZONAS && window.ZONAS.corso) window.CORSOS.dibujar(COMP(vis, vcx, vcy, Math.max(gw, gh) / 2));
     // columnas: las que se ven, y un margen para que su luz entre en cuadro

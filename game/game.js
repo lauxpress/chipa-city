@@ -2901,6 +2901,10 @@ function drawMini() {
     if (k > 1) { x = S / 2 + (x - S / 2) / k; y = S / 2 + (y - S / 2) / k; }
     g.fillStyle = '#10131c'; g.fillRect(x - 3.2, y - 3.2, 6.4, 6.4); g.fillStyle = blink && k > 1 ? '#fff' : (m.color || '#ffd030'); g.fillRect(x - 2.4, y - 2.4, 4.8, 4.8);
   }
+  if (window.ONLINE) for (const o of window.ONLINE.lista()) { // los demás de la sala (en el borde si están lejos)
+    let [x, y] = at(o.x, o.y); const k = Math.max(1, Math.max(Math.abs(x - S / 2), Math.abs(y - S / 2)) / (S / 2 - 4)); x = S / 2 + (x - S / 2) / k; y = S / 2 + (y - S / 2) / k;
+    g.fillStyle = '#10131c'; g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill(); g.fillStyle = o.color; g.beginPath(); g.arc(x, y, 2.7, 0, 7); g.fill();
+  }
   const a = (player.car ? player.car.a : player.a) - cam.giro; // flecha del jugador
   g.save(); g.translate(S / 2, S / 2); g.rotate(a); g.fillStyle = '#10131c'; g.beginPath(); g.moveTo(5.4, 0); g.lineTo(-4, 4); g.lineTo(-2, 0); g.lineTo(-4, -4); g.fill();
   g.fillStyle = '#ff4060'; g.beginPath(); g.moveTo(4, 0); g.lineTo(-2.8, 2.8); g.lineTo(-1.2, 0); g.lineTo(-2.8, -2.8); g.fill(); g.restore();
@@ -3221,7 +3225,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     // abre una pantalla a pantalla completa (escena 3D, minijuego) y pausa el mundo; close() lo devuelve
     openModal(owner) { MODAL = owner || {}; sfx.engine(false, 0, false); [screen, $('screen3d')].forEach(c => c.style.visibility = 'hidden'); },
     closeModal() { MODAL = null; [screen, $('screen3d')].forEach(c => c.style.visibility = ''); last = performance.now(); acc = 0; },
-    abrirMapa, cerrarMapa, mapa: MAPA,
+    abrirMapa, cerrarMapa, mapa: MAPA, get mapaAbierto() { return showBig; },
     get state() { return state; }, get paused() { return PAUSED; }, set paused(v) { PAUSED = !!v; if (v) { sfx.engine(false, 0, false); sfx.siren(0); } for (const k in keys) keys[k] = false; }, icons: ICONS, savePlayer, reviveSpots,
     // arregla y pinta un auto (el taller)
     fixCar(c, color) { c.hp = 100; c.burn = 0; c.smoke = 0; if (color && !c.custom && !c.cop && c.type !== 'police') { c.color = color; c.spr = carSprite(c.type, color, false, false, c.color2); } },
