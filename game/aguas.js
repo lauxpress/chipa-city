@@ -22,6 +22,8 @@
   (L.sinPiletas = L.sinPiletas || []).push(PREDIO, nn([[1930, 1262], [1964, 1262], [1964, 1312], [1930, 1312]]));
   const CALLE = nn([[1936.4, 1271], [1965, 1270.4], [1965, 1275], [1936, 1275.6]]); L.tiles.push([CALLE, T.SIDE, [T.YARD, T.GRASS, T.BLOCK, T.OSMB, T.PATH]]); L.sembrados.push(CALLE); // la calle de entrada, que sigue hasta el parque
 
+  if (MD.places) MD.places.push(['Aguas de Corrientes', ...N(1988, 1236)]); // su nombre en el mapa (mapa.js)
+
   // edificios comunes: [nombre, u0, u1, v0, v1, altura en m, estilo, pared, techo]
   const chapa = (color, rise = 7) => ({ shape: 'gable', color, rise, tex: 'chapa' }), plano = (color, tex = 'losa') => ({ shape: 'flat', color, tex }), blanco = '#ece8dd';
   const alta = (n, pisos, q, ficha) => { LM[n] = { storey: ficha.height, trim: '#f7f4ec', ...ficha }; L.alta(n, pisos, jj(q)); };
