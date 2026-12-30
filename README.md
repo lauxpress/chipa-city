@@ -27,7 +27,7 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | G | cuaderno de la ciudad |
 | En un avión | ↑ acelera, ↓ frena, ← → dobla, ESPACIO sube, SHIFT baja; ENTER en el aire salta en paracaídas. El avión de línea pasa las nubes; la avioneta no |
 | En el corsódromo | de noche, ENTER junto a una comparsa para bailar (flechas al ritmo); de día, ENTER en el portal adelanta el reloj |
-| M | mapa del centro; otra vez M, el mapa entero, de Resistencia a Santa Ana |
+| M | mapa de toda la ciudad, de Resistencia a Santa Ana: arrastrá para recorrerlo y usá la ruedita para acercar o alejar (también flechas y + / −; ESPACIO vuelve a donde estás; M o ESC, al juego) |
 | N | sonido on/off |
 | Shift | correr |
 | Arrastrar con el mouse, o X / C | girar la cámara; arrastrando para arriba o para abajo se inclina |
@@ -49,6 +49,8 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | LB / L1 · RB / R1 | cambiar arma | – · freno de mano |
 | Cruz | ↑ cuaderno · ← misiones · → changa | lo mismo, y ↓ radio (no en avión ni colectivo) |
 | START · SELECT | menú · mapa (mantenido, abandona la misión) | lo mismo |
+
+En el mapa, la palanca izquierda lo recorre, RT / R2 acerca, LT / L2 aleja, A vuelve a donde estás y B cierra.
 
 En pantalla aparece qué hace cada botón en cada lugar, también en las escenas y los minijuegos. Los joysticks genéricos que no coincidan se
 configuran en el menú (ESC), *Joystick* → *Configurar los botones*, y queda guardado. El código está en `game/mando.js`: cada botón "aprieta" una

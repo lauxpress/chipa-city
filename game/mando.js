@@ -64,7 +64,7 @@
     ui: { A: ['Enter', 'aceptar'], B: ['Escape', 'volver'], X: ['KeyR', ''], START: ['Escape', ''] },
     cine: { A: ['Enter', 'seguir'], B: ['Escape', 'saltear'], START: ['Escape', ''] },
     menu: { A: ['Enter', 'elegir'], B: ['Escape', 'volver'], START: ['KeyP', ''] },
-    mapa: { SEL: ['KeyM', 'ver todo'], B: [null, 'cerrar'] },
+    mapa: { RT: [null, 'acercar'], LT: [null, 'alejar'], A: ['Enter', 'dónde estoy'], B: ['Escape', 'cerrar'], START: ['Escape', ''], SEL: ['KeyM', ''] },
     baile: { X: ['ArrowLeft', '←'], Y: ['ArrowUp', '↑'], A: ['ArrowDown', '↓'], B: ['ArrowRight', '→'], START: ['Escape', 'salir'] },
     futbol: { A: ['KeyX', 'pase'], X: ['Space', 'patear'], RT: ['Space', ''], B: ['KeyC', 'barrer'], Y: ['KeyQ', 'cambiar jugador'], LB: ['KeyQ', ''], START: ['Escape', 'pausa'] },
     futbolOk: { A: ['Enter', 'seguir'], X: ['Space', ''], START: ['Escape', ''] },
@@ -149,7 +149,6 @@
       if (n === 'SEL' && enCiudad()) { selT = now; continue; }
       if (n === 'R3' && C.camara && enCiudad()) { C.camara.volver(); continue; }
       if (mesa.length && enMesa(n, mesa)) continue;
-      if (ctx === 'mapa' && (n === 'B' || n === 'START')) { C.cerrarMapa(); continue; }
       if (t[n] && t[n][0]) poner(n, t[n][0]);
     }
     if (selT && now - selT > 700 && enCiudad()) { selT = 0; if (C.missions && C.missions.active) toque('Escape'); } // SELECT mantenido: abandonar la misión (pregunta antes)
@@ -160,7 +159,10 @@
       if (anda && L > 0) { S.on = true; S.x = e.LX; S.y = e.LY; mia = true; } else if (mia) { S.on = false; S.x = S.y = 0; mia = false; }
       S.mando = maneja ? { giro: Math.sign(e.LX) * Math.abs(e.LX) ** 1.4, gas: e.RT > 0.06 ? e.RT : 0, freno: e.LT > 0.06 ? e.LT : 0 } : null;
     }
-    if (!anda && !maneja) flechas(e, now); else for (const n of ['fx', 'fy']) poner(n, null);
+    if (ctx === 'mapa' && C.mapa) { // palanca o cruz recorren, gatillos acercan y alejan
+      const x = e.RIGHT - e.LEFT || e.LX, y = e.DOWN - e.UP || e.LY, zm = e.RT - e.LT; if (x || y) C.mapa.mover(x * 1100 * dt, y * 1100 * dt); if (Math.abs(zm) > 0.06) C.mapa.zoom(Math.exp(zm * 2.6 * dt), undefined, undefined, true);
+    }
+    if (!anda && !maneja && ctx !== 'mapa') flechas(e, now); else for (const n of ['fx', 'fy']) poner(n, null);
     if ((anda || maneja) && C.camara && (e.RX || e.RY)) C.camara.girar(e.RX * 2.4 * dt, -e.RY * 0.8 * dt);
     if (ctx === 'escena') { if (Math.abs(e.RX) < 0.3) giroListo = true; else if (giroListo && t.gira && !mesa.length && Math.abs(e.RX) > 0.6) { giroListo = false; toque(e.RX < 0 ? 'KeyQ' : 'KeyE'); } }
     // vibra con los choques y las explosiones
@@ -204,7 +206,7 @@
     clearTimeout(pieT); if (!activo || ctx === 'nada') { pie.className = ''; return; }
     const N = nombres(elegir()), t = tabla(); let l = Object.keys(N).filter(n => t[n] && t[n][1]).map(n => [N[n], t[n][1]]);
     if (ctx === 'escena' && botones().length) l = [...(document.querySelector('.cz-btn') ? [[N.A, 'poner ficha / seguir'], [N.Y, 'cambiar ficha']] : [[N.A, 'jugar la carta']]), [N.LB + ' ' + N.RB, 'elegir botón'], [N.X, 'apretarlo'], [N.B, 'salir']];
-    if (enCiudad()) l.push([N.SEL, 'mapa']);
+    if (enCiudad()) l.push([N.SEL, 'mapa']); if (ctx === 'mapa') l.unshift(['PALANCA', 'recorrer']);
     pie.innerHTML = l.map(([n, q]) => '<span><b>' + n + '</b>' + q + '</span>').join(''); pie.className = enCiudad() ? 'ciudad on' : ctx === 'pool' ? 'alto on' : 'on';
     pieT = setTimeout(() => { pie.classList.remove('on'); }, enCiudad() ? 9000 : 6000);
   }
