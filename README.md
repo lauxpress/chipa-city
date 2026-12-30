@@ -141,8 +141,8 @@ Aunque no hagas misiones, la ciudad sigue funcionando:
 
 ### Canchas y golf
 
-Todas las canchas del mapa se juegan: parate adentro y apretá ENTER, o entrá desde el menú. La **Copa de los Barrios** cuenta en cuántas
-ganaste y da premios a las 3, 8, 15, 30, 50 y 100. Los deportes son en 3D:
+De las canchas de fútbol reales queda una por zona (`SEPARA` en `canchas.js`); las de básquet, tenis y pádel están todas. Todas las del mapa se juegan: parate adentro y apretá ENTER, o entrá desde el menú. La **Copa de los Barrios** cuenta en cuántas
+ganaste y da premios a las 3, 8, 15, 30, 50 y 80. Los deportes son en 3D:
 
 - **Fútbol** (`futbol.js` tiene el partido y `futbol3d.js`, la vista; con `opts.vista: '2d'` o sin WebGL se ve como antes).
 - **Básquet**, tres contra tres a un aro: ESPACIO se mantiene y se suelta arriba del salto, E pasa o roba, Q amaga o cambia de jugador.
@@ -315,7 +315,7 @@ arrimarse a la costa. Otras salen solas de los muelles, dan una vuelta por el r�
 - `game/render3d.js`: motor 3D (edificios, fachadas, sprites).
 - `game/centro.js`: la Peatonal Junín (piso, locales con nombres inventados y mobiliario), el Poder Judicial y el Museo de Arte Contemporáneo.
 - `game/costanera.js`, `game/puente.js`, `game/lugares.js`, `game/plazas.js`, `game/plazas_centro.js`, `game/vera-italia-mitre.js`, `game/entradas.js`: la defensa costera, el Puente Belgrano, los lugares armados a mano, las plazas, el Parque Mitre y la bajada del puente con la Rotonda Poncho Verde.
-- `game/canchas_data.js` (lo genera `tools/make_canchas.py` con los datos de Overture) y `game/canchas.js`: todas las canchas, pintadas y para jugar, y la Copa de los Barrios.
+- `game/canchas_data.js` (lo genera `tools/make_canchas.py` con los datos de Overture) y `game/canchas.js`: las canchas, pintadas y para jugar (de fútbol, una por zona), y la Copa de los Barrios.
 - `game/golf.js` (los 18 hoyos: suelo, alturas y árboles, y cómo se ven en la ciudad) y `game/scenes/golf.js` (el juego).
 - `game/deporte3d.js`: lo que comparten los deportes en 3D (cielo, atletas, público, árboles). `game/raquetas.js` (tenis y pádel), `game/basquet3d.js`, `game/futbol3d.js`.
 - `game/distrito.js`: el boulevard detrás del Marriott, su estacionamiento y las canchitas de Costa Sur (el partido está en `game/futbol.js`, opción `canchita`).
