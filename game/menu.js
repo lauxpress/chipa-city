@@ -80,7 +80,7 @@
       root.innerHTML = '<div class="caja"><h2>' + t + '</h2>' + (extra || '') + its.map((i, k) => '<button data-k="' + k + '"' + (k === sel ? ' class="sel"' : '') + '><span>' + i[0] + '</span><small>' + i[1] + '</small></button>').join('') + '</div>';
       if (page === 'pers') { const j = GENTE.JUGADORES[sel] || GENTE.elegido, f = GENTE.foto(j.o, true, 360), v = root.querySelector('.foto'); if (f) v.appendChild(f); else v.remove(); }
     }
-    function abrir() { if (open) return; C.cerrarMapa(); open = true; C.paused = true; root.style.display = 'flex'; ir('main'); }
+    function abrir(p) { if (open) return; C.cerrarMapa(); open = true; C.paused = true; root.style.display = 'flex'; ir(typeof p === 'string' ? p : 'main'); }
     function cerrar() { if (!open) return; open = false; C.paused = false; root.style.display = 'none'; }
     root.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { sel = +b.dataset.k; items[sel][2](); } else if (e.target === root) cerrar(); });
     C.hooks.keydown.push(e => {

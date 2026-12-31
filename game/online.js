@@ -14,7 +14,7 @@
   const limpio = (s, n) => String(s || '').replace(/[\p{C}<>&"]/gu, '').trim().slice(0, n);
   const giro = d => Math.atan2(Math.sin(d), Math.cos(d));
   const azar = n => { const b = crypto.getRandomValues(new Uint8Array(n)); return Array.from(b, v => LETRAS[v & 31]).join(''); };
-  let C = null, ws = null, sala = '', estado = '', yo = 0, max = 8, intento = 0, reloj = 0, capa = null, V3 = null, ultimo = '', tUltimo = 0, antes = 0;
+  let C = null, ws = null, sala = '', estado = '', yo = 0, max = 8, intento = 0, reloj = 0, capa = null, ficha = null, fallo = false, llegue = false, V3 = null, ultimo = '', tUltimo = 0, antes = 0;
   const otros = new Map(), clave = azar(20), DIB = { autos: [], gente: [] };
 
   const guardado = () => { try { return limpio(localStorage.getItem(NOMBRE), 16); } catch (e) { return ''; } };
@@ -31,8 +31,11 @@
   function presentarse() { dicho = GENTE.elegido.id; mandar({ t: 'hola', n: miNombre(), p: dicho }); }
   const link = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('sala', sala); return u.href; };
   function direccion() { const u = new URL(location.href); if (sala) u.searchParams.set('sala', sala); else u.searchParams.delete('sala'); try { history.replaceState(null, '', u); } catch (e) { /* nada */ } }
-  const cambio = () => { if (api.alCambiar) api.alCambiar(); };
-  function entrar(cod) { salir(); sala = cod; intento = 0; direccion(); conectar(); }
+  const cambio = () => {
+    if (ficha) { const t = estado === 'adentro' ? '👥 Sala ' + sala + ' · ' + (otros.size + 1) + ' de ' + max : sala ? '👥 Conectando…' : fallo ? '👥 Sin conexión' : '👥 Jugar con amigos'; if (ficha.textContent !== t) ficha.textContent = t; }
+    if (api.alCambiar) api.alCambiar();
+  };
+  function entrar(cod) { salir(); sala = cod; intento = 0; fallo = llegue = false; direccion(); conectar(); }
   function conectar() {
     clearTimeout(reloj); estado = intento ? 'reconectando' : 'conectando'; cambio();
     const w = ws = new WebSocket((location.protocol === 'http:' && HOST === location.host ? 'ws://' : 'wss://') + HOST + '/sala/' + sala + '?c=' + clave);
@@ -42,7 +45,7 @@
       if (w !== ws) return; ws = null; vaciar();
       if (e.code === 4001) { terminar(); C.showMsg('LA SALA ESTÁ LLENA', 3); return; }
       if (e.code === 4004) { terminar(); return; }
-      if (intento >= 7) { terminar(); C.showMsg('NO SE PUDO CONECTAR A LA SALA', 3); return; }
+      if (intento >= (llegue ? 7 : 4)) { fallo = true; terminar(); C.showMsg('NO SE PUDO CONECTAR A LA SALA', 3); return; }
       if (estado === 'adentro') C.showMsg('SE CORTÓ LA CONEXIÓN · RECONECTANDO', 2.5);
       estado = 'reconectando'; cambio(); reloj = setTimeout(conectar, Math.min(20, 2 ** intento++) * 1000);
     };
@@ -60,7 +63,7 @@
     o.n = limpio(m.n, 16) || 'Vecino'; o.ped.spr = { o: j.o }; return o;
   }
   function recibir(m) {
-    if (m.t === 'vos') { yo = m.id; max = m.max; intento = 0; estado = 'adentro'; vaciar(); for (const q of m.otros) sumar(q); C.showMsg(m.otros.length ? 'ENTRASTE A LA SALA · SON ' + (m.otros.length + 1) : 'SALA LISTA · PASÁ EL LINK', 3); cambio(); }
+    if (m.t === 'vos') { yo = m.id; max = m.max; intento = 0; estado = 'adentro'; llegue = true; vaciar(); separar = m.otros.length > 0; for (const q of m.otros) sumar(q); C.showMsg(m.otros.length ? 'ENTRASTE A LA SALA · SON ' + (m.otros.length + 1) : 'SALA LISTA · PASÁ EL LINK', 3); cambio(); }
     else if (m.t === 'hola') { const nuevo = !otros.has(m.id), o = sumar(m); if (nuevo) C.showMsg('ENTRÓ ' + o.n.toUpperCase(), 2); cambio(); }
     else if (m.t === 'chau') { const o = otros.get(m.id); if (!o) return; o.el.remove(); otros.delete(m.id); C.showMsg('SE FUE ' + o.n.toUpperCase(), 2); cambio(); }
     else if (m.t === 'e') {
@@ -122,7 +125,18 @@
     if (!otros.size) return null;
     const dt = Math.min(0.1, Math.max(0, (t - antes) / 1000)); antes = t; DIB.autos.length = DIB.gente.length = 0;
     for (const o of otros.values()) { mover(o, t, dt); if (o.listo) (o.c === o.ped ? DIB.gente : DIB.autos).push(o.c); }
+    if (separar && C.state === 'play') correrse();
     return DIB;
+  }
+
+  // todos empiezan en la misma baldosa de la plaza: el que llega y queda encima de otro se corre un poco
+  let separar = false;
+  const libre = (x, y) => C.tileAtPx(x, y) !== C.T.WATER && [-4, 0, 4].every(i => [-4, 0, 4].every(j => !C.solidPx(x + i, y + j)));
+  function correrse() {
+    const P = C.player, l = [...otros.values()]; if (l.some(o => !o.listo)) return; separar = false;
+    if (P.car || P.bus || P.para || P.dead || P.z > 1 || C.missions && C.missions.active) return;
+    const lejos = (x, y) => l.every(o => Math.hypot(o.x - x, o.y - y) > 13); if (lejos(P.x, P.y)) return;
+    for (let r = 16; r < 60; r += 8) for (let k = 0; k < 8; k++) { const x = P.x + Math.cos(k * Math.PI / 4) * r, y = P.y + Math.sin(k * Math.PI / 4) * r; if (libre(x, y) && lejos(x, y)) return C.teleport(x, y); }
   }
 
   // ================================================================ menú
@@ -131,7 +145,6 @@
     if (C.missions && C.missions.active) return C.showMsg('TERMINÁ LA MISIÓN PRIMERO', 2);
     if (P.dead || P.car || P.bus || P.para) return C.showMsg('BAJATE PRIMERO', 2);
     if (!o.listo) return C.showMsg('TODAVÍA NO SE SABE DÓNDE ESTÁ', 2);
-    const libre = (x, y) => C.tileAtPx(x, y) !== C.T.WATER && [-4, 0, 4].every(i => [-4, 0, 4].every(j => !C.solidPx(x + i, y + j)));
     if (o.z < 3) for (let r = 24; r < 90; r += 12) for (let k = 0; k < 12; k++) { const x = o.x + Math.cos(k * Math.PI / 6) * r, y = o.y + Math.sin(k * Math.PI / 6) * r; if (!libre(x, y)) continue; P.z = 0; P.onBridge = P.arriba = false; C.teleport(x, y); return C.showMsg('ESTÁS CON ' + o.n.toUpperCase(), 2); }
     C.showMsg('AHÍ NO SE PUEDE LLEGAR · PROBÁ EN UN RATO', 2.5);
   }
@@ -144,9 +157,9 @@
     const V = ['Volver', '', volver], yoSoy = ['Mi nombre', limpio(miNombre(), 16), () => { pedirNombre(); dibujar(); }];
     if (!sala) return ['Jugar con amigos', [['Crear una sala', 'hasta 8 personas', () => { if (!nombre && !pedirNombre()) return; entrar(azar(6)); dibujar(); }],
       ['Entrar con un código', '', () => { const t = prompt('Código de la sala:'); if (t === null) return; const c = t.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (CODIGO.test(c)) { entrar(c); cerrar(); } else { cerrar(); C.showMsg('ESE CÓDIGO NO ES VÁLIDO', 2); } }], yoSoy, V],
-      '<p>Paseen juntos por la ciudad: se ven caminar y manejar, con el nombre arriba.</p><p>El tránsito, la policía y las misiones son de cada uno.</p>'];
+      (fallo ? '<p><b>No se pudo conectar.</b> Puede ser la red, sobre todo la de un trabajo o una escuela. Probá con los datos del celular.</p>' : '') + '<p>Paseen juntos por la ciudad: se ven caminar y manejar, con el nombre arriba.</p><p>El tránsito, la policía y las misiones son de cada uno.</p>'];
     return ['Sala ' + sala, [['Invitar', 'pasar el link', () => { cerrar(); compartir(); }], ...[...otros.values()].map(o => ['Ir con ' + o.n, 'aparecer al lado', () => { cerrar(); irCon(o); }]), yoSoy, ['Salir de la sala', '', () => { salir(); dibujar(); }], V],
-      estado === 'adentro' ? '<p>' + (otros.size ? 'Son <b>' + (otros.size + 1) + '</b> de ' + max + '.' : 'Todavía no entró nadie más. Pasales el link.') + '</p>' : '<p>' + (estado === 'conectando' ? 'Conectando…' : 'Se cortó. Probando de nuevo…') + '</p>'];
+      estado === 'adentro' ? '<p>' + (otros.size ? 'Son <b>' + (otros.size + 1) + '</b> de ' + max + '.' : 'Todavía no entró nadie más.') + '</p><p>Para entrar desde otro aparato: abrir el link de Invitar, o tocar Jugar con amigos → Entrar con un código y escribir <b>' + sala + '</b>.</p>' : '<p>' + (estado === 'conectando' ? 'Conectando…' : 'Se cortó. Probando de nuevo…') + '</p>'];
   }
 
   const api = window.ONLINE = {
@@ -156,11 +169,22 @@
   };
   function boot() {
     C = window.Chipa; if (!HOST) return; V3 = window.THREE ? new THREE.Vector3() : null;
-    const css = document.createElement('style'); css.textContent = '#online { position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; } .o-nombre { position: absolute; left: 0; top: 0; white-space: nowrap; font: 700 15px/1.2 \'Fredoka\', system-ui, sans-serif; -webkit-text-stroke: 4px #10131c; paint-order: stroke fill; }'; document.head.appendChild(css);
+    const css = document.createElement('style'); css.textContent = '#online { position: fixed; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; } .o-nombre { position: absolute; left: 0; top: 0; white-space: nowrap; font: 700 15px/1.2 \'Fredoka\', system-ui, sans-serif; -webkit-text-stroke: 4px #10131c; paint-order: stroke fill; }'
+      + '#o-ficha { position: fixed; z-index: 62; top: 12px; left: 50%; transform: translateX(-50%); padding: 7px 14px; font: 700 15px/1.2 \'Fredoka\', system-ui, sans-serif; color: #fff; background: rgba(27,32,48,.88); border: 2px solid #f0c030; border-radius: 999px; cursor: pointer; white-space: nowrap; }'
+      + 'body.tc-on #o-ficha { top: 140px; left: 58px; transform: none; font-size: 12px; padding: 7px 10px; } @media (max-height: 520px) { body.tc-on #o-ficha { top: 101px; left: 152px; } }'
+      + '#o-jugar { font: 700 clamp(16px, 2.2vw, 22px)/1.2 \'Fredoka\', system-ui, sans-serif; color: #10131c; background: #f0c030; border: 0; border-radius: 14px; padding: 12px 24px; cursor: pointer; }'; document.head.appendChild(css);
+    ficha = document.createElement('button'); ficha.id = 'o-ficha'; ficha.style.display = 'none'; document.body.appendChild(ficha); cambio();
+    ficha.addEventListener('click', () => { ficha.blur(); C.menu.abrir('online'); });
+    setInterval(() => { ficha.style.display = C.state === 'play' && !C.modal && !C.paused && !C.mapaAbierto ? '' : 'none'; }, 200);
     capa = document.createElement('div'); capa.id = 'online'; document.body.appendChild(capa);
     setInterval(avisar, CADA); (function raf() { if (otros.size) carteles(); requestAnimationFrame(raf); })();
-    const inv = (new URL(location.href).searchParams.get('sala') || '').toUpperCase(); if (!CODIGO.test(inv)) return;
-    const s = document.querySelector('#title .sub'); if (s) s.textContent = 'Te esperan en la sala ' + inv;
+    const inv = (new URL(location.href).searchParams.get('sala') || '').toUpperCase(); const s = document.querySelector('#title .sub');
+    if (!CODIGO.test(inv)) { // desde la portada, directo a armar la sala
+      const b = document.createElement('button'); b.id = 'o-jugar'; b.textContent = '👥 JUGAR CON AMIGOS'; s.after(b);
+      b.addEventListener('click', () => { b.remove(); setTimeout(() => C.menu.abrir('online'), 0); }); // el clic sigue hasta #title, que arranca el juego
+      return;
+    }
+     if (s) s.textContent = 'Te esperan en la sala ' + inv;
     const t = setInterval(() => { if (C.state !== 'play') return; clearInterval(t); entrar(inv); if (!nombre) setTimeout(() => { if (sala) C.showMsg('PONETE UN NOMBRE: ESC → JUGAR CON AMIGOS', 4); }, 6000); }, 200);
   }
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot, { once: true });
