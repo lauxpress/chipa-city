@@ -294,6 +294,13 @@ esquina. En la vereda espera **Limonacho**, que da la misión secundaria "Los li
 Santa Ana (`game/quinta_limones.js`), sacudir los limoneros sin que Pocha, la gansa, te corra a picotazos, y volver con la carga.
 El viaje se puede manejar entero o acortar. Las misiones secundarias van en `game/missions_sec.js`.
 
+**Otto, el librero.** En la Peatonal Junín, frente a la Plaza Vera, tiene su puesto y da "Los libros de Otto": repartir seis libros en seis
+zonas de Corrientes (Parque Mitre, Costanera Sur, Camba Cuá, Huracán, el cementerio y el IOSCor). Nadie dice el título: hay que
+escuchar y elegir cuál darle.
+
+**Flecha guía.** En todas las misiones, una flecha sobre el jugador indica por dónde doblar y unas marcas en el asfalto muestran el camino;
+cerca del objetivo se pone verde. Se apaga en el menú (ESC), *Opciones* → *Flecha guía*.
+
 ### Plazas y sitios históricos
 
 `game/plazas.js` arma la **Plaza 25 de Mayo** (monumento a San Martín, fuente, glorieta sin techo, senderos y arboleda), los

@@ -2,11 +2,11 @@
 // Las da alguien en la calle con el aro verde limón. Campos propios: `lugar` (dónde está, para la lista) y `difficulty` (1 a 5).
 (function () {
   'use strict';
-  const E = window.EDIFICIO_LAVALLE, Q = window.QUINTA_LIMONES; window.MISSIONS_SEC = []; if (!E || !Q) return;
+  const E = window.EDIFICIO_LAVALLE, Q = window.QUINTA_LIMONES; window.MISSIONS_SEC = []; otto(); if (!E || !Q) return;
   Object.assign(window.MISSION_PLACES = window.MISSION_PLACES || {}, { limonacho: E.espera, chata_limonacho: E.calle, quinta_limones: Q.entrada });
   const LOOK = { skin: '#dcaa80', hair: '#1b1613', pelo: 'rizado', shirt: '#f2d62c', arriba: 'remera', vivo: '#3f8a3a', pants: '#34486e', zapatos: '#f2f2ee' };
 
-  window.MISSIONS_SEC.push({
+  window.MISSIONS_SEC.unshift({
     id: 's01_limonacho', title: 'Los limones de Limonacho', lugar: 'en la vereda del Edificio Lavalle', difficulty: 1,
     tagline: 'La mejor limonada de Corrientes tiene un problema: los limones están en Santa Ana, y los cuida una gansa.',
     giver: { name: 'Limonacho', at: 'limonacho', look: LOOK }, unlock: [], reward: { money: 2500 }, par: 420, extra: { t: 'NI UN PICOTAZO', f: r => !r.stats.picotazos },
@@ -37,4 +37,55 @@
       { type: 'marca', f: () => { window.Chipa.player.hp = 100; } },
     ],
   });
+  // ================================================================ Otto, el librero de la Junín. El reparto es el paso `libros` (libros.js)
+  function otto() {
+    const O = window.OTTO; if (!O) return; Object.assign(window.MISSION_PLACES = window.MISSION_PLACES || {}, { otto: O.espera });
+    // la motito con el cajón de libros atrás
+    window.VEHICULOS.tipo('motito_libros', Object.assign({}, window.VEHICULOS.FICHAS.motito, { transito: 0, parado: 0, colores: ['#2f7a52'], nombre: 'la motito de Otto' }), k => {
+      window.VEHICULOS.MODELOS.motito(k); k.caja(-4.6, 0, 4.7, 7.6, 3.4, 4, '#b98a58'); ['#b3262c', '#24508e', '#d9a62a', '#2f7a4c', '#6a3a7a'].forEach((c, i) => k.caja(-4.6, -1.4 + i * 0.7, 7.6, 8.3 + (i % 2) * 0.4, 2.4, 0.55, c));
+    });
+    window.MISSIONS_SEC.push({
+      id: 's02_otto', title: 'Los libros de Otto', lugar: 'en la Junín, frente a la Plaza Vera', difficulty: 2,
+      tagline: 'Seis lectores, seis libros y ningún nombre anotado. Otto se acuerda de todo, menos de a quién le vendió qué.',
+      giver: { name: 'Otto', at: 'otto', look: { skin: '#d8a47c', hair: '#1c1614', pelo: 'revuelto', shirt: '#26305a', arriba: 'remera', pants: '#2a2c34', aro: '#d8d8dc', extras: ['bigote', 'mochila'], bigote: 0.22, colMochila: '#1a1a1e', zapatos: '#2a2420' } },
+      unlock: [], reward: { money: 3000 }, par: 720, extra: { t: 'CADA LIBRO A SU LECTOR', f: r => !r.stats.errados },
+      diario: { titulo: 'UN LIBRERO PUSO A LEER A MEDIA CIUDAD', bajada: 'Seis libros usados cruzaron Corrientes en motito. En el cementerio piden, por favor, que el próximo no sea de vampiros.' },
+      steps: [
+        { type: 'talk', lines: [
+          { who: 'Otto', text: '¡Pasá, pasá! Mirar es gratis. Leer parado también, pero hasta el segundo capítulo.' },
+          { who: 'Vos', text: '¿Vos sos Otto, el librero?' },
+          { who: 'Otto', text: 'El mismo. Tengo seis encargos para repartir por toda Corrientes y nadie que me cuide el puesto.' },
+          { who: 'Otto', text: 'El problema es otro: anoté dónde vive cada uno, pero no qué libro le toca. Vas a tener que escucharlos.' },
+          { who: 'Vos', text: '¿Y si le doy el que no es?' },
+          { who: 'Otto', text: 'Te lo van a decir. Los lectores perdonan todo, menos eso. Te presto la motito, está sobre la calle.' },
+          { who: 'Otto', text: 'Seguí la flecha, andá despacio y no me los golpees. Son usados, pero tienen dignidad.' },
+        ] },
+        { type: 'vehicle', kind: 'motito_libros', at: O.moto, fijo: O.moto, hint: 'SUBITE A LA MOTITO DE OTTO' },
+        { type: 'libros', propina: 300,
+          libros: [{ id: 'selva', t: 'Cuentos de la selva', a: 'Horacio Quiroga' }, { id: 'viejo', t: 'El viejo y el mar', a: 'Ernest Hemingway' }, { id: 'quijote', t: 'Don Quijote de la Mancha', a: 'Miguel de Cervantes' }, { id: 'fierro', t: 'Martín Fierro', a: 'José Hernández' }, { id: 'dracula', t: 'Drácula', a: 'Bram Stoker' }, { id: 'frank', t: 'Frankenstein', a: 'Mary Shelley' }],
+          entregas: [
+            { who: 'Abuela Nélida', zona: 'Parque Mitre', at: 'parque_mitre', libro: 'selva', look: { skin: '#d8a47c', hair: '#e2e0dc', shirt: '#8a5ab0', pants: '#4a4a6a', figura: 'f', cuerpo: 'bajo', pelo: 'rodete', arriba: 'camisa', abajo: 'pollera', extras: ['anteojos'] },
+              pide: ['¡Al fin! Es para mi nieto, que no se duerme si no le leo.', 'Quiere ese de los flamencos con medias y los yacarés que le hacen la guerra a un barco. ¿Lo trajiste?'], no: 'Uy, no. Con ese no se duerme ninguno de los dos.', gracias: ['¡Ese! Los flamencos se pusieron de medias unas víboras, ¿sabías? Bueno, no te cuento el final.'] },
+            { who: 'Don Cirilo', zona: 'Costanera Sur', at: 'marriott', libro: 'viejo', look: { skin: '#a8744c', hair: '#cfcfcf', shirt: '#5a8fb0', pants: '#6a6450', arriba: 'camisa', abajo: 'short', gorro: 'sombrero', colGorro: '#d8c48a', extras: ['bigote'], zapatos: '#8a6a4a' },
+              pide: ['Pescador, sesenta años de río. Jubilado del dorado, no de las ganas.', 'Hay uno de un colega que sale solo en el bote y engancha un pez más grande que su suerte. Ese quiero.'], no: 'No, chamigo. En ese no pesca nadie.', gracias: ['Este. Ochenta y cuatro días sin sacar nada, pobre. Yo una vez estuve noventa, pero nadie me escribió un libro.'] },
+            { who: 'Milagros', zona: 'Parque Camba Cuá', at: 'parque_camba_cua', libro: 'quijote', look: { skin: '#c08a5c', hair: '#2a1a14', shirt: '#e8b02a', pants: '#34486e', figura: 'f', cuerpo: 'medio', pelo: 'rulos', arriba: 'remera', extras: ['mochila'], zapatos: '#f2f2ee' },
+              pide: ['¡Rindo el jueves! Decime que lo tenés.', 'Es el del señor flaco que leyó tanto que se le voló la chaveta, y se pelea con unos molinos.'], no: 'Ay, no, con ese me bochan. El de los molinos, el gordo. El libro gordo, digo.', gracias: ['¡Sos lo más! Son como mil páginas y es para el jueves. ¿Hoy qué día es? No, no me digas.'] },
+            { who: 'Payador Ledesma', zona: 'Cancha de Huracán', at: 'huracan', libro: 'fierro', look: { skin: '#b07a50', hair: '#1a1a1a', shirt: '#f0ece0', pants: '#3a3a3e', arriba: 'camisa', manga: 2, abajo: 'bombacha', gorro: 'boina', colGorro: '#8a1f2a', extras: ['bigote', 'panuelito'] },
+              pide: ['Me perdí la mitad de los versos en una mudanza, aparcero.', 'Necesito el del gaucho que se pone a cantar al compás de la vigüela. ¿Me lo alcanzás?'], no: 'Ese no rima con nada, amigazo.', gracias: ['"Aquí me pongo a cantar…" ¡Eso! Ahora sí. El domingo les gano a todos en la peña.'] },
+            { who: 'Sereno Aguirre', zona: 'Cementerio San Juan Bautista', at: 'cementerio', libro: 'dracula', look: { skin: '#caa07a', hair: '#3a3a3a', shirt: '#2f3a52', pants: '#23262e', cuerpo: 'alto', arriba: 'campera', tela2: '#c8ccd4', gorro: 'gorra', colGorro: '#23262e', extras: ['barba'] },
+              pide: ['Buenas… Cuido acá de noche. Es tranquilo. Demasiado.', 'Me recomendaron uno del conde que duerme en un cajón y no come ajo. Para entretenerme, ¿viste?'], no: 'No, no. El del conde. El de los colmillos.', gracias: ['Este mismo. ¿Da miedo? …¿Cómo que lea con la luz prendida? Che. Che, volvé.'] },
+            { who: 'Doctora Vallejos', zona: 'Barrio del IOSCor', at: 'ioscor', libro: 'frank', look: { skin: '#e0b08a', hair: '#7a3a1c', shirt: '#f4f6f8', pants: '#3ab0a0', figura: 'f', pelo: 'colita', arriba: 'guardapolvo', extras: ['estetoscopio'], zapatos: '#f2f2ee' },
+              pide: ['Tengo diez minutos entre guardia y guardia. Nueve.', 'Busco el del estudiante que arma a uno con pedazos de varios y después no se hace cargo.'], no: 'Ese no. El del que cose. Bueno, cose mal.', gracias: ['¡Ese! Todos creen que es el nombre del monstruo. Es el del que lo armó. Pasa en las mejores guardias.'] },
+          ] },
+        { type: 'goto', at: 'otto', r: 12, hint: 'VOLVÉ AL PUESTO DE OTTO, EN LA JUNÍN' },
+        { type: 'talk', lines: [
+          { who: 'Otto', text: '¡Seis de seis! ¿Y? ¿Alguno te preguntó por el precio?' },
+          { who: 'Vos', text: 'No. Pero el sereno del cementerio me pidió que me quedara un rato.' },
+          { who: 'Otto', text: 'Je. Tomá, lo tuyo. Y esto también: un libro sin título, con las hojas en blanco.' },
+          { who: 'Vos', text: '¿Y este de quién es?' },
+          { who: 'Otto', text: 'Tuyo. Con las vueltas que das por esta ciudad, algo vas a tener para contar.' },
+        ] },
+      ],
+    });
+  }
 })();
