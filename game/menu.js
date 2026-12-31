@@ -84,7 +84,7 @@
     function abrir(p) { if (open) return; C.cerrarMapa(); open = true; C.paused = true; root.style.display = 'flex'; ir(typeof p === 'string' ? p : 'main'); }
     function cerrar() { if (!open) return; open = false; C.paused = false; root.style.display = 'none'; }
     root.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { sel = +b.dataset.k; items[sel][2](); } else if (e.target === root) cerrar(); });
-    C.hooks.keydown.push(e => {
+    C.hooks.keydown.push(Object.assign(e => {
       if (open) {
         if (e.code === 'Escape' || e.code === 'KeyP') { if (page === 'main') cerrar(); else ir('main'); }
         else if (e.code === 'ArrowDown' || e.code === 'KeyS') { sel = (sel + 1) % items.length; dibujar(); }
@@ -95,7 +95,7 @@
       }
       if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat && !C.modal) { abrir(); return true; }
       return false;
-    });
+    }, { enDuelo: true }));
     if (window.ONLINE) ONLINE.alCambiar = () => { if (open && page === 'online') dibujar(); };
     for (const t of ['gamepadconnected', 'gamepaddisconnected']) addEventListener(t, () => { if (open && page === 'joy') dibujar(); });
     addEventListener('blur', () => { if (C.state === 'play' && !C.modal && !window.__freeze && document.hidden) abrir(); });

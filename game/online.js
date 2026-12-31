@@ -1,6 +1,7 @@
 // CHIPA CITY — pasear juntos: salas de hasta 8 personas que se ven caminar y manejar, con su nombre.
 // Cada navegador sigue simulando su propia ciudad (tránsito, gente, policía, misiones, hora). Por la red va solo dónde está cada jugador.
 // Los demás NO entran en C.cars ni en C.peds: viven acá, los dibuja render3d.js con cuadro(), y ni chocan ni reciben tiros.
+// Salvo en un duelo (duelo.js): ahí sí se los puede atropellar y balear, y se comparten los autos de la zona.
 // El servidor es servidor/salas.js (Cloudflare). Donde no hay servidor, la opción no aparece en el menú.
 (function () {
   'use strict';
@@ -32,7 +33,7 @@
   const link = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('sala', sala); return u.href; };
   function direccion() { const u = new URL(location.href); if (sala) u.searchParams.set('sala', sala); else u.searchParams.delete('sala'); try { history.replaceState(null, '', u); } catch (e) { /* nada */ } }
   const cambio = () => {
-    if (ficha) { const t = estado === 'adentro' ? '👥 Sala ' + sala + ' · ' + (otros.size + 1) + ' de ' + max : sala ? '👥 Conectando…' : fallo ? '👥 Sin conexión' : '👥 Jugar con amigos'; if (ficha.textContent !== t) ficha.textContent = t; }
+    if (ficha) { const t = window.DUELO && DUELO.cartel() ? DUELO.cartel() : estado === 'adentro' ? '👥 Sala ' + sala + ' · ' + (otros.size + 1) + ' de ' + max : sala ? '👥 Conectando…' : fallo ? '👥 Sin conexión' : '👥 Jugar con amigos'; if (ficha.textContent !== t) ficha.textContent = t; }
     if (api.alCambiar) api.alCambiar();
   };
   function entrar(cod) { salir(); sala = cod; intento = 0; fallo = llegue = false; direccion(); conectar(); }
@@ -42,7 +43,7 @@
     w.onopen = () => { if (w === ws) { ultimo = ''; presentarse(); } };
     w.onmessage = e => { if (w !== ws) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } recibir(m); };
     w.onclose = e => {
-      if (w !== ws) return; ws = null; vaciar();
+      if (w !== ws) return; ws = null; if (window.DUELO) DUELO.cortar(); vaciar();
       if (e.code === 4001) { terminar(); C.showMsg('LA SALA ESTÁ LLENA', 3); return; }
       if (e.code === 4004) { terminar(); return; }
       if (intento >= (llegue ? 7 : 4)) { fallo = true; terminar(); C.showMsg('NO SE PUDO CONECTAR A LA SALA', 3); return; }
@@ -51,7 +52,7 @@
     };
   }
   function vaciar() { for (const o of otros.values()) o.el.remove(); otros.clear(); DIB.autos.length = DIB.gente.length = 0; }
-  function terminar() { clearTimeout(reloj); const w = ws; ws = null; if (w) w.close(1000); vaciar(); sala = estado = ''; direccion(); cambio(); }
+  function terminar() { clearTimeout(reloj); if (window.DUELO) DUELO.cortar(); const w = ws; ws = null; if (w) w.close(1000); vaciar(); sala = estado = ''; direccion(); cambio(); }
   function salir() { if (sala) terminar(); }
 
   function sumar(m) {
@@ -63,9 +64,10 @@
     o.n = limpio(m.n, 16) || 'Vecino'; o.ped.spr = { o: j.o }; return o;
   }
   function recibir(m) {
-    if (m.t === 'vos') { yo = m.id; max = m.max; intento = 0; estado = 'adentro'; llegue = true; vaciar(); separar = m.otros.length > 0; for (const q of m.otros) sumar(q); C.showMsg(m.otros.length ? 'ENTRASTE A LA SALA · SON ' + (m.otros.length + 1) : 'SALA LISTA · PASÁ EL LINK', 3); cambio(); }
+    if (window.DUELO && DUELO.recibir(m)) return;
+    if (m.t === 'vos') { yo = m.id; max = m.max; intento = 0; estado = 'adentro'; llegue = true; vaciar(); separar = m.otros.length > 0; for (const q of m.otros) sumar(q); C.showMsg(m.otros.length ? 'ENTRASTE A LA SALA · SON ' + (m.otros.length + 1) : 'SALA LISTA · PASÁ EL LINK', 3); if (window.DUELO) DUELO.sala(m.duelo); cambio(); }
     else if (m.t === 'hola') { const nuevo = !otros.has(m.id), o = sumar(m); if (nuevo) C.showMsg('ENTRÓ ' + o.n.toUpperCase(), 2); cambio(); }
-    else if (m.t === 'chau') { const o = otros.get(m.id); if (!o) return; o.el.remove(); otros.delete(m.id); C.showMsg('SE FUE ' + o.n.toUpperCase(), 2); cambio(); }
+    else if (m.t === 'chau') { const o = otros.get(m.id); if (!o) return; if (window.DUELO) DUELO.fue(o); o.el.remove(); otros.delete(m.id); C.showMsg('SE FUE ' + o.n.toUpperCase(), 2); cambio(); }
     else if (m.t === 'e') {
       const o = otros.get(m.id); if (!o || ![m.s, m.x, m.y, m.z, m.a].every(Number.isFinite)) return;
       // el reloj del otro contra el mío: vale el aviso que llegó más rápido, y se corrige de a poco si la red cambia
@@ -81,7 +83,8 @@
     if (dicho !== GENTE.elegido.id) presentarse();
     const P = C.player, v = P.car || P.bus, q = v || P, k = (P.dead ? MUERTO : 0) | (P.para ? PARACAIDAS : 0) | (C.paused || C.modal || document.hidden ? PAUSA : 0) | (v && v.brake ? FRENO : 0), r1 = n => Math.round(n * 10) / 10;
     const m = { x: r1(q.x), y: r1(q.y), z: r1(q.z || 0), a: Math.round(q.a * 100) / 100, k };
-    if (v) m.v = { t: v.type, c: v.color, d: v.color2, ...(v.isBus ? { l: String(v.line), r: String(v.ramal || ''), i: v.dir } : {}) };
+    if (v) m.v = { t: v.type, c: v.color, d: v.color2, ...(v.isBus ? { l: String(v.line), r: String(v.ramal || ''), i: v.dir } : {}), ...(v.k !== undefined ? { k: v.k } : {}) };
+    if (window.DUELO && DUELO.on) m.w = P.weapon;
     const s = JSON.stringify(m), t = performance.now(); if (s === ultimo && t - tUltimo < QUIETO) return;
     ultimo = s; tUltimo = t; mandar({ t: 'e', s: Math.round(t), ...m });
   }
@@ -106,11 +109,11 @@
         x += (B.x - A.x) * k; y += (B.y - A.y) * k; z = Math.max(0, z + (B.z - A.z) * k); a += giro(B.a - A.a) * k; if (ts >= B.s) E = B;
       }
     }
-    o.e = E; const c = E.v ? vestirAuto(o, E.v) : o.ped, sal = o.c !== c || Math.hypot(x - o.x, y - o.y) > 200; o.c = c;
+    o.e = E; const c = E.v ? E.v.k !== undefined && window.DUELO && DUELO.auto(o, E.v.k) || vestirAuto(o, E.v) : o.ped, sal = o.c !== c || Math.hypot(x - o.x, y - o.y) > 200; o.c = c;
     const vx = sal || !dt ? 0 : (x - o.x) / dt, vy = sal || !dt ? 0 : (y - o.y) / dt, s = Math.min(1, dt * 12);
     c.vx = sal ? 0 : c.vx + (vx - c.vx) * s; c.vy = sal ? 0 : c.vy + (vy - c.vy) * s; o.x = c.x = x; o.y = c.y = y; o.z = c.z = z; c.a = a;
-    if (E.v) { c.vf = c.vx * Math.cos(a) + c.vy * Math.sin(a); c.brake = !!(E.k & FRENO); c.wreck = !!(E.k & MUERTO); if (c.agua) c.palada = ((c.palada || 0) + dt * Math.min(1, Math.abs(c.vf) / 60)) % 1; }
-    else { const v = Math.hypot(vx, vy); if (v > 4) c.anim += v * dt * 0.22; c.dead = !!(E.k & MUERTO); if (E.k & PARACAIDAS) { c.para = c.para || { ab: 0 }; c.para.ab += dt; } else c.para = null; }
+    if (E.v) { c.vf = c.vx * Math.cos(a) + c.vy * Math.sin(a); c.brake = !!(E.k & FRENO); if (c.k === undefined) c.wreck = !!(E.k & MUERTO); if (c.agua) c.palada = ((c.palada || 0) + dt * Math.min(1, Math.abs(c.vf) / 60)) % 1; }
+    else { const v = Math.hypot(vx, vy); if (v > 4) c.anim += v * dt * 0.22; c.dead = !!(E.k & MUERTO); if (E.w !== undefined) c.weapon = E.w; if (E.k & PARACAIDAS) { c.para = c.para || { ab: 0 }; c.para.ab += dt; } else c.para = null; }
   }
   function carteles() {
     const r = window.__game.R3, ver = r && V3 && !C.modal && !C.paused && !C.mapaAbierto; capa.style.display = ver ? '' : 'none'; if (!ver) return;
@@ -124,8 +127,8 @@
   function cuadro(t) { // la llama render3d.js antes de dibujar
     if (!otros.size) return null;
     const dt = Math.min(0.1, Math.max(0, (t - antes) / 1000)); antes = t; DIB.autos.length = DIB.gente.length = 0;
-    for (const o of otros.values()) { mover(o, t, dt); if (o.listo) (o.c === o.ped ? DIB.gente : DIB.autos).push(o.c); }
-    if (separar && C.state === 'play') correrse();
+    for (const o of otros.values()) { mover(o, t, dt); if (o.listo && !(o.c.remoto && DUELO.on)) (o.c === o.ped ? DIB.gente : DIB.autos).push(o.c); }
+    if (separar && C.state === 'play' && !(window.DUELO && DUELO.on)) correrse();
     return DIB;
   }
 
@@ -157,14 +160,14 @@
     const V = ['Volver', '', volver], yoSoy = ['Mi nombre', limpio(miNombre(), 16), () => { pedirNombre(); dibujar(); }];
     if (!sala) return ['Jugar con amigos', [['Crear una sala', 'hasta 8 personas', () => { if (!nombre && !pedirNombre()) return; entrar(azar(6)); dibujar(); }],
       ['Entrar con un código', '', () => { const t = prompt('Código de la sala:'); if (t === null) return; const c = t.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (CODIGO.test(c)) { entrar(c); cerrar(); } else { cerrar(); C.showMsg('ESE CÓDIGO NO ES VÁLIDO', 2); } }], yoSoy, V],
-      (fallo ? '<p><b>No se pudo conectar.</b> Puede ser la red, sobre todo la de un trabajo o una escuela. Probá con los datos del celular.</p>' : '') + '<p>Paseen juntos por la ciudad: se ven caminar y manejar, con el nombre arriba.</p><p>El tránsito, la policía y las misiones son de cada uno.</p>'];
-    return ['Sala ' + sala, [['Invitar', 'pasar el link', () => { cerrar(); compartir(); }], ...[...otros.values()].map(o => ['Ir con ' + o.n, 'aparecer al lado', () => { cerrar(); irCon(o); }]), yoSoy, ['Salir de la sala', '', () => { salir(); dibujar(); }], V],
+      (fallo ? '<p><b>No se pudo conectar.</b> Puede ser la red, sobre todo la de un trabajo o una escuela. Probá con los datos del celular.</p>' : '') + '<p>Paseen juntos por la ciudad: se ven caminar y manejar, con el nombre arriba.</p><p>El tránsito, la policía y las misiones son de cada uno.</p><p>Con dos o más en la sala se puede armar un <b>duelo</b>: todos contra todos, con armas, en la zona de la plaza.</p>'];
+    return ['Sala ' + sala, [...(window.DUELO && estado === 'adentro' ? DUELO.menu(cerrar) : []), ['Invitar', 'pasar el link', () => { cerrar(); compartir(); }], ...(window.DUELO && DUELO.on ? [] : [...otros.values()]).map(o => ['Ir con ' + o.n, 'aparecer al lado', () => { cerrar(); irCon(o); }]), yoSoy, ['Salir de la sala', '', () => { salir(); dibujar(); }], V],
       estado === 'adentro' ? '<p>' + (otros.size ? 'Son <b>' + (otros.size + 1) + '</b> de ' + max + '.' : 'Todavía no entró nadie más.') + '</p><p>Para entrar desde otro aparato: abrir el link de Invitar, o tocar Jugar con amigos → Entrar con un código y escribir <b>' + sala + '</b>.</p>' : '<p>' + (estado === 'conectando' ? 'Conectando…' : 'Se cortó. Probando de nuevo…') + '</p>'];
   }
 
   const api = window.ONLINE = {
     get disponible() { return !!HOST; }, get sala() { return sala; }, get estado() { return estado; }, get id() { return yo; }, get link() { return sala ? link() : ''; },
-    entrar, salir, cuadro, pagina, irCon, otros, alCambiar: null,
+    entrar, salir, cuadro, pagina, irCon, otros, mandar, cambio, alCambiar: null,
     lista: () => { const l = []; for (const o of otros.values()) if (o.listo) l.push(o); return l; },
   };
   function boot() {

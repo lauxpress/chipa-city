@@ -67,10 +67,10 @@
     }, 60);
     document.addEventListener('visibilitychange', () => { if (document.hidden && au) { vol = 0; au.pause(); } });
 
-    C.hooks.keydown.push(e => {
+    C.hooks.keydown.push(Object.assign(e => {
       if (e.code !== 'KeyR' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !C.player.car) return false;
       siguiente(); anunciar(); return true;
-    });
+    }, { enDuelo: true }));
     C.radio = {
       TEMAS, siguiente, get audio() { return au; },
       get nombre() { return O.on ? TEMAS[O.tema][1] : 'apagada'; }, get volumen() { return O.vol; },

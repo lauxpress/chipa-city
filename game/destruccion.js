@@ -378,7 +378,7 @@
   function boot() {
     C = window.Chipa; X = C.motor; if (!objetos.length) return;
     for (const o of objetos) { for (const [x, y, r] of o.d.chocaFijo || []) X.solidDisco(o.x + x, o.y - y, r); ocupar(o); }
-    C.hooks.update.push(paso);
+    paso.enDuelo = true; C.hooks.update.push(paso);
   }
   window.DESTRUCCION = { build3d, dibujar, onda, bala, romper, techo, objetos, get cuerpos() { return cuerpos; }, get mundo() { return W; } };
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot, { once: true });

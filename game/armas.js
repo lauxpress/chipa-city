@@ -38,7 +38,7 @@
 
   // ---------------------------------------------------------------- explosión con daño
   function boom(x, y, z, o) {
-    const { r, dano, mio, dx = 0, dy = 0 } = o, P = C.player;
+    const { r, dano, mio, dx = 0, dy = 0 } = o, P = C.player, DU = window.DUELO && window.DUELO.on ? window.DUELO : null, por = DU ? o.por || DU.estalle(x, y, z, r, dano, o.arma) : null; // en un duelo, los demás también la calculan
     estallido(x, y, z, r); if (z < 16) X.scorch(x, y); X.temblor(clamp(r / 90, 0.2, 0.55)); X.sfxAt(x, y, v => { C.sfx.burst(1.1, 0.8 * v, 420); C.sfx.burst(0.25, 0.5 * v, 1800); });
     if (D()) D().onda(x, y, z, r, dano, dx, dy, mio);
     const H = C.poli && C.poli.heli; if (H && C.poli.danarHeli && Math.hypot(H.x - x, H.y - y) < r + 14 && Math.abs(H.z - z) < r + 10) C.poli.danarHeli(dano);
@@ -47,11 +47,11 @@
     for (const p of C.peds) if (!p.dead && !p.mission && Math.hypot(p.x - x, p.y - y) < r * 0.8 && Math.abs((p.z || 0) - z) < r) C.killPed(p, mio);
     for (const c of C.cars.slice()) {
       const d = Math.max(0, Math.hypot(c.x - x, c.y - y) - c.w / 2); if (d > r || Math.abs((c.z || 0) - z) > r) continue;
-      if (mio) c.culpa = X.simT; if (c.mode === 'ai') X.toPhys(c); autos = true;
+      if (mio) c.culpa = X.simT; if (DU) c.deQuien = por; if (c.mode === 'ai') X.toPhys(c); autos = true;
       const l = Math.hypot(c.x - x, c.y - y) || 1, k = (1 - d / r) * (c.l > 40 ? 30 : 130); c.vx += (c.x - x) / l * k; c.vy += (c.y - y) / l * k; c.spin = (c.spin || 0) + rnd(-4, 4) * (1 - d / r);
       C.damageCar(c, dano * (1 - 0.7 * d / r)); if (o.directo && d < r * 0.3 && c.burn > 0 && c !== P.car && !c.wreck) C.explode(c);
     }
-    if (!P.car && !P.bus && !P.dead) { const d = Math.hypot(P.x - x, P.y - y); if (d < r && Math.abs((P.z || 0) - z) < r) X.herir(clamp(90 * (1 - d / r), 5, 85)); }
+    if (!P.car && !P.bus && !P.dead) { const d = Math.hypot(P.x - x, P.y - y); if (d < r && Math.abs((P.z || 0) - z) < r) X.herir(DU ? DU.onda(r, dano, d) : clamp(90 * (1 - d / r), 5, 85), por); }
     X.polesNear(x, y, r * 0.7, p => { X.voltear(p, Math.atan2(p.y - y, p.x - x)); });
     if (mio && !autos) C.crime(0.8, 'explosion'); // si agarró autos, ya lo cuenta cada auto que explota
     for (const p of C.peds) if (!p.dead && !p.cop && !p.mission && Math.hypot(p.x - x, p.y - y) < 280) { p.state = 'flee'; p.flee = rnd(3, 6); p.fx = x; p.fy = y; p.t = 0; }
@@ -65,21 +65,24 @@
     const H = C.poli && C.poli.heli; if (H) prueba(H, 420, 0.4);
     return best;
   }
-  function tirar(tipo, x, y, a, b) {
-    const P = C.player, ux = Math.cos(a), uy = Math.sin(a), z = (P.z || 0) + 8;
+  function tirar(tipo, x, y, a, b, de) { // de: el otro jugador que lo tiró, si no fui yo
+    const P = de || C.player, ux = Math.cos(a), uy = Math.sin(a), z = (P.z || 0) + 8;
     if (tipo === 'llama') return llama(a); if (tipo === 'filo') return filo(a);
-    if (tipo === 'misil') {
-      tiros.push({ tipo, x, y, z, a, inc: 0, vel: 130, vida: 3.2, blanco: b || null, humo: 0 });
+    const lance = q => { if (!de && window.DUELO && window.DUELO.on) window.DUELO.lance(tipo, x, y, a, q && q.x, q && q.y); };
+    if (tipo === 'misil') { lance(b);
+      tiros.push({ de, tipo, x, y, z, a, inc: 0, vel: 130, vida: 3.2, blanco: b || null, humo: 0 });
       for (let i = 0; i < 7; i++) p3('humo', x - ux * 14, y - uy * 14, z, -ux * rnd(20, 70), -uy * rnd(20, 70), rnd(-3, 9), rnd(0.4, 0.9), rnd(2, 4), '#d8d4cc');
     } else { // en arco: cae cerca del blanco, o del auto que haya adelante, o a unos 25 metros
       if (!b) for (const c of C.cars) { const d = dist(c, P); if (!c.wreck && d > 24 && d < 200 && (!b || d < dist(b, P)) && Math.abs(angDif(Math.atan2(c.y - P.y, c.x - P.x), a)) < 0.12 + 9 / d) b = c; }
-      const cae = tipo === 'cuarenta', d = b ? clamp(dist(b, P), 30, cae ? 230 : tipo === 'dinamita' ? 130 : 190) : cae ? 190 : tipo === 'dinamita' ? 80 : 125, t = cae ? 0.22 + d / 420 : 0.45 + d / 260, g = 150;
+      const cae = tipo === 'cuarenta', d = b ? clamp(dist(b, P), 30, cae ? 230 : tipo === 'dinamita' ? 130 : 190) : cae ? 190 : tipo === 'dinamita' ? 80 : 125, t = cae ? 0.22 + d / 420 : 0.45 + d / 260, g = 150; lance({ x: P.x + ux * d, y: P.y + uy * d });
       if (cae) for (let i = 0; i < 5; i++) p3('humo', x + ux * 8, y + uy * 8, z, ux * rnd(10, 50), uy * rnd(10, 50), rnd(0, 9), rnd(0.3, 0.7), rnd(1.4, 2.8), '#c8c4bc');
-      tiros.push({ tipo, x, y, z, vx: ux * d / t, vy: uy * d / t, vz: g * t / 2 - 8 / t, g, vida: tipo === 'granada' ? t + 0.75 : tipo === 'dinamita' ? 2.6 : 4, giro: 0 });
+      tiros.push({ de, tipo, x, y, z, vx: ux * d / t, vy: uy * d / t, vz: g * t / 2 - 8 / t, g, vida: tipo === 'granada' ? t + 0.75 : tipo === 'dinamita' ? 2.6 : 4, giro: 0 });
     }
   }
   const techo = (x, y) => D() ? D().techo(x, y) : C.solidPx(x, y) ? 20 : 0;
   function autoEn(x, y, z) { for (const c of C.cars) { if (c === C.player.car || Math.abs(c.x - x) > 60 || Math.abs(c.y - y) > 60 || z > (c.z || 0) + (c.l > 28 ? 14 : 9) || z < (c.z || 0) - 2) continue; const u = Math.cos(c.a), v = Math.sin(c.a), dx = x - c.x, dy = y - c.y; if (Math.abs(dx * u + dy * v) < c.l / 2 + 1 && Math.abs(-dx * v + dy * u) < c.w / 2 + 1) return c; } return null; }
+  // lo que tiró otro jugador (m.de) acá solo se ve volar: la explosión la avisa quien lo tiró
+  const fin = (m, x, y, z, o) => { if (!m.de) boom(x, y, z, Object.assign(o, { arma: m.tipo })); };
   function misil(m, dt) {
     m.vel = Math.min(430, m.vel + 620 * dt); const B = m.blanco && !m.blanco.roto && !m.blanco.wreck && !m.blanco.dead ? m.blanco : null;
     if (B) { // sube primero, para pasar por arriba de las casas, y después busca el blanco
@@ -91,12 +94,12 @@
     for (let i = 0; i < n; i++) {
       m.x += ux * s; m.y += uy * s; m.z += uz * s;
       const obj = D() && D().objetos.find(o => !o.roto && Math.hypot(o.x - m.x, o.y - m.y) < o.r + 1 && m.z < o.alto && (m.z > o.mira - 14 || o === B)), c = autoEn(m.x, m.y, m.z), H = C.poli && C.poli.heli;
-      if (obj || c || m.z < 0.6 || !alto && techo(m.x, m.y) > m.z || H && Math.hypot(H.x - m.x, H.y - m.y) < 12 && Math.abs(H.z - m.z) < 10 || C.peds.some(p => !p.dead && !p.mission && Math.abs(p.x - m.x) < 4 && Math.abs(p.y - m.y) < 4 && Math.abs((p.z || 0) + 6 - m.z) < 7)) {
-        m.vida = 0; boom(m.x, m.y, Math.max(1, m.z), { r: 52, dano: 175, mio: true, dx: ux, dy: uy, directo: true }); return;
+      if (obj || c || m.z < 0.6 || !alto && techo(m.x, m.y) > m.z || H && Math.hypot(H.x - m.x, H.y - m.y) < 12 && Math.abs(H.z - m.z) < 10 || C.peds.some(p => !p.dead && !p.mission && p !== m.de && Math.abs(p.x - m.x) < 4 && Math.abs(p.y - m.y) < 4 && Math.abs((p.z || 0) + 6 - m.z) < 7)) {
+        m.vida = 0; fin(m, m.x, m.y, Math.max(1, m.z), { r: 52, dano: 175, mio: true, dx: ux, dy: uy, directo: true }); return;
       }
     }
     m.humo -= dt; if (m.humo <= 0) { m.humo = 0.016; p3('humo', m.x - ux * 6, m.y - uy * 6, m.z - uz * 6, rnd(-5, 5), rnd(-5, 5), rnd(-3, 5), rnd(0.5, 1), rnd(1.3, 2.6), '#e4e0da'); p3('fuego', m.x - ux * 5, m.y - uy * 5, m.z - uz * 5, -ux * 40, -uy * 40, 0, 0.14, 2.4); if (!scene) X.parts.push({ x: m.x, y: m.y, vx: 0, vy: 0, life: 0.5, max: 0.5, kind: 'fire', size: 2 }); }
-    if (m.vida - dt <= 0) { m.vida = 0; boom(m.x, m.y, m.z, { r: 52, dano: 175, mio: true, dx: ux, dy: uy }); }
+    if (m.vida - dt <= 0) { m.vida = 0; fin(m, m.x, m.y, m.z, { r: 52, dano: 175, mio: true, dx: ux, dy: uy }); }
   }
   function lanzada(m, dt) {
     const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt; m.vz -= m.g * dt; m.z += m.vz * dt; m.giro += dt * 9; let toca = false;
@@ -107,10 +110,10 @@
     if (m.tipo === 'molotov') { if (Math.random() < 0.7) p3('fuego', m.x, m.y, m.z + 2, rnd(-6, 6), rnd(-6, 6), 12, 0.25, 1.5); if (toca || autoEn(m.x, m.y, m.z)) { m.vida = 0; prender(m.x, m.y, piso - 1); } }
     else if (m.tipo === 'cuarenta') { // revienta donde pega
       if (Math.random() < 0.6) p3('humo', m.x, m.y, m.z, 0, 0, 2, 0.4, 1.2, '#d8d4cc');
-      if (toca || autoEn(m.x, m.y, m.z) || m.z < 14 + (C.player.z || 0) && C.peds.some(p => !p.dead && !p.mission && Math.hypot(p.x - m.x, p.y - m.y) < 5)) { m.vida = 0; boom(m.x, m.y, m.z + 1, { r: 38, dano: 95, mio: true, dx: m.vx, dy: m.vy }); }
+      if (toca || autoEn(m.x, m.y, m.z) || m.z < 14 + (C.player.z || 0) && C.peds.some(p => !p.dead && !p.mission && p !== m.de && Math.hypot(p.x - m.x, p.y - m.y) < 5)) { m.vida = 0; fin(m, m.x, m.y, m.z + 1, { r: 38, dano: 95, mio: true, dx: m.vx, dy: m.vy }); }
     } else if (m.tipo === 'dinamita') { // la mecha: 2,6 segundos para correrse
-      if (Math.random() < 0.8) p3('chispa', m.x, m.y, m.z + 3, rnd(-22, 22), rnd(-22, 22), rnd(15, 45), 0.25, 0.5); if (m.vida - dt <= 0) { m.vida = 0; boom(m.x, m.y, m.z + 1, { r: 82, dano: 230, mio: true }); }
-    } else if (m.vida - dt <= 0) { m.vida = 0; boom(m.x, m.y, m.z + 1, { r: 44, dano: 80, mio: true }); }
+      if (Math.random() < 0.8) p3('chispa', m.x, m.y, m.z + 3, rnd(-22, 22), rnd(-22, 22), rnd(15, 45), 0.25, 0.5); if (m.vida - dt <= 0) { m.vida = 0; fin(m, m.x, m.y, m.z + 1, { r: 82, dano: 230, mio: true }); }
+    } else if (m.vida - dt <= 0) { m.vida = 0; fin(m, m.x, m.y, m.z + 1, { r: 44, dano: 80, mio: true }); }
   }
   // ---------------------------------------------------------------- fogonazo y vaina de las armas de bala
   const caño = w => { const P = C.player, [l, h] = window.ARSENAL.boca(w.id), u = Math.cos(P.a), v = Math.sin(P.a), d = 4 + l; return [P.x + u * d - v * 3.05, P.y + v * d + u * 3.05, (P.z || 0) + 7.4 + h + (w.id === 'minigun' ? -1.6 : 0), u, v]; };
@@ -211,8 +214,8 @@
     for (const f of fuegos) { const k = Math.min(1, f.t / 2) * (0.85 + Math.random() * 0.25); XF.addLight(f.x, f.y, f.z, f.chico ? 60 : 110, 2.2 * k, 1.1 * k, 0.35 * k, 0, 1, 0, 1, 12); }
   }
   // el arma en la mano: la palma está en (4, 3.05, 7.4), con x hacia adelante. Los modelos están en arsenal.js
-  function mano(part, c, barra) {
-    const P = C && C.player; if (!P) return false; const w = C.WEAPONS[P.weapon];
+  function mano(part, c, barra, quien) { // quien: el jugador, u otro de la sala en un duelo
+    const P = C && (quien || C.player); if (!P) return false; const w = C.WEAPONS[P.weapon];
     if (w.id === 'machete') { // el tajo: de atrás a la derecha hacia adelante a la izquierda
       const k = P.cool > 0 && P.cool > w.rate - 0.24 ? 1 - (P.cool - w.rate + 0.24) / 0.24 : 1, golpe = k < 1, a = golpe ? 1.5 - k * 2.7 : 0.15, z = golpe ? 0.1 : 0.9, u = Math.cos(a), v = Math.sin(a), q = (r0, r1, g, h, col) => barra(4 + u * r0, 3.05 + v * r0, 7.4 + z * r0, 4 + u * r1, 3.05 + v * r1, 7.4 + z * r1, g, h, c(col));
       q(-0.9, 0.9, 0.7, 0.7, '#7a4a28'); q(0.9, 1.3, 0.9, 1, '#1b1c20'); q(1.3, 7.6, 0.25, 1.1, '#c6ccd2'); if (golpe) for (let i = 1; i < 5; i++) { const b = a + i * 0.16; barra(4 + Math.cos(b) * 5, 3.05 + Math.sin(b) * 5, 7.8, 4 + Math.cos(b) * 8, 3.05 + Math.sin(b) * 8, 7.9, 0.2, 0.2, c('#ffffff')); }
@@ -259,7 +262,7 @@
     }
   }
   function boot() {
-    C = window.Chipa; X = C.motor; C.hooks.update.push(paso);
+    C = window.Chipa; X = C.motor; paso.enDuelo = true; C.hooks.update.push(paso);
     const V = window.VEHICULOS; if (V) (V.escena = V.escena || []).push(cajas);
     for (let i = X.pickups.length - 1; i >= 0; i--) if (C.solidPx(X.pickups[i].x, X.pickups[i].y)) X.pickups.splice(i, 1); // las que quedaron adentro de algo
     esconder();

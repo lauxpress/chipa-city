@@ -32,6 +32,7 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 - `game/kit3d.js` — herramientas para modelar a mano (`KIT3D(A)`: caños, cajas, barandas, cascos de barco, láminas pintadas con luces de noche).
 - `game/avion.js` — aviones (`C.cars` con `c.fly`): física, paracaídas, vuelo de bautismo. `game/corsos.js` — público, comparsas, batucada y baile (`player.baile`).
 - `game/online.js` — salas para pasear juntos (`window.ONLINE`). Los demás jugadores no están en `C.cars` ni en `C.peds`: los da `ONLINE.cuadro()` a render3d.js. Para mandar algo nuevo hay que sumarlo también en `estado()` de `servidor/salas.js`, que descarta lo que no conoce.
+- `game/duelo.js` — el duelo (`window.DUELO`). Mientras `DUELO.on`: los autos, la gente, las cajas, la plata y las armas propias se guardan aparte y vuelven al terminar; de `C.hooks.update` y `C.hooks.keydown` corren solo las funciones con `enDuelo = true`; los demás jugadores a pie están en `C.peds` con `p.remoto`, y los autos compartidos en `C.cars` con `c.k` (número) y `c.remoto` (quién lo maneja). Los tiros los cuenta quien tira; explosiones, atropellos y zona, quien los recibe; vida, puntos y reloj, el servidor.
 - `game/landmarks.js` — fichas de edificios emblemáticos (por nombre de OSM o puestos a mano en build_map.py).
 - `game/index.html` — canvases `#screen` (2D) y `#screen3d` (WebGL), HUD en DOM, título.
 - Para probar: `python -m http.server 8765 --directory game` → http://localhost:8765 (ya suele estar corriendo).

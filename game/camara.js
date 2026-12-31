@@ -51,9 +51,9 @@
     addEventListener('resize', () => { visto = false; });
 
     // ---------------------------------------------------------------- teclas y cuadro
-    C.hooks.keydown.push(e => { if (e.code !== 'KeyV') return false; volver(); return true; });
+    C.hooks.keydown.push(Object.assign(e => { if (e.code !== 'KeyV') return false; volver(); return true; }, { enDuelo: true }));
     let aviso = 9;
-    C.hooks.update.push(dt => {
+    C.hooks.update.push(Object.assign(dt => {
       const t = (C.isDown('KeyC') ? 1 : 0) - (C.isDown('KeyX') ? 1 : 0);
       if (t) { giro += t * 1.9 * dt; uso(); }
       // desde un avión ya se ve muchísimo: menos inclinación, para no dibujar media ciudad
@@ -63,7 +63,7 @@
       if (giro === 0 && Math.abs(cam.giro) < 1e-4) cam.giro = 0;
       brujula();
       if (!usada && aviso > 0 && (aviso -= dt) <= 0 && !(C.missions && C.missions.active)) C.showMsg('ARRASTRÁ PARA GIRAR LA CÁMARA', 3);
-    });
+    }, { enDuelo: true }));
     C.camara = { volver, girar(g, t) { giro += g; tilt = clamp(tilt + t, MIN, MAX); uso(); }, poner(g, t) { giro = g; if (t !== undefined) tilt = clamp(t, MIN, MAX); }, get girando() { return pid !== null; } };
   }
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot);
