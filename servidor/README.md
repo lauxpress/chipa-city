@@ -1,7 +1,7 @@
 # Servidor de salas (pasear juntos)
 
-`salas.js` conecta a los jugadores de una misma sala, hasta 8. No simula ni guarda nada: recibe dónde está cada uno y se lo
-pasa a los demás. Corre en Cloudflare (Workers y Durable Objects); la configuración está en `wrangler.jsonc`, en la raíz.
+`salas.js` conecta a los jugadores de una misma sala, hasta 8. No simula la ciudad ni guarda nada en disco: recibe dónde está
+cada uno y se lo pasa a los demás. En el duelo, además, lleva la vida, los puntos y el reloj, en memoria. Corre en Cloudflare (Workers y Durable Objects); la configuración está en `wrangler.jsonc`, en la raíz.
 
 El mismo Worker también publica la carpeta `game/`, así que su dirección `chipa-city.CUENTA.workers.dev` es una copia del juego
 con el modo online. El sitio de GitHub Pages no cambia: allá la opción no aparece mientras `PUBLICO`, en `game/online.js`, esté
