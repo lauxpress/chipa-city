@@ -298,7 +298,7 @@ El viaje se puede manejar entero o acortar. Las misiones secundarias van en `gam
 zonas de Corrientes (Parque Mitre, Costanera Sur, Camba Cuá, Huracán, el cementerio y el IOSCor). Nadie dice el título: hay que
 escuchar y elegir cuál darle.
 
-**Flecha guía.** En todas las misiones, una flecha sobre el jugador indica por dónde doblar y unas marcas en el asfalto muestran el camino;
+**Flecha guía.** En todas las misiones, una flecha grande arriba, en el cartel de la misión, indica por dónde doblar y unas marcas en el asfalto muestran el camino;
 cerca del objetivo se pone verde. Se apaga en el menú (ESC), *Opciones* → *Flecha guía*.
 
 ### Plazas y sitios históricos

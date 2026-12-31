@@ -27,7 +27,7 @@ Documento de trabajo del equipo. Lo mantiene el orquestador; cada agente lee est
 - `game/quinta_limones.js` — Quinta Los Limones, en Santa Ana. `QUINTA_LIMONES` da la `entrada`, los `arboles` y el puesto de la `gansa`; los troncos no frenan.
 - `game/otto.js` — puesto de Otto, el librero, en la Junín frente a la Plaza Vera. Usa el marco de la cuadra (`PLAZAS.junin`, de `centro.js`). `OTTO` da `espera`, `puesto` y `moto`.
 - `game/libros.js` — paso `libros` de las misiones: lectores que dicen qué buscan sin nombrar el libro.
-- `game/flecha.js` — la flecha guía: flota sobre el jugador y sigue `Chipa.gps` en cualquier misión que ponga `run.target`; `Chipa.flecha.rumbo` es el ángulo. Se apaga en Opciones.
+- `game/flecha.js` — la flecha guía (se ve grande en el cartel de misión, arriba; las marcas van en el asfalto): sigue `Chipa.gps` en cualquier misión que ponga `run.target`; `Chipa.flecha.rumbo` es el ángulo. Se apaga en Opciones.
 - `game/missions_sec.js` — misiones secundarias (`MISSIONS_SEC`): mismo formato que las de historia, pero no suman a las 20 y llevan su propia línea en el álbum.
 - `game/kit3d.js` — herramientas para modelar a mano (`KIT3D(A)`: caños, cajas, barandas, cascos de barco, láminas pintadas con luces de noche).
 - `game/avion.js` — aviones (`C.cars` con `c.fly`): física, paracaídas, vuelo de bautismo. `game/corsos.js` — público, comparsas, batucada y baile (`player.baile`).
