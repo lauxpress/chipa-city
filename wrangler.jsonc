@@ -7,5 +7,7 @@
   "workers_dev": true,
   "assets": { "directory": "./game", "binding": "JUEGO", "run_worker_first": ["/sala/*"] },
   "durable_objects": { "bindings": [{ "name": "SALAS", "class_name": "Sala" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala"] }],
+  // vistas previas de las ramas (npx wrangler preview): no heredan los bindings de arriba
+  "previews": { "durable_objects": { "bindings": [{ "name": "SALAS", "class_name": "Sala" }] } }
 }
