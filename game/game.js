@@ -2757,6 +2757,8 @@ function updatePlayer(dt) {
   player.a += clamp(angDiff(wantA, player.a), -14 * dt, 14 * dt);
   const fx = mxv, fy = myv;
   const r = 3, free = (x, y) => enAlto(player) || !solidPx(x - r, y - r) && !solidPx(x + r, y - r) && !solidPx(x - r, y + r) && !solidPx(x + r, y + r);
+  // si quedó metido en algo sólido no podría moverse nunca: sale al lugar libre más cercano
+  if (!free(player.x, player.y)) zafar: for (let d = 3; d <= 60; d += 3) for (let k = 0; k < 16; k++) { const x = player.x + Math.cos(k * Math.PI / 8) * d, y = player.y + Math.sin(k * Math.PI / 8) * d; if (free(x, y)) { player.x = x; player.y = y; break zafar; } }
   const mx = player.x + fx * spd * dt, my = player.y + fy * spd * dt;
   treesNear(player.x, player.y, 12, t => { const dx = player.x - t[0], dy = player.y - t[1], d = Math.hypot(dx, dy), q = arbolDuro(t) ? 4.6 : 2.6;
     if (d >= q || d < 0.01) return;

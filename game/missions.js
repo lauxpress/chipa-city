@@ -624,6 +624,8 @@ function boot() {
   let failT = 0;
 
   // from: índice de paso para reintentar desde una escena larga (con las flags que había en ese momento)
+  // hay lugar para el cuerpo del jugador (r = 3, como en updatePlayer) en todo el tramo, no solo en la punta: si no, quedaba adentro de una mesa
+  const pasoLibre = (ax, ay, bx, by) => { for (let i = 1; i <= 8; i++) { const x = ax + (bx - ax) * i / 8, y = ay + (by - ay) * i / 8; for (const a of [-3, 3]) for (const b of [-3, 3]) if (C.solidPx(x + a, y + b)) return false; } return true; };
   function startMission(m, retry = false, from = null) {
     if (active) return;
     hideFail();
@@ -636,7 +638,7 @@ function boot() {
     active = run;
     giverMarkers(false);
     { const P = C.player, g = !from && !P.car && (g => g && d2(g.x, g.y, P.x, P.y) < 10 * 10)(givers.get(m.id)); // que no queden uno arriba del otro en la charla
-      if (g) for (let k = 0; k < 8; k++) { const a = Math.PI / 2 + k * Math.PI / 4, x = P.x + Math.cos(a) * 16, y = P.y + Math.sin(a) * 16; if (!C.solidPx(x, y)) { P.x = x; P.y = y; break; } } }
+      if (g) for (let k = 0; k < 8; k++) { const a = Math.PI / 2 + k * Math.PI / 4, x = P.x + Math.cos(a) * 16, y = P.y + Math.sin(a) * 16; if (pasoLibre(P.x, P.y, x, y)) { P.x = x; P.y = y; break; } } }
     if (from && from.pos) restoreCheckpoint(run, from);
     banner(`<small>${retry ? 'REINTENTO' : 'MISIÓN'}</small><br>${esc(m.title)}`, 2.6);
     C.sfx.blip(440, 0.12, 0.12); setTimeout(() => C.sfx.blip(660, 0.18, 0.12), 130);

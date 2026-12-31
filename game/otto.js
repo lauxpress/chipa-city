@@ -9,7 +9,7 @@
   const caja = (s0, s1, o0, o1) => [[s0, o0], [s1, o0], [s1, o1], [s0, o1], [s0, o0]].map(p => q(...p));
   window.OTTO = { espera: px(0.85, 0.25), puesto: px(0, 1.2), moto: Object.assign(px(2.9, -0.7), { a: c.ang }) }; // la motito queda en la peatonal, al lado del puesto: en la calle uno se subía al auto que pasaba
 
-  L.walls.push(caja(-1.6, 1.6, 0.9, 1.5), caja(-2.5, -2, 0.3, 1.6)); L.round.push([...q(-1, 1.2), 0.6], [...q(0, 1.2), 0.6], [...q(1, 1.2), 0.6], [...q(-2.2, 1), 0.6]);
+  L.walls.push(caja(-1.6, 1.6, 0.9, 1.5), [q(-1.6, 1.2), q(1.6, 1.2)], caja(-2.5, -2, 0.3, 1.6)); L.round.push([...q(-1, 1.2), 0.6], [...q(0, 1.2), 0.6], [...q(1, 1.2), 0.6], [...q(-2.2, 1), 0.6]);
   L.lights.push([...q(0, 0.8), 60, 1.5, 1.25, 0.8]);
 
   const azar = (i, j = 0) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
