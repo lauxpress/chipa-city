@@ -531,6 +531,14 @@ window.createRender3D = function (G) {
         return;
       }
       if (spec.style === 'lisa') { R(g, Tr, 0, 0, 48, 2); R(g, '#00000022', 0, 2, 48, 0.5); return; } // pared ciega: el frente va dibujado aparte
+      if (spec.style === 'placas') { // placas lisas con junta, sin ventanas (shopping, súper, Centro de Convenciones)
+        R(g, Tr, 0, 0, 48, 1.4); for (let x = 0; x < 48; x += 16) { R(g, x % 32 ? '#0000000c' : '#ffffff10', x, 1.4, 16, 23); R(g, '#00000026', x, 0, 0.35, 24); } for (const y of [8, 16]) R(g, '#00000022', 0, y, 48, 0.35);
+        return;
+      }
+      if (spec.style === 'acanalada') { // chapa acanalada oscura
+        for (let x = 0; x < 48; x += 2) R(g, '#00000030', x, 0, 0.8, 24); for (let x = 0; x < 48; x += 24) R(g, '#00000050', x, 0, 1, 24); R(g, Tr, 0, 0, 48, 1.4);
+        return;
+      }
       if (spec.style === 'perforado') { // blanco con ranuras chicas (el CIT de La Unidad)
         const r = lcg(19);
         for (let i = 0; i < 26; i++) pane(g, Math.floor(r() * 46), Math.floor(r() * 21), 1, 3, '#3a3e48');

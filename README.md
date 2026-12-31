@@ -95,6 +95,10 @@ de Gobierno y una oficina con tablero eléctrico. Y hay un partido de fútbol en
 Al Casino de la Costa se entra a pie, con ENTER, por la Costanera o por Pellegrini (también está en los minijuegos del menú). Adentro se
 camina entre las fuentes, las máquinas y las mesas: slots, 21, ruleta, Texas hold'em contra cuatro, punto y banca, dados y rueda de la
 fortuna. Se apuesta con la plata del juego, que no es dinero real. Al que queda sin nada, la caja le da $300 una vez por día de juego.
+El Casino del Centenario, en el shopping, es un teatro de carnaval: en el escenario bailan tres comparsas que se turnan (desde la mesa
+reservada, ENTER para mirar el show y aplaudir), con barra redonda, pecera y máquinas en ronda. Tiene 21, ruleta, hold'em, punto y banca,
+slots y uno propio: la carrera de yacarés. La cortesía de la caja es una sola entre los dos.
+
 Las reglas y los pagos están en `game/scenes/casino_motor.js` y se prueban con `node tools/probar_casino.js`.
 
 ## Armas y destrucción
@@ -289,6 +293,13 @@ sumar un renglón a `PASOS`.
 esquina. En la vereda espera **Limonacho**, que da la misión secundaria "Los limones de Limonacho": ir en la chata hasta su quinta de
 Santa Ana (`game/quinta_limones.js`), sacudir los limoneros sin que Pocha, la gansa, te corra a picotazos, y volver con la carga.
 El viaje se puede manejar entero o acortar. Las misiones secundarias van en `game/missions_sec.js`.
+
+**Otto, el librero.** En la Peatonal Junín, frente a la Plaza Vera, tiene su puesto y da "Los libros de Otto": repartir seis libros en seis
+zonas de Corrientes (Parque Mitre, Costanera Sur, Camba Cuá, Huracán, el cementerio y el IOSCor). Nadie dice el título: hay que
+escuchar y elegir cuál darle.
+
+**Flecha guía.** En todas las misiones, una flecha sobre el jugador indica por dónde doblar y unas marcas en el asfalto muestran el camino;
+cerca del objetivo se pone verde. Se apaga en el menú (ESC), *Opciones* → *Flecha guía*.
 
 ### Plazas y sitios históricos
 

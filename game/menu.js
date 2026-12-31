@@ -61,6 +61,7 @@
         ...(C.radio ? [['Radio del auto', C.radio.nombre, () => { C.radio.siguiente(); dibujar(); }], ['Volumen de la radio', C.radio.volumen, () => { C.radio.subir(); dibujar(); }]] : []),
         ['Calidad gráfica', O.calidad, () => { O.calidad = { ultra: 'alta', alta: 'media', media: 'baja', baja: 'ultra' }[O.calidad]; saveO(); apply(); dibujar(); }],
         ['Cámara', O.cerca ? 'cerca' : 'normal', () => { O.cerca = !O.cerca; saveO(); dibujar(); }],
+        ['Flecha guía', O.flecha === false ? 'no' : 'sí', () => { O.flecha = O.flecha === false; saveO(); dibujar(); }],
         ['Velocidad del fútbol', O.futbol, () => { O.futbol = { lento: 'tranquilo', tranquilo: 'rápido', rápido: 'lento' }[O.futbol] || 'tranquilo'; C.futbol.ritmo = RITMO[O.futbol]; saveO(); dibujar(); }],
         ['Contar mi visita', window.ChipaContador && ChipaContador.activo ? 'sí' : 'no', () => { if (window.ChipaContador) ChipaContador.activo = !ChipaContador.activo; dibujar(); }], ['Volver', '', () => ir('main')]]],
       part: () => ['Partida', [['Descargar mi partida', '.json', exportar], ['Cargar una partida', '.json', importar], ['Escribir un código', '', codigo], [borrar ? '¿Seguro? Se pierde todo' : 'Empezar de cero', borrar ? 'tocá de nuevo' : '', () => { if (!borrar) { borrar = 1; dibujar(); } else recargar(() => { for (const k of KEYS) localStorage.removeItem(k); }); }], ['Volver', '', () => ir('main')]],

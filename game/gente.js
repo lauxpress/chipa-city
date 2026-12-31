@@ -4,11 +4,12 @@
 // (grupo, vía U.person en scenes.js) y los retratos (foto). Medidas en px del mundo: 12 px de alto, x = adelante, y = costado, z = arriba.
 //
 //   cuerpo  medio · flaco · grande · alto · bajo · nene          figura  'f' marca cintura y cadera
-//   pelo    corto · largo · melena · rodete · colita · trenzas · rulos · rizado · afro · calva · rapado · cresta
+//   pelo    corto · largo · melena · rodete · colita · trenzas · rulos · rizado · revuelto · afro · calva · rapado · cresta
 //   arriba  remera · musculosa · camisa · floreada · campera · traje · delantal · chaleco · guardapolvo · ambo · rayas · poncho · overol · antibalas · nada
 //   abajo   pantalon · short · pollera · vestido · bombacha · malla · boxer        tela2  segundo color de la prenda
 //   gorro   gorra · gorraatras · sombrero · boina · casco · panuelo · vincha · capucha · quepis · plumas        colGorro
 //   extras  mochila · cartera · bolsa · maletin · anteojos · negros · barba · bigote · mate · baston · auriculares · acordeon · camara · caja · panuelito · estetoscopio
+//   aro     color de un arito en una sola oreja        bigote  alto del bigote (0.35 = tupido)
 //   paso    velocidad al caminar (1 = normal)
 (function () {
   'use strict';
@@ -87,13 +88,18 @@
     if (!o.negros && !hay('negros')) for (const s of [1, -1]) { q('c', 1.54, s * 0.75, 1.75, 0.12, 0.85, 0.75, '#ffffff', 1, 0, 0, true); q('c', 1.59, s * 0.68, 1.72, 0.14, 0.48, 0.68, o.ojos || '#1a1a22', 1, 0, 0, true); q('c', 1.6, s * 0.75, 2.32, 0.14, 0.9, 0.22, hair, 0.85, 0, 0, true); }
     q('c', 1.7, 0, 1.25, 0.4, 0.55, 0.6, skin, 0.93); q('c', 1.56, 0, 0.62, 0.1, f ? 0.95 : 1.1, 0.26, f ? (o.labios || '#b8404a') : '#8a4a3a', 1, 0, 0, true);
     if (f && o.aros) for (const s of [1, -1]) q('b', 0.1, s * 1.9, 0.85, 0.45, 0.45, 0.55, o.aros);
+    if (o.aro) q('b', 0.1, 1.85, 0.95, 0.35, 0.3, 0.4, o.aro); // uno solo, de cualquier figura
     if (hay('barba')) { q('c', 0.55, 0, 0.35, 2.3, 3.3, 1.05, hair); q('c', 1.68, 0, 0.62, 0.2, 1.1, 0.26, '#8a4a3a'); }
-    if (hay('bigote')) q('c', 1.68, 0, 0.92, 0.3, 1.5, 0.35, hair);
+    if (hay('bigote')) q('c', 1.68, 0, 0.92, 0.3, 1.5, o.bigote || 0.35, hair);
     if (hay('anteojos') || hay('negros')) { const n = hay('negros'); for (const s of [1, -1]) { q('c', 1.72, s * 0.76, 1.75, 0.12, 1.2, 0.95, '#1a1a22'); q('c', 1.76, s * 0.76, 1.75, 0.12, 0.9, 0.65, n ? '#2a3448' : '#bfe0f0'); q('c', 0.8, s * 1.62, 1.85, 1.9, 0.14, 0.2, '#1a1a22'); } q('c', 1.72, 0, 1.85, 0.12, 0.5, 0.2, '#1a1a22'); }
     // ---- pelo
-    const gor = o.gorro, tapa = gor && gor !== 'vincha' && gor !== 'plumas', pl = tapa && { cresta: 'rapado', rodete: 'corto', afro: 'melena', rizado: 'corto', rulos: f ? 'melena' : 'corto' }[o.pelo] || o.pelo || 'corto';
+    const gor = o.gorro, tapa = gor && gor !== 'vincha' && gor !== 'plumas', pl = tapa && { cresta: 'rapado', rodete: 'corto', afro: 'melena', rizado: 'corto', revuelto: 'corto', rulos: f ? 'melena' : 'corto' }[o.pelo] || o.pelo || 'corto';
     const casquete = (k = 1) => { if (!tapa) { q('c', -0.15, 0, 3.15, 3.35, 3.35, 0.8, hair, k); q('c', 1.45, 0, 2.85, 0.45, 3.15, 0.45, hair, k); } q('c', -1.45, 0, 2.05, 0.6, 3.35, 2.2, hair, k); for (const s of [1, -1]) q('c', -0.55, s * 1.58, 2.45, 1.9, 0.3, 1.2, hair, k); };
     if (pl === 'corto') { casquete(); if (!tapa && o.jopo) q('c', 0.9, 0, 3.65, 1.7, 2.7, 0.75, hair, 1.08); }
+    else if (pl === 'revuelto') { // corto y despeinado: mechones torcidos arriba, flequillo desparejo y patillas
+      casquete(); for (const [x, y, z, sx, sy, sz, k, rx, ry] of [[0.7, -0.9, 3.65, 1.9, 1.3, 0.9, 1.25, 0.25, 0.2], [0.8, 0.45, 3.8, 2, 1.4, 1, 1, -0.2, 0.3], [0.5, 1.4, 3.5, 1.8, 0.9, 0.9, 1.3, -0.45, 0], [-0.8, -0.7, 3.75, 1.7, 1.7, 0.9, 1, 0.2, -0.25], [-0.8, 0.9, 3.7, 1.7, 1.5, 0.9, 1.2, -0.3, -0.2],
+        [1.65, -1, 2.75, 0.4, 0.9, 0.85, 1, 0.3, 0], [1.68, 0.05, 2.9, 0.4, 0.9, 0.7, 1.25, 0.35, 0], [1.65, 1.05, 2.8, 0.4, 0.8, 0.9, 1, -0.3, 0]]) q('c', x, y, z, sx, sy, sz, hair, k, rx, ry);
+      for (const s of [1, -1]) { q('c', -0.3, s * 1.75, 2.6, 2.1, 0.45, 1.3, hair, 1.15, s * -0.12); q('c', -0.9, s * 1.72, 1.6, 1, 0.35, 1.3, hair); } }
     else if (pl === 'largo') { casquete(); q('c', -1.55, 0, 0.7, 0.95, 3.5, 4.4, hair); for (const s of [1, -1]) q('c', -0.65, s * 1.7, 1.1, 1.6, 0.5, 3.6, hair, 0.94); }
     else if (pl === 'melena') { casquete(); q('c', -1.35, 0, 1.35, 1.2, 4, 2.9, hair); for (const s of [1, -1]) q('c', -0.15, s * 1.85, 1.35, 2.5, 0.65, 2.5, hair, 0.95); }
     else if (pl === 'rodete') { casquete(); q('b', -1.1, 0, 3.75, 1.9, 1.9, 1.8, hair, 0.95); }

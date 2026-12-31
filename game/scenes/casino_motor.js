@@ -185,6 +185,12 @@
     const n = 54, l = Array(n).fill(0); for (const [v, k] of [[45, 1], [20, 2], [10, 4], [5, 7], [2, 15], [1, 25]]) for (let i = 0; i < k; i++) { let p = Math.floor((i + 0.5) * n / k + v) % n; while (l[p]) p = (p + 1) % n; l[p] = v; } return l;
   })();
 
+  // ================================================================ carrera de yacarés: seis corren y paga el que llega primero
+  // la chance de cada uno es proporcional a 1 / (paga + 1): apostar a cualquiera vuelve lo mismo, 96 %
+  const YACARES = [['Chamamé', 2], ['Siestero', 3], ['Pirá Pytá', 5], ['Don Lomo', 7], ['Mbarigüí', 9], ['Último Tren', 14]].map(([n, paga]) => ({ n, paga }));
+  const correrYacares = rnd => { const q = YACARES.map((y, i) => i), o = []; while (q.length) { let r = rnd() * q.reduce((s, i) => s + 1 / (YACARES[i].paga + 1), 0), k = 0; while (k < q.length - 1 && (r -= 1 / (YACARES[q[k]].paga + 1)) > 0) k++; o.push(q.splice(k, 1)[0]); } return o; }; // orden de llegada
+  const pagaYacare = (i, orden) => orden[0] === i ? YACARES[i].paga + 1 : 0;
+
   // ================================================================ tragamonedas: 5 rodillos, 3 filas, 10 líneas
   // 0 comodín · 1 estrella (tiros gratis) · 2 a 4 figuras · 5 a 8 A, K, Q, J
   const LINEAS = [[1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [2, 2, 2, 2, 2], [0, 1, 2, 1, 0], [2, 1, 0, 1, 2], [0, 0, 1, 2, 2], [2, 2, 1, 0, 0], [1, 0, 0, 0, 1], [1, 2, 2, 2, 1], [1, 0, 1, 2, 1]];
@@ -203,7 +209,7 @@
   }
   const girar = rnd => { const p = RODILLOS.map(r => Math.floor(rnd() * r.length)); return { p, v: p.map((q, k) => [0, 1, 2].map(f => RODILLOS[k][(q + f) % RODILLOS[k].length])) }; };
 
-  const M = { Mazo, PALOS, nombreCarta, MANOS, valor, categoria, nombreMano, mejores, Holdem, equidad, pensar, pts21, es21, paga21, RUEDA, ROJOS, apuestaEn, pagaRuleta, ptsB, jugarBaccarat, pagaBaccarat, pagaDados, FORTUNA, LINEAS, TABLA, RODILLOS, pagaSlots, girar };
+  const M = { Mazo, PALOS, nombreCarta, MANOS, valor, categoria, nombreMano, mejores, Holdem, equidad, pensar, pts21, es21, paga21, RUEDA, ROJOS, apuestaEn, pagaRuleta, ptsB, jugarBaccarat, pagaBaccarat, pagaDados, FORTUNA, YACARES, correrYacares, pagaYacare, LINEAS, TABLA, RODILLOS, pagaSlots, girar };
   if (typeof module !== 'undefined' && module.exports) module.exports = M;
   if (typeof window !== 'undefined') window.ChipaCasino = M;
 })();

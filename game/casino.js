@@ -194,14 +194,20 @@
   };
 
   // ================================================================ entrar: el salón es la escena scenes/casino.js
+  // Chipa.casino.abrir(o) pone la puerta de un casino en la ciudad: { id (escena), nombre, aviso, desc, puertas: [[x, y] en px] }. La usa también casino_centenario.js
   addEventListener('load', () => {
-    const C = window.Chipa; if (!C || !C.scenes || !C.vida) return; const V = C.vida, S = V.S.casino = V.S.casino || { cort: 0, neto: 0 }, G = C.player, PUERTAS = [t(382, 322), t(384, 527)].map(q => [(q[0] + 0.5) * TS, (q[1] + 0.5) * TS]);
-    const cerca = r => !G.car && !G.bus && PUERTAS.some(q => Math.hypot(G.x - q[0], G.y - q[1]) < r), libre = () => !C.modal && !(C.missions && C.missions.active) && !C.wantedLevel();
-    // se apuesta con la plata del juego, en el momento: si se corta en el medio, lo apostado ya salió del bolsillo
-    const play = () => { let neto = 0; return C.scenes.play('casino', { saldo: G.score, alMover: n => { neto += n; G.score = Math.max(0, G.score + n); C.savePlayer(); }, cortesia: () => { if (S.cort > 0) return 0; S.cort = 24; V.save(); return 300; } }).then(r => { S.neto += neto; if (neto > 0) V.S.ganado += neto; V.save(); C.savePlayer(); return Object.assign(r || {}, { neto }); }); };
-    C.casino = { S, PUERTAS, play }; C.icons.push({ x: PUERTAS[0][0], y: PUERTAS[0][1], color: '#e070ff', ch: '$', name: 'Casino de la Costa' });
-    C.hooks.interact.push(car => { if (car || !cerca(34) || !libre() || C.cars.some(q => !q.wreck && Math.hypot(q.x - G.x, q.y - G.y) < 24)) return false; play().then(r => { if (C.modal) C.closeModal(); C.showMsg(r.neto > 0 ? 'SALISTE GANANDO $' + r.neto.toLocaleString('es-AR') : r.neto < 0 ? 'DEJASTE $' + (-r.neto).toLocaleString('es-AR') + ' EN EL CASINO' : 'SALISTE HECHO', 4); }); return true; });
-    let av = 0; C.hooks.update.push(dt => { if (S.cort > 0) S.cort -= dt / 60; av -= dt; if (av <= 0 && cerca(48) && libre()) { av = 6; C.showMsg('ENTER: ENTRAR AL CASINO', 2.6); } }); // cort: horas de juego hasta la próxima cortesía de la caja
-    if (C.menu) C.menu.MINI.push(['Casino de la Costa', 'slots, 21, ruleta, póker y más', play]);
+    const C = window.Chipa; if (!C || !C.scenes || !C.vida) return; const V = C.vida, S = V.S.casino = V.S.casino || { cort: 0, neto: 0 }, G = C.player;
+    const libre = () => !C.modal && !(C.missions && C.missions.active) && !C.wantedLevel();
+    // se apuesta con la plata del juego, en el momento: si se corta en el medio, lo apostado ya salió del bolsillo. La cortesía de la caja es una sola entre todos los casinos
+    const entrar = id => { let neto = 0; return C.scenes.play(id, { saldo: G.score, alMover: n => { neto += n; G.score = Math.max(0, G.score + n); C.savePlayer(); }, cortesia: () => { if (S.cort > 0) return 0; S.cort = 24; V.save(); return 300; } }).then(r => { S.neto += neto; if (neto > 0) V.S.ganado += neto; V.save(); C.savePlayer(); return Object.assign(r || {}, { neto }); }); };
+    const abrir = ({ id, nombre, aviso, desc, puertas }) => {
+      const cerca = r => !G.car && !G.bus && puertas.some(q => Math.hypot(G.x - q[0], G.y - q[1]) < r), play = () => entrar(id); C.icons.push({ x: puertas[0][0], y: puertas[0][1], color: '#e070ff', ch: '$', name: nombre });
+      C.hooks.interact.push(car => { if (car || !cerca(34) || !libre() || C.cars.some(q => !q.wreck && Math.hypot(q.x - G.x, q.y - G.y) < 24)) return false; play().then(r => { if (C.modal) C.closeModal(); C.showMsg(r.neto > 0 ? 'SALISTE GANANDO $' + r.neto.toLocaleString('es-AR') : r.neto < 0 ? 'DEJASTE $' + (-r.neto).toLocaleString('es-AR') + ' EN EL CASINO' : 'SALISTE HECHO', 4); }); return true; });
+      let av = 0; C.hooks.update.push(dt => { av -= dt; if (av <= 0 && cerca(48) && libre()) { av = 6; C.showMsg(aviso, 2.6); } });
+      if (C.menu) C.menu.MINI.push([nombre, desc, play]); return play;
+    };
+    C.hooks.update.push(dt => { if (S.cort > 0) S.cort -= dt / 60; }); // cort: horas de juego hasta la próxima cortesía de la caja
+    const PUERTAS = [t(382, 322), t(384, 527)].map(q => [(q[0] + 0.5) * TS, (q[1] + 0.5) * TS]); C.casino = { S, PUERTAS, abrir };
+    C.casino.play = abrir({ id: 'casino', nombre: 'Casino de la Costa', aviso: 'ENTER: ENTRAR AL CASINO', desc: 'slots, 21, ruleta, póker y más', puertas: PUERTAS });
   });
 })();

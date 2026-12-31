@@ -427,7 +427,7 @@ function boot() {
   // ---- los que hablan están ahí: aparecen al lado tuyo, se miran, y la cámara baja a encuadrarlos
   const lejos = l => /^\((por (el )?(teléfono|celular|altavoz)|por la radio)/i.test(l.text || ''), grupo = n => !n || isPlayerName(n) || /^(todos|la radio|relato|cartel)/i.test(n);
   let actores = [], soltarT = 0, parar = null;
-  const actorDe = who => { const g = [...givers.values()].find(q => q.m.giver && q.m.giver.name === who && d2(q.x, q.y, C.player.x, C.player.y) < 130 * 130); return g ? g.prop : (actores.find(a => a.who === who && PROPS.has(a.p) && d2(a.p.x, a.p.y, C.player.x, C.player.y) < 130 * 130) || {}).p; };
+  const actorDe = who => { const g = [...givers.values()].find(q => q.m.giver && q.m.giver.name === who && d2(q.x, q.y, C.player.x, C.player.y) < 130 * 130); const h = !g && active && [...active.props].find(p => p.who === who && d2(p.x, p.y, C.player.x, C.player.y) < 130 * 130); return g ? g.prop : h ? h : (actores.find(a => a.who === who && PROPS.has(a.p) && d2(a.p.x, a.p.y, C.player.x, C.player.y) < 130 * 130) || {}).p; };
   function ponerEnEscena(lines) {
     const P = C.player; soltarT = 0; if (!active || P.bus || P.para || P.dead || C.modal || (P.car && (P.car.fly || P.car.agua))) return;
     const quienes = []; for (const l of lines) if (!grupo(l.who) && !lejos(l) && !quienes.some(q => q.who === l.who)) quienes.push(l);
@@ -827,7 +827,7 @@ function boot() {
     const spec = vehSpec(kind, o), vt = C.VTYPE[spec.type] || C.VTYPE.sedan;
     const dp = snapDrive(x, y);
     let px = dp.x, py = dp.y, a = dp.a;
-    if (dp.e >= 0) {
+    if (o.fijo) { px = x; py = y; a = o.fijo.a; } else if (dp.e >= 0) { // fijo: justo ahí, aunque no sea calle
       outer: for (const ds of [0, 20, -20, 40, -40, 70, -70, 110, -110]) for (const lane of [1, 0, -1]) {
         const s = clamp(dp.s + ds, 0, G.elen[dp.e]), [qx, qy] = C.lanePoint(dp.e, s, lane);
         if (fits(qx, qy, a, vt.w, vt.l)) { px = qx; py = qy; break outer; }
@@ -902,7 +902,7 @@ function boot() {
     const cur = C.player.car;
     if (cur && cur.mission && cur.kind === kind && !cur.wreck) { run.vehicle = cur; run.cars.add(cur); return Promise.resolve(); }
     const at = resolveAt(st.at, null) || (() => { const a = C.player.a; return [C.player.x + Math.cos(a) * 40, C.player.y + Math.sin(a) * 40]; })();
-    const v = spawnVehicle(run, kind, at[0], at[1], { line: st.line, ramal: st.ramal, color: st.color });
+    const v = spawnVehicle(run, kind, at[0], at[1], { line: st.line, ramal: st.ramal, color: st.color, fijo: st.fijo });
     run.vehicle = v;
     run.hint = st.hint || 'SUBITE ' + aVeh(kind);
     run.target = v;
@@ -1494,7 +1494,7 @@ function boot() {
     setHTML(H.obj, 'obj', esc(hint));
     if (tgt && isFinite(tgt.x)) {
       const P = C.player.car || C.player, dx = tgt.x - P.x, dy = tgt.y - P.y, dm = px2m(Math.hypot(dx, dy));
-      H.arrow.style.transform = `rotate(${Math.atan2(dy, dx) + Math.PI / 2}rad)`;
+      H.arrow.style.transform = `rotate(${(C.flecha && C.flecha.rumbo != null ? C.flecha.rumbo : Math.atan2(dy, dx)) + Math.PI / 2 - (C.cam.giro || 0)}rad)`;
       show(H.arrow, true);
       setHTML(H.dist, 'dist', dm >= 1000 ? (dm / 1000).toFixed(1) + ' km' : Math.round(dm) + ' m');
     } else { show(H.arrow, false); setHTML(H.dist, 'dist', ''); }
@@ -1508,12 +1508,20 @@ function boot() {
     const run = active, t = run && !C.modal && ((run.override && run.override.target) || run.target), P = C.player.car || C.player;
     if (!t || !isFinite(t.x) || d2(t.x, t.y, P.x, P.y) < m2px(45) ** 2) { if (C.gps) C.gps = null; gpsT = 0; return; }
     if ((gpsT -= dt) > 0 && d2(t.x, t.y, gpsA[0], gpsA[1]) < 80 * 80) return;
-    gpsT = 1; gpsA = [t.x, t.y];
-    const l = (C.findPath(P.x, P.y, t.x, t.y) || []).map(n => [G.nx[n], G.ny[n]]);
-    // sin volver a la esquina que ya pasó ni pasarse de la última
-    while (l.length > 1 && (l[1][0] - l[0][0]) * (P.x - l[0][0]) + (l[1][1] - l[0][1]) * (P.y - l[0][1]) > 0) l.shift();
-    while (l.length > 1 && (l[l.length - 2][0] - l[l.length - 1][0]) * (t.x - l[l.length - 1][0]) + (l[l.length - 2][1] - l[l.length - 1][1]) * (t.y - l[l.length - 1][1]) > 0) l.pop();
-    C.gps = [[P.x, P.y], ...l, [t.x, t.y]];
+    gpsT = 1; gpsA = [t.x, t.y]; C.gps = caminoA(P, t);
+  }
+  // Entra y sale por la calle en la que está cada uno: de las dos puntas de esa cuadra, por la que quede más corto. (Con la esquina más
+  // cercana a secas mandaba a la calle de atrás, o cortaba por adentro de las casas.) `esq` guarda lo ya buscado entre esquinas.
+  let esq = { de: '', m: new Map() };
+  function caminoA(P, t) {
+    const a = C.nearestDriveEdge(P.x, P.y), b = C.nearestDriveEdge(t.x, t.y); if (a < 0 || b < 0) return [[P.x, P.y], [t.x, t.y]];
+    const pie = (e, o) => { const q = proj(e, o.x, o.y), n = G.ea[e]; return [G.nx[n] + G.edx[e] * q, G.ny[n] + G.edy[e] * q]; }, p = pie(a, P), q = pie(b, t), en = n => [G.nx[n], G.ny[n]], largo = l => l.reduce((s, v, i) => i ? s + Math.hypot(v[0] - l[i - 1][0], v[1] - l[i - 1][1]) : 0, 0);
+    let mejor = null, ml = Infinity; if (a === b || (G.ea[a] === G.eb[b] && G.eb[a] === G.ea[b])) mejor = [p, q];
+    else { const k = a + '>' + b; if (esq.de !== k) esq = { de: k, m: new Map() };
+      for (const u of [G.ea[a], G.eb[a]]) for (const v of [G.ea[b], G.eb[b]]) {
+        const id = u + '>' + v; if (!esq.m.has(id)) esq.m.set(id, u === v ? [u] : C.findPath(...en(u), ...en(v))); const c = esq.m.get(id); if (!c) continue;
+        const l = [p, ...c.map(en), q], n = largo(l); if (n < ml) { ml = n; mejor = l; } } }
+    return [[P.x, P.y], ...(mejor || [p, q]), [t.x, t.y]];
   }
   function hideBar() { barOn = false; show(ui.bar, false); }
 

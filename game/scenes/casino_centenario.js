@@ -1,0 +1,2 @@
+// CHIPA CITY — escena "casino_centenario": el casino del Shopping Centenario, con su escenario. El salón está en casino_sala_centenario.js.
+window.ChipaCasinoEscena('casino_centenario', { sala: window.ChipaCasinoSalaCentenario, nombre: 'Casino del Centenario', sub: 'Avenida Centenario. Mesas, máquinas y, en el escenario, las comparsas. Se apuesta con tu plata.', salir: 'SALIR A LA CENTENARIO', calle: 'el shopping', sitio: [0, 12.7], pos0: [4.6, 4.3, 12.6], mira0: [-1.4, 2.7, -10] });
