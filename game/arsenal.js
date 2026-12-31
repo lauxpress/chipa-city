@@ -72,7 +72,8 @@
   const ORDEN = ['uzi', 'escopeta', 'vida', 'fusil', 'granada', 'vida', 'revolver', 'molotov', 'vida', 'misil', 'ar', 'vida', 'recortada', 'lanzallamas', 'vida', 'ak', 'dinamita', 'vida', 'mp5', 'mag', 'vida', 'mira', 'lanzagranadas', 'vida', 'fmk3', 'auto12', 'vida', 'machete', 'minigun', 'vida'];
 
   // ---------------------------------------------------------------- el código: se escribe jugando, como los de antes, o en ESC → Partida
-  const CODIGOS = { herramientasprofesionales() { for (const w of ARMAS) if (w.da) C.player.ammo[w.id] = w.unica ? 1 : Math.max(C.player.ammo[w.id] || 0, w.da * 6); C.savePlayer(); C.showMsg('¡HERRAMIENTAS PROFESIONALES!', 1.8); setTimeout(() => mostrar(3), 2000); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => C.sfx.blip(f, 0.12, 0.12), i * 90)); } };
+  const CODIGOS = { herramientasprofesionales() { for (const w of ARMAS) if (w.da) C.player.ammo[w.id] = w.unica ? 1 : Math.max(C.player.ammo[w.id] || 0, w.da * 6); C.savePlayer(); C.showMsg('¡HERRAMIENTAS PROFESIONALES!', 1.8); setTimeout(() => mostrar(3), 2000); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => C.sfx.blip(f, 0.12, 0.12), i * 90)); },
+    cienlucas() { C.player.score += 100000; C.savePlayer(); C.showMsg('¡CIEN LUCAS! +$100.000', 2.5); [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => C.sfx.blip(f, 0.1, 0.12), i * 80)); } };
   const limpio = t => String(t).toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
   function codigo(t) { const f = CODIGOS[limpio(t)]; if (!f || !C || C.state !== 'play') return false; f(); return true; }
   // desde la segunda letra las teclas no le llegan al juego: si no, al escribir se abrirían el mapa, la radio o una changa
