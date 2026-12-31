@@ -52,7 +52,7 @@
         f.planta = [c.q(f.s0, o0), c.q(f.s1, o0), c.q(f.s1, o1), c.q(f.s0, o1)]; L.alta(id, 1, f.planta); L.tiles.pop(); } // sin tile propio: el piso de alrededor sigue siendo el que era
     }
   }
-  delete LM['Local (claro)'];
+  delete LM['Local (claro)']; Z.junin = CUADRAS; // el puesto de Otto se ubica con el marco de su cuadra
   // la vereda sur se baja a dos pisos (en las fotos lo es casi toda): así la cámara, que mira desde el sur, no pierde la calle
   { const B = MD.buildings, x0 = X(N(1445, 0)[0]), x1 = X(N(1822, 0)[0]); let i = 0; while (i < B.length) { const n = B[i + 2]; let x = B[i + 3], y = B[i + 4], toca = false;
     for (let k = 0; ; k++) { if (x > x0 && x < x1 && B[i + 1] > 2) { const d = y / TS - 0.5 - DY + 909 - eje(x / TS - 0.5 - DX); if (d > 2.7 && d < 4.8) toca = true; } if (k === n - 1) break; x += B[i + 5 + k * 2]; y += B[i + 6 + k * 2]; } if (toca) B[i + 1] = 2; i += 5 + (n - 1) * 2; } }

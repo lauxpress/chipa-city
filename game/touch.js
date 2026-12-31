@@ -192,7 +192,9 @@
   // tocar el cuadro de diálogo de una misión lo avanza
   document.addEventListener('pointerdown', e => {
     if (!on || !e.target.closest) return;
-    if (e.target.closest('#m-dlg')) { key('Space', true); setTimeout(() => key('Space', false), 60); }
+    // en una elección se toca la opción que uno quiere (antes, tocar elegía la que estaba marcada)
+    const op = e.target.closest('.m-opt'); if (op) { const c = 'Digit' + ([...op.parentNode.children].indexOf(op) + 1); key(c, true); setTimeout(() => key(c, false), 60); return; }
+    if (e.target.closest('#m-dlg') && !document.querySelector('#m-dlg .m-opt')) { key('Space', true); setTimeout(() => key('Space', false), 60); }
     // el cuaderno de vida.js (G) tapa toda la pantalla: tocar el fondo oscuro lo cierra
     if (e.target.id === 'v-book') { key('KeyG', true); setTimeout(() => key('KeyG', false), 60); }
   });

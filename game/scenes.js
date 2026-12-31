@@ -41,7 +41,8 @@
     { id: 'cementerio', name: 'La Luz Mala', view: 'tercera persona' },
     { id: 'changos', name: 'Gran Premio del Chango', view: 'tercera persona' },
     // con: archivos que se cargan antes que la escena, en ese orden
-    { id: 'casino', name: 'Casino de la Costa', view: 'tercera persona', con: ['casino_motor', 'casino_piezas', 'casino_sala', 'casino_juegos'] },
+    { id: 'casino', name: 'Casino de la Costa', view: 'tercera persona', con: ['casino_motor', 'casino_piezas', 'casino_muebles', 'casino_sala', 'casino_juegos', 'casino_escena'] },
+    { id: 'casino_centenario', name: 'Casino del Centenario', view: 'tercera persona', con: ['casino_motor', 'casino_piezas', 'casino_muebles', 'comparsa', 'casino_sala_centenario', 'casino_juegos', 'casino_escena'] },
   ];
   let current = null;
 
