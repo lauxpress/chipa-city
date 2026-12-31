@@ -47,13 +47,13 @@
     window.MISSIONS_SEC.push({
       id: 's02_otto', title: 'Los libros de Otto', lugar: 'en la Junín, frente a la Plaza Vera', difficulty: 2,
       tagline: 'Seis lectores, seis libros y ningún nombre anotado. Otto se acuerda de todo, menos de a quién le vendió qué.',
-      giver: { name: 'Otto', at: 'otto', look: { skin: '#e2b48c', hair: '#c9c6c0', pelo: 'corto', shirt: '#6a7f5a', arriba: 'chaleco', chaleco: '#6b4a32', manga: 2, pants: '#4a4238', gorro: 'boina', colGorro: '#4a3a2e', extras: ['anteojos', 'barba'], zapatos: '#3a2a1e' } },
+      giver: { name: 'Otto', at: 'otto', look: { skin: '#d8a47c', hair: '#1c1614', pelo: 'revuelto', shirt: '#26305a', arriba: 'remera', pants: '#2a2c34', aro: '#d8d8dc', extras: ['bigote', 'mochila'], bigote: 0.22, colMochila: '#1a1a1e', zapatos: '#2a2420' } },
       unlock: [], reward: { money: 3000 }, par: 720, extra: { t: 'CADA LIBRO A SU LECTOR', f: r => !r.stats.errados },
       diario: { titulo: 'UN LIBRERO PUSO A LEER A MEDIA CIUDAD', bajada: 'Seis libros usados cruzaron Corrientes en motito. En el cementerio piden, por favor, que el próximo no sea de vampiros.' },
       steps: [
         { type: 'talk', lines: [
           { who: 'Otto', text: '¡Pasá, pasá! Mirar es gratis. Leer parado también, pero hasta el segundo capítulo.' },
-          { who: 'Vos', text: '¿Usted es Otto, el librero?' },
+          { who: 'Vos', text: '¿Vos sos Otto, el librero?' },
           { who: 'Otto', text: 'El mismo. Tengo seis encargos para repartir por toda Corrientes y nadie que me cuide el puesto.' },
           { who: 'Otto', text: 'El problema es otro: anoté dónde vive cada uno, pero no qué libro le toca. Vas a tener que escucharlos.' },
           { who: 'Vos', text: '¿Y si le doy el que no es?' },

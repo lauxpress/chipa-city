@@ -256,6 +256,6 @@ Virgen Stella Maris y Paseo Pedro Ferré. La barrera sigue las líneas que marc�
 
 ## Otto y la flecha guía (30/12/2026)
 
-- Otto, su puesto y los seis lectores son inventados; si hay foto o descripción del verdadero, se ajusta en `missions_sec.js` (aspecto) y `otto.js`.
+- El aspecto de Otto sigue una referencia de Lau (`missions_sec.js`). Su puesto y los seis lectores son inventados; el puesto se ajusta en `otto.js`.
 - El camino del GPS ahora entra y sale por la cuadra donde está cada uno (`caminoA` en `missions.js`); no mira la mano de las calles.
 - Probado con un piloto automático que sigue solo la flecha. Falta jugarlo a mano y en un celular real.
