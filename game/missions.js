@@ -369,7 +369,7 @@ function boot() {
     bar: el('div', 'm-bar', 'mhud'), sub: el('div', 'm-sub', 'mhud'), dlg: el('div', 'm-dlg'), card: el('div', 'm-card', 'm-panel'),
     list: el('div', 'm-list', 'm-panel'), fail: el('div', 'm-fail', 'mhud'), confirm: el('div', 'm-confirm', 'm-panel'),
   };
-  ui.hud.innerHTML = '<div class="m-title"></div><div class="m-obj"></div><div class="m-row"><span class="m-arrow">▲</span><span class="m-dist"></span><span class="m-time"></span></div><div class="m-extra"></div>';
+  ui.hud.innerHTML = '<div class="m-title"></div><div class="m-obj"></div><div class="m-row"><span class="m-arrow"><svg viewBox="-13 -14 26 28"><path d="M0-12 10.5 0H4.6V11.5H-4.6V0H-10.5Z"/></svg></span><span class="m-dist"></span><span class="m-time"></span></div><div class="m-extra"></div>';
   ui.bar.innerHTML = '<div class="m-bar-label"></div><div class="m-bar-out"><div class="m-bar-in"></div></div>';
   ui.dlg.innerHTML = '<canvas class="m-face" width="264" height="264"></canvas><div class="m-body"><div class="m-name"></div><div class="m-text"></div><div class="m-opts"></div></div><div class="m-next">▼</div>';
   const H = {
@@ -1495,9 +1495,9 @@ function boot() {
     if (tgt && isFinite(tgt.x)) {
       const P = C.player.car || C.player, dx = tgt.x - P.x, dy = tgt.y - P.y, dm = px2m(Math.hypot(dx, dy));
       H.arrow.style.transform = `rotate(${(C.flecha && C.flecha.rumbo != null ? C.flecha.rumbo : Math.atan2(dy, dx)) + Math.PI / 2 - (C.cam.giro || 0)}rad)`;
-      show(H.arrow, true);
+      show(H.arrow, true); ui.hud.classList.toggle('guia', !!(C.flecha && C.flecha.prendida)); ui.hud.classList.toggle('cerca', !!(C.flecha && C.flecha.cerca));
       setHTML(H.dist, 'dist', dm >= 1000 ? (dm / 1000).toFixed(1) + ' km' : Math.round(dm) + ' m');
-    } else { show(H.arrow, false); setHTML(H.dist, 'dist', ''); }
+    } else { show(H.arrow, false); ui.hud.classList.remove('guia', 'cerca'); setHTML(H.dist, 'dist', ''); }
     if (run.timeLeft != null) { setHTML(H.time, 'time', '⏱ ' + fmtTime(run.timeLeft)); H.time.classList.toggle('red', run.timeLeft < 10); }
     else setHTML(H.time, 'time', '');
     setHTML(H.extra, 'extra', run.extra || '');

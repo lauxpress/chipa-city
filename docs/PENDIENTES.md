@@ -258,4 +258,5 @@ Virgen Stella Maris y Paseo Pedro Ferré. La barrera sigue las líneas que marc�
 
 - El aspecto de Otto sigue una referencia de Lau (`missions_sec.js`). Su puesto y los seis lectores son inventados; el puesto se ajusta en `otto.js`.
 - El camino del GPS ahora entra y sale por la cuadra donde está cada uno (`caminoA` en `missions.js`); no mira la mano de las calles.
+- La flecha va arriba, en el cartel de misión: Lau pidió sacarla de encima del auto (30/12/2026).
 - Probado con un piloto automático que sigue solo la flecha. Falta jugarlo a mano y en un celular real.
