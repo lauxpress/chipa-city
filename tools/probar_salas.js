@@ -1,13 +1,13 @@
 // Prueba el servidor de salas con conexiones de verdad. Primero, en otra consola: npx wrangler dev --port 8787
 // Uso: node tools/probar_salas.js [ws://localhost:8787]   (Node 22 o más nuevo)
-const base = process.argv[2] || 'ws://localhost:8787', assert = require('node:assert');
-const esperar = ms => new Promise(r => setTimeout(r, ms));
+const base = process.argv[2] || 'ws://localhost:8787', assert = require('node:assert'), LENTO = /localhost/.test(base) ? 1 : 6; // por internet se espera más
+const esperar = ms => new Promise(r => setTimeout(r, ms * LENTO));
 const sala = () => 'T' + Array.from({ length: 5 }, () => 'ABCDEFGH23456789'[Math.random() * 16 | 0]).join('');
 function abrir(cod, nombre, clave = '') {
   return new Promise(res => {
     const w = new WebSocket(base + '/sala/' + cod + '?c=' + clave, { headers: { Origin: 'http://localhost:8787' } }), j = { w, m: [], fin: null, di: o => w.send(typeof o === 'string' ? o : JSON.stringify(o)), de: t => j.m.filter(q => q.t === t) };
     w.onmessage = e => j.m.push(JSON.parse(e.data)); w.onclose = e => { j.fin = e.code; res(j); }; w.onerror = () => res(j);
-    w.onopen = () => { if (nombre) j.di({ t: 'hola', n: nombre, p: 'pibe' }); setTimeout(() => res(j), 150); };
+    w.onopen = () => { if (nombre) j.di({ t: 'hola', n: nombre, p: 'pibe' }); setTimeout(() => res(j), 150 * LENTO); };
   });
 }
 const E = (x = 1, mas = {}) => ({ t: 'e', s: 5, x, y: 2, z: 0, a: 1, k: 0, ...mas });

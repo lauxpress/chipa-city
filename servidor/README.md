@@ -14,6 +14,11 @@ vacío. Para prenderla en GitHub Pages, poner ahí esa dirección, sin `https://
 
 El juego queda en http://localhost:8787. Con dos ventanas alcanza para verse.
 
+Contra Cloudflare: `node tools/probar_salas.js wss://DIRECCION`.
+
+Mientras el PR esté abierto, Cloudflare arma una vista previa de la rama con cada cambio; la dirección queda en un comentario del PR.
+Las ramas que no tienen `wrangler.jsonc` fallan ahí, sin efecto sobre el juego publicado.
+
 ## Qué viaja
 
 Nombre, personaje, posición, ángulo y vehículo. Hasta 10 avisos por segundo en movimiento y uno por segundo quieto. No hay chat.
