@@ -157,7 +157,7 @@
     f.t -= dt; const r = f.r * Math.min(1, f.t / 2, (f.max - f.t) * 4 + 0.3), n = MOVIL ? 1 : 2, P = C.player;
     for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), q = Math.sqrt(Math.random()) * r, x = f.x + Math.cos(a) * q, y = f.y + Math.sin(a) * q; p3('fuego', x, y, f.z + 1.5, rnd(-4, 4), rnd(-4, 4), rnd(14, 34), rnd(0.35, 0.7), rnd(2, 4.4)); if (Math.random() < 0.12) p3('humo', x, y, f.z + 12, rnd(-4, 4), rnd(-4, 4), rnd(12, 24), rnd(0.8, 1.6), rnd(2, 4), '#3a3638'); if (!scene) X.parts.push({ x, y, vx: 0, vy: -12, life: 0.4, max: 0.4, kind: 'fire', size: 2 }); }
     f.q -= dt; if (f.q > 0) return; f.q = 0.25;
-    for (const p of C.peds) if (!p.dead && !p.mission && Math.hypot(p.x - f.x, p.y - f.y) < r && Math.abs((p.z || 0) - f.z) < 10) C.killPed(p, f.mio);
+    for (const p of C.peds) if (!p.dead && !p.mission && Math.hypot(p.x - f.x, p.y - f.y) < r && Math.abs((p.z || 0) - f.z) < 10 && !(p.resiste && C.poli.frena(p, { x: p.x, y: p.y, dmg: 8, owner: 'fuego' }))) C.killPed(p, f.mio);
     for (const c of C.cars) if (!c.wreck && Math.hypot(c.x - f.x, c.y - f.y) < r + c.w / 2 && Math.abs((c.z || 0) - f.z) < 10) { if (f.mio) c.culpa = X.simT; C.damageCar(c, 6); }
     if (!P.car && !P.bus && !P.dead && Math.hypot(P.x - f.x, P.y - f.y) < r && Math.abs((P.z || 0) - f.z) < 10) X.herir(5);
   }
