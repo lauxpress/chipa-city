@@ -168,7 +168,7 @@ window.createRender3D = function (G) {
   const aoMat = fsMat(`varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS} ${CAL.AO}`, { ...shadowUniforms(), ...camUniforms(), uPaso: { value: new T.Vector2() }, uN: { value: 9 }, uRadio: { value: 20 } });
   const aoBlurMat = fsMat(CAL.AO_BLUR, { tSrc: { value: null }, uDir: { value: new T.Vector2() } });
   const NUBE_D = new T.Vector2(); // cuánto corrieron las nubes con el viento
-  const mojMat = fsMat(`varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS} ${C3.MOJADO}`, { ...shadowUniforms(), ...camUniforms(), tScene: { value: null }, uCieloA: CAL.U.uCieloA, uCieloB: CAL.U.uCieloB, uSuelo: { value: 0 }, uCharco: { value: 0 }, uLluvia: { value: 0 }, uPasos: { value: 12 }, uNoche: { value: 0 } });
+  const mojMat = fsMat(`varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS} ${C3.MOJADO}`, { ...shadowUniforms(), ...camUniforms(), tScene: { value: null }, uCieloA: CAL.U.uCieloA, uCieloB: CAL.U.uCieloB, uSuelo: { value: 0 }, uCharco: { value: 0 }, uLluvia: { value: 0 }, uPasos: { value: 12 }, uNoche: { value: 0 }, uIn: { value: new T.Vector2(1, 1) } });
   const finalMat = fsMat(`
     varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS} ${CAL.AO_LEER} ${C3.FINAL} uniform float uFilo;
     uniform sampler2D tScene, tVol, tB1, tB2, tLight; uniform float uLit; uniform vec2 uIn; uniform float uPix;
@@ -1686,7 +1686,7 @@ window.createRender3D = function (G) {
     blurMat.uniforms.tSrc.value = rtB[4].texture; blurMat.uniforms.uDir.value.set(0, 1 / rtB[3].height); pass(blurMat, rtB[3]);
     const u = finalMat.uniforms, moja = enLoAlto ? 0 : CL.suelo, jug = G.player.car || G.player;
     if (moja > 0.02 && POST.mp > 1) { // la calle mojada (en calidad Baja, solo más oscura)
-      if (!rtMoj) rtMoj = rt(inW >> 1, inH >> 1); const q = mojMat.uniforms; q.tScene.value = rtScene.texture; q.uSuelo.value = moja; q.uCharco.value = CL.charcos; q.uLluvia.value = CL.lluvia; q.uNoche.value = nightK; q.uPasos.value = POST.ao ? 14 : 8;
+      if (!rtMoj) rtMoj = rt(inW >> 1, inH >> 1); const q = mojMat.uniforms; q.tScene.value = rtScene.texture; q.uIn.value.set(inW, inH); q.uSuelo.value = moja; q.uCharco.value = CL.charcos; q.uLluvia.value = CL.lluvia; q.uNoche.value = nightK; q.uPasos.value = POST.ao ? 14 : 8;
       pass(mojMat, rtMoj); u.tMoj.value = rtMoj.texture; u.uMoj.value = 1;
     } else u.uMoj.value = 0;
     const dt = Math.min(0.1, tNow - antesT); antesT = tNow; NUBE_D.x += Math.cos(CL.dir) * (0.006 + 0.026 * CL.viento) * dt; NUBE_D.y -= Math.sin(CL.dir) * (0.006 + 0.026 * CL.viento) * dt;
@@ -1930,7 +1930,7 @@ window.createRender3D = function (G) {
           float h0 = hgt(p), hx = hgt(p + vec2(1.2, 0.0)), hy = hgt(p + vec2(0.0, 1.2));
           float calm = 0.55 + 0.45 * smoothstep(0.0, 3.0, sd);
           vec2 inc = vec2(h0 - hx, h0 - hy) * 0.75 * calm * uOla;
-          float pic = 0.0; if (uLluvia > 0.0) { vec2 g = mat2(0.86, 0.5, -0.5, 0.86) * p / 7.5, gi = floor(g); float gt = uTime * 1.9 + hash12(gi) * 6.0, gn = floor(gt), gf = gt - gn, gr = length(g - gi - 0.14 - 0.72 * vec2(hash12(gi + gn), hash12(gi.yx + gn + 4.0))); // las gotas pican el agua
+          float pic = 0.0; if (uLluvia > 0.0) { vec2 g = mat2(0.86, 0.5, -0.5, 0.86) * p / 7.5, gi = mod(floor(g), 1021.0); float gt = uTime * 1.9 + hash12(gi) * 6.0, gn = floor(gt), gf = gt - gn, gr = length(fract(g) - 0.14 - 0.72 * vec2(hash12(gi + gn), hash12(gi.yx + gn + 4.0))); // las gotas pican el agua
             pic = (1.0 - smoothstep(0.03, 0.1, abs(gr - gf * 0.3))) * (1.0 - gf) * step(hash12(gi + gn * 0.7), uLluvia * 0.7); }
           vec3 N = normalize(vec3(inc, 1.0));
           vec3 V = normalize(cameraPosition - vWp);
@@ -1949,7 +1949,7 @@ window.createRender3D = function (G) {
           float gl = smoothstep(0.9, 0.99, vnoise(p * 0.3 + vec2(uTime * 0.9, -uTime * 0.7))) * smoothstep(0.93, 0.99, rl);
           col += uSunCol * vec3(1.0, 0.86, 0.6) * vis * (sp * 0.75 + gl * 0.8);
           col += pic * 0.22 * (0.4 + 0.6 * uDia); if (uOla > 1.15) { vec2 cr = mat2(0.8, 0.6, -0.6, 0.8) * p * vec2(0.022, 0.07) + vec2(uTime * 0.1, -uTime * 0.55); float lin = 1.0 - abs(2.0 * vnoise(cr) - 1.0);
-            col = mix(col, vec3(0.8, 0.84, 0.86) * uDia, smoothstep(1.15, 1.5, uOla) * smoothstep(0.9, 0.99, lin) * smoothstep(0.55, 0.8, vnoise(cr * 0.9 + 23.0)) * (0.35 + 0.65 * vnoise(p * 0.5)) * 0.6); } // crestas blancas con viento fuerte
+            col = mix(col, vec3(0.8, 0.84, 0.86) * uDia, smoothstep(1.15, 1.5, uOla) * smoothstep(0.9, 0.99, lin) * smoothstep(0.55, 0.8, vnoise(cr * 0.9 + 23.0)) * (0.35 + 0.65 * vnoise(p * 0.05 + 7.0)) * 0.6); } // crestas blancas con viento fuerte
           // espuma en la costa: borde fijo más líneas que llegan
           float fn = vnoise(p * 0.11 + vec2(uTime * 0.25, uTime * 0.1));
           float edge = 1.0 - smoothstep(0.0, 0.3 + fn * 0.35, sd);

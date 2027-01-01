@@ -6,31 +6,37 @@ window.CLIMA3D = {
   // ------------------------------------------------------------ calle mojada, a media resolución. rgb = reflejo ya pesado, a = cuánto charco
   // El reflejo sigue el rayo por la profundidad de la pantalla (fachadas, autos, faroles); si no encuentra nada, es el cielo.
   MOJADO: `
-    uniform sampler2D tScene; uniform vec3 uCieloA, uCieloB; uniform float uSuelo, uCharco, uLluvia, uPasos, uNoche;
+    uniform sampler2D tScene; uniform vec3 uCieloA, uCieloB; uniform float uSuelo, uCharco, uLluvia, uPasos, uNoche; uniform vec2 uIn;
+    // el centro del píxel de la imagen completa: a medio píxel de distancia la profundidad miente y el piso sale a rayas
+    vec2 centro(vec2 uv) { return (floor(uv * uIn) + 0.5) / uIn; }
+    // ruido propio: lejos del origen del mapa los números son tan grandes que el azar común se queda sin decimales y deja rayas
+    float hM(vec2 p) { return hash12(mod(p, 1021.0)); }
+    float vM(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hM(i), hM(i + vec2(1.0, 0.0)), f.x), mix(hM(i + vec2(0.0, 1.0)), hM(i + vec2(1.0, 1.0)), f.x), f.y); }
+    float fM(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vM(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
     // anillos de las gotas: en cada celda cae una, cada tanto, y su onda inclina la superficie
     vec2 anillos(vec2 p, float cel, float vel) {
       vec2 q = p / cel, i = floor(q), s = vec2(0.0);
-      float t = uTime * vel + hash12(i) * 7.0, n = floor(t), f = t - n; vec2 c = vec2(hash12(i + n * 1.7), hash12(i.yx + n * 2.3 + 9.0)) * 0.5 + 0.25, d = q - i - c; float r = length(d);
-      if (hash12(i + n * 0.37 + 3.0) < uLluvia) { float w = (r - f * 0.42) * 22.0; s = d / max(r, 1e-3) * sin(w) * exp(-w * w * 0.16) * (1.0 - f) * smoothstep(0.5, 0.4, r); }
+      float t = uTime * vel + hM(i) * 7.0, n = floor(t), f = t - n; vec2 c = vec2(hM(i + n * 1.7), hM(i.yx + n * 2.3 + 9.0)) * 0.5 + 0.25, d = q - i - c; float r = length(d);
+      if (hM(i + n * 0.37 + 3.0) < uLluvia) { float w = (r - f * 0.42) * 22.0; s = d / max(r, 1e-3) * sin(w) * exp(-w * w * 0.16) * (1.0 - f) * smoothstep(0.5, 0.4, r); }
       return s;
     }
     void main() {
-      float vz; vec3 P = worldAt(vUv, vz); gl_FragColor = vec4(0.0);
+      float vz; vec3 P = worldAt(centro(vUv), vz); gl_FragColor = vec4(0.0);
       if (P.z > 1.7 && P.z < 18.0 || P.z < -3.0 || abs(P.z - 0.45) < 0.2) return; // autos, gente y el río
       vec3 b = texture2D(tScene, vUv).rgb; float mx = max(b.r, max(b.g, b.b)), sat = (mx - min(b.r, min(b.g, b.b))) / max(mx, 0.02), verde = smoothstep(0.02, 0.16, (b.g - max(b.r, b.b)) / max(mx, 0.02));
       float duro = (1.0 - verde) * (1.0 - smoothstep(0.35, 0.6, sat));
-      float n = fbm(P.xy * 0.013 + 40.0) * 0.72 + vnoise(P.xy * 0.085) * 0.2, techo = step(1.7, P.z), th = mix(0.74, 0.45, uCharco) + techo * 0.08, ch = smoothstep(th, th + 0.05, n) * duro * step(0.02, uCharco) * (1.0 - 0.55 * techo); // dónde junta agua
+      float n = fM(P.xy * 0.013 + 40.0) * 0.72 + vM(P.xy * 0.085) * 0.2, techo = step(1.7, P.z), th = mix(0.74, 0.45, uCharco) + techo * 0.08, ch = smoothstep(th, th + 0.05, n) * duro * step(0.02, uCharco) * (1.0 - 0.55 * techo); // dónde junta agua
       vec3 V = normalize(P - uCamPos);
-      vec2 o = (vec2(vnoise(P.xy * 0.16 + uTime * 0.7), vnoise(P.yx * 0.16 - uTime * 0.6 + 5.0)) - 0.5) * 0.05 * ch + (vec2(vnoise(P.xy * 0.9), vnoise(P.yx * 0.9 + 31.0)) - 0.5) * 0.19 * (1.0 - ch);
+      vec2 o = (vec2(vM(P.xy * 0.16 + uTime * 0.7), vM(P.yx * 0.16 - uTime * 0.6 + 5.0)) - 0.5) * 0.05 * ch + (vec2(vM(P.xy * 0.9), vM(P.yx * 0.9 + 31.0)) - 0.5) * 0.19 * (1.0 - ch);
       if (uLluvia > 0.0 && vz < 1400.0) o += (anillos(P.xy, 7.0, 1.7) + anillos(P.xy + 3.3, 10.0, 1.3)) * 0.2 * (0.35 + 0.65 * ch);
       vec3 N = normalize(vec3(o, 1.0)), R = reflect(V, N); R = normalize(vec3(R.xy, max(R.z, 0.05)));
       R = normalize(R + vec3(V.xy / max(length(V.xy), 1e-3) * 0.35, 0.0)); // se mira casi desde arriba: se acuesta un poco el rayo para que llegue a las fachadas
-      float nube = smoothstep(0.35, 0.75, vnoise(R.xy * 2.5 + P.xy * 0.006 + uTime * 0.03));
+      float nube = smoothstep(0.35, 0.75, vM(R.xy * 2.5 + P.xy * 0.006 + uTime * 0.03));
       vec3 cie = mix(mix(uCieloB, uCieloA, smoothstep(0.2, 1.0, R.z)), uCieloB, nube * 0.5) * mix(vec3(0.98, 1.08, 1.22), vec3(0.8, 0.9, 1.1), uNoche), c = cie;
       if (uPasos > 0.5) { float j = ign(gl_FragCoord.xy), ta = 0.0;
         for (int i = 0; i < 16; i++) { if (float(i) >= uPasos) break; float u = (float(i) + 0.4 + 0.6 * j) / uPasos, t = 2.0 + 118.0 * u * u; vec3 q = P + R * t, e = q - uCamPos; float z = dot(e, uCamF);
           vec2 s = vec2(dot(e, uCamR) / (z * uTanY * uAspect), dot(e, uCamU) / (z * uTanY)) * 0.5 + 0.5; if (s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0) break;
-          float zs; worldAt(s, zs); if (zs < z - 0.4 && zs > z - (t - ta) * 1.5 - 9.0) { c = mix(min(texture2D(tScene, s).rgb, 6.0), cie, smoothstep(0.75, 1.0, u)); break; } ta = t; } }
+          float zs; worldAt(centro(s), zs); if (zs < z - 0.4 && zs > z - (t - ta) * 1.5 - 9.0) { c = mix(min(texture2D(tScene, s).rgb, 6.0), cie, smoothstep(0.75, 1.0, u)); break; } ta = t; } }
       float F = 0.1 + 0.9 * pow(1.0 - max(dot(-V, N), 0.0), 3.0), w = clamp(mix((0.07 + 0.35 * F) * uSuelo, 0.4 + 0.5 * F, ch), 0.0, 0.85) * (duro * 0.9 + 0.1);
       gl_FragColor = vec4(c * w, w);
     }`,
