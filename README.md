@@ -62,7 +62,8 @@ tecla según la tabla `T`, y las escenas usan lo que declaran en `touch`. Un min
 `tools/formulario_lugares.gs`, y su enlace va en `game/proponer.js`; mientras esté vacío, la entrada no aparece.
 
 **Calidad gráfica:** en el menú (ESC), *Opciones* → *Calidad gráfica*: Ultra, Alta (la normal en compu), Media (la normal en celular) o Baja.
-Si el juego viene lento, baja solo la resolución.
+Si el juego viene lento, baja solo la resolución. *Materiales realistas* (apagado de fábrica) suma brillo, reflejos y relieve a calles,
+edificios y autos; pide más placa de video.
 
 **En el celular:** aparecen un joystick (apoyá el pulgar en la mitad izquierda) y botones a la derecha que cambian según
 dónde estés (ciudad, escena 3D o fútbol). El botón 🎮 los prende y apaga; la primera vez que los prendés pasa a pantalla

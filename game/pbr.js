@@ -1,17 +1,11 @@
-// CHIPA CITY — PRUEBA de materiales PBR (renderizado basado en física) en una sola cuadra: Quintana, cerca de la plaza 25 de Mayo.
-// Se prende abriendo el juego con #pbr al final de la URL: lleva al jugador a la cuadra y muestra botones para comparar antes y
-// después, mojar la calle y cambiar la hora, con los cuadros por segundo. Sin #pbr no crea nada y el juego se dibuja como siempre.
-// Cada superficie tiene rugosidad, si es metal y relieve; refleja un cielo y unas fachadas dibujados una vez por hora de juego.
-// El color y la luz difusa son los de siempre (misma cuenta que calidad.js): PBR suma solo el brillo y el relieve.
+// CHIPA CITY — materiales PBR (renderizado basado en física), opcionales: menú → Opciones → Materiales realistas. De fábrica, apagados.
+// Apagados no se crea nada y el juego se dibuja como siempre. Prendidos, cada superficie tiene rugosidad, si es metal y relieve, y
+// refleja un cielo y unas fachadas dibujados una vez por cuarto de hora de juego. El color y la luz difusa son los de siempre (misma
+// cuenta que calidad.js): PBR suma solo el brillo y el relieve. Lo enchufa render3d.js (usarPBR); los autos, vehiculos.js.
+// Siguen con el material común: árboles, gente, faroles, colectivos, plazas y monumentos sueltos.
 'use strict';
 window.PBR = (() => {
-  const T = window.THREE, pedido = /(^|[#&])pbr\b/.test(location.hash);
-  const ZONA = { x0: 70440, y0: 30380, x1: 71050, y1: 30860 }; // px del mundo: los edificios de las dos veredas y la calle
-  const P = { pedido, activo: pedido, mojado: 0, ZONA, crear };
-  P.dentro = (x, y, m = 0) => pedido && x > ZONA.x0 - m && x < ZONA.x1 + m && y > ZONA.y0 - m && y < ZONA.y1 + m;
-  P.edificio = bd => P.dentro((bd.minx + bd.maxx) / 2, (bd.miny + bd.maxy) / 2);
-  P.cuadra = (cx, cy, lado) => pedido && (cx + 1) * lado > ZONA.x0 && cx * lado < ZONA.x1 && (cy + 1) * lado > ZONA.y0 && cy * lado < ZONA.y1;
-  if (!pedido || !T) return P;
+  const T = window.THREE, P = { activo: false, crear };
 
   const NLUZ = 10; // faroles y faros que se reflejan a la vez
   const azar = s => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -36,11 +30,11 @@ window.PBR = (() => {
     return t;
   }
 
-  function crear(renderer, CAL, G) {
+  function crear(renderer, CAL) {
     const C = CAL.U, MATS = [];
     const U = {
       uPDet: { value: detalle(77, [[32, 0.3], [64, 0.35], [128, 0.35]]) }, uPRev: { value: detalle(1234, [[8, 0.35], [24, 0.3], [64, 0.2], [128, 0.15]]) },
-      uPZona: { value: new T.Vector4(ZONA.x0, -ZONA.y1, ZONA.x1, -ZONA.y0) }, uMoj: { value: 0 }, uPSol: { value: 1 }, uPT: { value: 0 },
+      uPSol: { value: 1 },
       uLuzP: { value: Array.from({ length: NLUZ }, () => new T.Vector4()) }, uLuzC: { value: Array.from({ length: NLUZ }, () => new T.Vector3()) }, uNLuz: { value: 0 },
     };
 
@@ -68,7 +62,7 @@ window.PBR = (() => {
     // ---------------------------------------------------------- el sombreador: una sola base y una receta por superficie
     // Cada receta escribe pR (rugosidad), pM (metal), pF (reflejo de frente) y pG (pendiente del relieve, en el espacio de la cámara).
     const BASE = `
-      uniform sampler2D uPDet, uPRev; uniform vec4 uPZona; uniform float uMoj, uPT, uPSol; uniform vec4 uLuzP[${NLUZ}]; uniform vec3 uLuzC[${NLUZ}]; uniform int uNLuz;
+      uniform sampler2D uPDet, uPRev; uniform float uPSol; uniform vec4 uLuzP[${NLUZ}]; uniform vec3 uLuzC[${NLUZ}]; uniform int uNLuz;
       float pF = 0.04, pR = 0.9, pM = 0.0, pAlza = 0.0, pSol = 0.4; vec3 pG = vec3(0.0);
       float pLum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
       float pH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -78,20 +72,15 @@ window.PBR = (() => {
         vec2 a = dFdx(uv), b = dFdy(uv); gu = (r1 * a.x + r2 * b.x) / d; gv = (r1 * a.y + r2 * b.y) / d; }`;
     const RECETA = {
       piso: `
-        vec2 wp = vCw.xy; vec2 bz = min(wp - uPZona.xy, uPZona.zw - wp); float zona = smoothstep(0.0, 24.0, min(bz.x, bz.y));
-        if (uDet > 0.75 && zona < 1.0) normal = normalize(mix(cRelieve(normal, -vViewPosition, cAl), normal, zona)); // afuera de la prueba, el relieve de siempre
-        if (zona > 0.0) { vec3 b = texture2D(map, vUv).rgb; float l = pLum(b), sat = max(b.r, max(b.g, b.b)) - min(b.r, min(b.g, b.b)), verde = smoothstep(0.03, 0.12, b.g - max(b.r, b.b));
-          float asf = (1.0 - verde) * (1.0 - smoothstep(0.46, 0.56, l)), ver = (1.0 - verde) * smoothstep(0.5, 0.6, l);
-          vec4 d1 = texture2D(uPDet, wp / 42.0), d2 = texture2D(uPDet, wp.yx / 190.0 + 0.3);
-          float tx = 1.0 / 768.0, lx = pLum(texture2D(map, vUv + vec2(tx, 0.0)).rgb) - l, ly = pLum(texture2D(map, vUv + vec2(0.0, tx)).rgb) - l; // las juntas y grietas dibujadas pasan a tener profundidad
-          vec2 g = (d1.rg - 0.5) * (asf * 0.5 + verde * 0.7 + ver * 0.12) + clamp(vec2(lx, ly) * 3.0, -0.5, 0.5) * (ver * 0.9 + asf * 0.5);
-          pR = mix(mix(0.95, 0.8 - d2.a * 0.22 - d1.b * 0.1, asf), 0.58 + d2.a * 0.25, ver); pF = 0.05 * (asf + ver);
-          diffuseColor.rgb *= mix(1.0, 0.86 + 0.28 * d1.b, asf * zona) * mix(1.0, 0.94 + 0.14 * d2.a, ver * zona);
-          if (uMoj > 0.0) { // mojado: oscurece, alisa y junta charcos en lo bajo
-            float ch = smoothstep(0.5, 0.56, d2.a + (0.5 - d1.b) * 0.1) * (asf + ver * 0.5) * uMoj, hum = uMoj * (asf + ver * 0.8 + verde * 0.25) * zona;
-            vec2 on = vec2(sin(wp.x * 0.9 + uPT * 1.7 + sin(wp.y * 0.6)), cos(wp.y * 1.1 - uPT * 1.4)) * 0.012;
-            diffuseColor.rgb *= 1.0 - hum * (0.3 + 0.2 * ch); pR = mix(pR, mix(0.34, 0.06, ch), hum); pF = mix(pF, 0.2 + 0.1 * ch, hum); g = mix(g * (1.0 - 0.45 * hum), on, ch); }
-          pG = pVista(vec3(g * zona, 0.0)); pR = mix(1.0, pR, zona); pF *= zona; }`,
+        vec2 wp = vCw.xy; 
+        vec3 b = texture2D(map, vUv).rgb; float l = pLum(b), sat = max(b.r, max(b.g, b.b)) - min(b.r, min(b.g, b.b)), verde = smoothstep(0.03, 0.12, b.g - max(b.r, b.b));
+        float asf = (1.0 - verde) * (1.0 - smoothstep(0.46, 0.56, l)), ver = (1.0 - verde) * smoothstep(0.5, 0.6, l) * (1.0 - smoothstep(0.2, 0.34, sat)); // la arena y el ladrillo, opacos
+        vec4 d1 = texture2D(uPDet, wp / 42.0), d2 = texture2D(uPDet, wp.yx / 190.0 + 0.3);
+        float tx = 1.0 / 768.0, lx = pLum(texture2D(map, vUv + vec2(tx, 0.0)).rgb) - l, ly = pLum(texture2D(map, vUv + vec2(0.0, tx)).rgb) - l; // las juntas y grietas dibujadas pasan a tener profundidad
+        vec2 g = (d1.rg - 0.5) * (asf * 0.5 + verde * 0.7 + ver * 0.12) + clamp(vec2(lx, ly) * 3.0, -0.5, 0.5) * (ver * 0.9 + asf * 0.5);
+        pR = mix(mix(0.95, 0.8 - d2.a * 0.22 - d1.b * 0.1, asf), 0.58 + d2.a * 0.25, ver); pF = 0.05 * (asf + ver);
+        diffuseColor.rgb *= mix(1.0, 0.86 + 0.28 * d1.b, asf) * mix(1.0, 0.94 + 0.14 * d2.a, ver);
+        pG = pVista(vec3(g, 0.0));`,
       pared: `
         vec3 gu, gv; pTangentes(-vViewPosition, normal, vUv, gu, gv);
         vec3 nw = inverseTransformDirection(normal, viewMatrix), tg = normalize(vec3(-nw.y, nw.x, 1e-4)); vec2 q = vec2(dot(vSeeW.xy, tg.xy), vSeeW.z);
@@ -99,7 +88,7 @@ window.PBR = (() => {
         #ifdef USE_EMISSIVEMAP
           vid = smoothstep(0.35, 0.7, texture2D(emissiveMap, vUv).r);
         #endif
-        vec2 tx = vec2(0.5 / PANCHO, 0.5 / 12.0); float lx = pLum(texture2D(map, vUv + vec2(tx.x, 0.0)).rgb) - l, ly = pLum(texture2D(map, vUv + vec2(0.0, tx.y)).rgb) - l;
+        vec2 tx = vec2(0.5 / PANCHO, 0.5 / PALTO); float lx = pLum(texture2D(map, vUv + vec2(tx.x, 0.0)).rgb) - l, ly = pLum(texture2D(map, vUv + vec2(0.0, tx.y)).rgb) - l;
         vec2 g = (r1.rg - 0.5) * 0.5 * (1.0 - vid); pG = pVista(tg * g.x + vec3(0.0, 0.0, g.y)) + (gu * lx / tx.x + gv * ly / tx.y) * 0.5 * (1.0 - vid);
         float hum = smoothstep(4.5, 0.0, vSeeW.z) * (0.5 + 0.5 * r1.a); // humedad que sube del zócalo y chorreaduras
         diffuseColor.rgb *= mix(1.0, (0.9 + 0.2 * r1.b) * (1.0 - 0.3 * hum) * (0.88 + 0.22 * r2.a), 1.0 - vid);
@@ -111,23 +100,19 @@ window.PBR = (() => {
           pG += pVista(tg * (h - 0.5) * 0.22 + vec3(0.0, 0.0, (fract(h * 7.3) - 0.5) * 0.14)) * vid; diffuseColor.rgb *= 1.0 - 0.45 * vid; pR = mix(pR, 0.07, vid); pF = mix(pF, 0.5, vid); pAlza = vid * 1.4; }`,
       techo: `
         vec3 gu, gv; pTangentes(-vViewPosition, normal, vUv, gu, gv);
-        vec3 b = vColor; float sat = max(b.r, max(b.g, b.b)) - min(b.r, min(b.g, b.b)), horiz = inverseTransformDirection(normal, viewMatrix).z; vec4 r1 = texture2D(uPRev, vSeeW.xy / 30.0), r2 = texture2D(uPDet, vSeeW.yx / 150.0);
+        vec3 b = vColor; float sat = max(b.r, max(b.g, b.b)) - min(b.r, min(b.g, b.b)); vec4 r1 = texture2D(uPRev, vSeeW.xy / 30.0), r2 = texture2D(uPDet, vSeeW.yx / 150.0);
         #if PTECHO == 1 // chapa: la onda de verdad, pintada o de cinc, con óxido
           float f = vUv.x * 5.0, ve = 1.0 - smoothstep(0.3, 0.65, fwidth(f)), cinc = 1.0 - smoothstep(0.1, 0.22, sat), ox = smoothstep(0.56, 0.74, texture2D(uPDet, vSeeW.xy / 210.0 + 0.2).a * 0.8 + (r1.b - 0.5) * 0.9 + 0.08) * 0.6;
           pG = gu * cos(f * 6.2832) * 6.2832 * 5.0 * 0.14 * ve + pVista(vec3((r1.rg - 0.5) * 0.14, 0.0));
-          pM = cinc * 0.8 * (1.0 - ox); pR = mix(mix(0.42, 0.36, cinc) + (1.0 - ve) * 0.14 + r1.b * 0.1, 0.92, ox); pF = mix(0.075, 0.03, ox);
+          pM = cinc * 0.4 * (1.0 - ox); pR = mix(mix(0.42, 0.36, cinc) + (1.0 - ve) * 0.14 + r1.b * 0.1, 0.92, ox); pF = mix(0.075, 0.03, ox);
           diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 + 0.1 * cinc), vec3(0.47, 0.27, 0.17) * (0.7 + 0.6 * r1.b), ox * 0.6);
         #elif PTECHO == 2 // teja: media caña por teja, cada una de su tono
           float fila = vUv.y * 6.0, f = vUv.x * 8.0 + 0.5 * mod(floor(fila), 2.0), ve = 1.0 - smoothstep(0.25, 0.6, max(fwidth(f), fwidth(fila)));
           pG = (gu * cos(f * 6.2832) * 6.2832 * 8.0 * 0.16 - gv * 6.0 * 0.25 * (fract(fila) - 0.3)) * ve + pVista(vec3((r1.rg - 0.5) * 0.25, 0.0));
           diffuseColor.rgb *= 0.84 + 0.3 * mix(0.5, pH(floor(vec2(f, fila))), ve); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.28, 0.27, 0.2), smoothstep(0.55, 0.7, r1.a) * 0.35); pR = 0.72; pF = 0.05;
-        #else // losa pintada o membrana aluminizada, con charcos si está mojado
+        #else // losa pintada o membrana aluminizada
           float membr = PTECHO == 4 ? 1.0 - smoothstep(0.08, 0.2, sat) : 0.0; pG = pVista(vec3((r1.rg - 0.5) * mix(0.45, 0.3, membr), 0.0)); pM = membr * 0.35; pR = mix(0.86, 0.5 + r1.b * 0.2, membr); pF = 0.04;
           diffuseColor.rgb *= (0.86 + 0.26 * r1.b) * (0.86 + 0.24 * r2.a);
-          float ch = smoothstep(0.52, 0.6, r2.a) * uMoj * step(0.9, horiz); diffuseColor.rgb *= 1.0 - 0.28 * uMoj - 0.15 * ch; pR = mix(pR * (1.0 - 0.35 * uMoj), 0.06, ch); pF = mix(pF + 0.08 * uMoj, 0.28, ch); pM *= (1.0 - ch) * (1.0 - 0.5 * uMoj); pG *= 1.0 - ch; pSol = mix(0.4, 0.22, uMoj);
-        #endif
-        #if PTECHO < 3
-          pR *= 1.0 - 0.25 * uMoj; pF += 0.03 * uMoj; pSol = 0.24; diffuseColor.rgb *= 1.0 - 0.18 * uMoj;
         #endif`,
       liso: `
         vec3 b = diffuseColor.rgb; float l = pLum(b), sat = max(b.r, max(b.g, b.b)) - min(b.r, min(b.g, b.b)); vec4 r1 = texture2D(uPRev, (vSeeW.xy + vSeeW.zz * vec2(0.7, 0.4)) / 24.0); // parapetos, toldos, tanques y aires
@@ -142,7 +127,7 @@ window.PBR = (() => {
       Object.assign(sh.uniforms, U);
       let f = defs + '\n' + sh.fragmentShader; const r = (a, b) => { if (!f.includes(a)) console.error('PBR: falta ' + a); f = f.replace(a, b); };
       r('void main() {', BASE + '\nvoid main() {');
-      if (tipo === 'piso') r('if (uDet > 0.75) normal = cRelieve(normal, -vViewPosition, cAl);', ''); // en un charco, ese relieve hace chispas
+      if (tipo === 'piso') r('if (uDet > 0.75) normal = cRelieve(normal, -vViewPosition, cAl);', ''); // tiene el suyo
       // el relieve necesita la normal: se arma antes que la rugosidad
       r('#include <roughnessmap_fragment>', ''); r('#include <metalnessmap_fragment>', '');
       r('#include <normal_fragment_maps>', (tipo === 'piso' ? '#include <normal_fragment_maps>\n' : '') + '{' + RECETA[tipo] + `\n}
@@ -166,34 +151,14 @@ window.PBR = (() => {
     return {
       U, sombreador, nuevo, ambiente,
       // faroles y faros cercanos (los junta addLight de render3d.js)
-      luces: [], cuadro(t, x, y, noche) {
-        U.uPT.value = t; U.uMoj.value = P.mojado; U.uPSol.value = 1 - 0.68 * noche; // la luna brilla menos que el sol
-         const l = this.luces; l.sort((a, b) => (a[0] - x) ** 2 + (a[1] - y) ** 2 - (b[0] - x) ** 2 - (b[1] - y) ** 2); const n = U.uNLuz.value = Math.min(NLUZ, l.length);
-        for (let i = 0; i < n; i++) { const q = l[i]; U.uLuzP.value[i].set(q[0], -q[1], q[2], q[3]); U.uLuzC.value[i].set(q[4], q[5], q[6]).multiplyScalar(noche); } l.length = 0;
+      luces: [], cuadro(x, y, noche) {
+        U.uPSol.value = 1 - 0.68 * noche; // la luna brilla menos que el sol
+         const l = this.luces; l.sort((a, b) => (a[0] - x) ** 2 + (a[1] - y) ** 2 - (b[0] - x) ** 2 - (b[1] - y) ** 2); const n = U.uNLuz.value = Math.min(NLUZ, l.length), d2 = q => (q[0] - x) ** 2 + (q[1] - y) ** 2, tope = l.length > NLUZ ? d2(l[NLUZ]) : Infinity; // las últimas entran y salen de a poco
+        for (let i = 0; i < n; i++) { const q = l[i]; U.uLuzP.value[i].set(q[0], -q[1], q[2], q[3]); U.uLuzC.value[i].set(q[4], q[5], q[6]).multiplyScalar(noche * (1 - (d2(q) / tope) ** 2)); } l.length = 0;
       },
       soltar(m) { const i = MATS.indexOf(m); if (i >= 0) MATS.splice(i, 1); },
       FICHA_TECHO: { chapa: 1, teja: 2, losa: 3, membrana: 4 },
     };
   }
-
-  // ------------------------------------------------------------ botones de la prueba: antes/después, calle mojada, hora, y cuadros por segundo
-  addEventListener('load', () => {
-    const C = window.Chipa, R3 = window.__game && window.__game.R3; if (!C || !R3) return;
-    const css = document.createElement('style');
-    css.textContent = `#pbr { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 60; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 96vw; font: 600 15px/1.2 'Fredoka', system-ui, sans-serif; }
-      #pbr button, #pbr span { min-height: 40px; padding: 9px 13px; font: inherit; color: #fff; background: rgba(27,32,48,.9); border: 2px solid #3a4468; border-radius: 12px; } #pbr button { cursor: pointer; } #pbr button.si { border-color: #f0c030; }
-      #pbr span { min-width: 92px; text-align: center; border-color: transparent; font-variant-numeric: tabular-nums; }`;
-    document.head.appendChild(css); const caja = document.createElement('div'); caja.id = 'pbr'; document.body.appendChild(caja);
-    const HORAS = [['mañana', 10], ['atardecer', 19], ['noche', 21.5]]; let h = 0;
-    const boton = (txt, f) => { const b = document.createElement('button'); b.type = 'button'; const pinta = () => { const [t, si] = txt(); b.textContent = t; b.classList.toggle('si', si); };
-      for (const e of ['pointerdown', 'touchstart']) b.addEventListener(e, ev => ev.stopPropagation()); b.addEventListener('click', () => { f(); pinta(); b.blur(); }); pinta(); caja.appendChild(b); }; // blur: que ESPACIO y ENTER sigan siendo del juego
-    const poner = () => { if (C.vida) C.vida.setHora(HORAS[h][1]); R3.setDay(HORAS[h][1]); };
-    boton(() => [P.activo ? 'Después (PBR)' : 'Antes', P.activo], () => R3.usarPBR(!P.activo));
-    boton(() => [P.mojado ? 'Calle mojada' : 'Calle seca', !!P.mojado], () => { P.mojado = P.mojado ? 0 : 1; });
-    boton(() => ['Hora: ' + HORAS[h][0], false], () => { h = (h + 1) % HORAS.length; poner(); });
-    const fps = document.createElement('span'); caja.appendChild(fps); let n = 0, t0 = performance.now();
-    (function contar() { n++; const t = performance.now(); if (t - t0 > 1000) { fps.textContent = Math.round(n * 1000 / (t - t0)) + ' cuadros/s'; n = 0; t0 = t; } requestAnimationFrame(contar); })();
-    C.teleport(70760, 30672); poner();
-  });
   return P;
 })();
