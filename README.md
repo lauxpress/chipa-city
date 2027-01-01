@@ -294,6 +294,11 @@ esquina. En la vereda espera **Limonacho**, que da la misión secundaria "Los li
 Santa Ana (`game/quinta_limones.js`), sacudir los limoneros sin que Pocha, la gansa, te corra a picotazos, y volver con la carga.
 El viaje se puede manejar entero o acortar. Las misiones secundarias van en `game/missions_sec.js`.
 
+**La camioneta amarilla.** Una camioneta con el símbolo de biohazard, siempre estacionada, que cada cuatro horas de juego amanece en otra calle del
+barrio donde andás (☣ en el mapa). Subirse (ENTER) abre una misión secundaria: la ciudad queda vacía, sin luz y con niebla, y hay que aguantar
+siete olas de zombies, de 8 a más de 60. Entre ola y ola la camioneta cura y deja armas; lejos de ella la niebla quema. Las armas que gastes o te presten
+ahí no cambian las tuyas. Si perdés, se reintenta desde la ola en la que caíste. Está en `game/zombies.js`.
+
 **Otto, el librero.** En la Peatonal Junín, frente a la Plaza Vera, tiene su puesto y da "Los libros de Otto": repartir seis libros en seis
 zonas de Corrientes (Parque Mitre, Costanera Sur, Camba Cuá, Huracán, el cementerio y el IOSCor). Nadie dice el título: hay que
 escuchar y elegir cuál darle.

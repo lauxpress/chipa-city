@@ -120,7 +120,7 @@ doble fondo: un badajo. La campana cuenta de quién es la costa, y el Ministro (
 
 Al cumplir, El Chamigo saca su tapa y se reparten tres metas: sin fallar, en menos de `par` y la `extra` de cada misión (oro, plata, bronce).
 
-**Secundarias (`missions_sec.js`).** No suman a las 20. Hay dos: "Los libros de Otto" (`vehicle` con `fijo`, `libros`), que da Otto en la Junín, y "Los limones de Limonacho" (`choice`, `viaje`, `limones`), que
+**Secundarias (`missions_sec.js`).** No suman a las 20. "La camioneta amarilla" (`oleadas`) se abre al subirse a la camioneta de `zombies.js`: siete olas; meta extra: que te alcancen menos de 12 veces. Las otras dos las da alguien: "Los libros de Otto" (`vehicle` con `fijo`, `libros`), que da Otto en la Junín, y "Los limones de Limonacho" (`choice`, `viaje`, `limones`), que
 empieza en la vereda del Edificio Lavalle y va a la Quinta Los Limones, en Santa Ana. Meta extra: ni un picotazo de la gansa.
 
 ---

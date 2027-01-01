@@ -519,7 +519,7 @@ function boot() {
     givers.clear();
     // primero las disponibles: si un personaje da varias misiones en el mismo lugar (Ña Cata en la Plaza 25 de Mayo),
     // se ve una sola vez y ENTER ofrece la que está disponible; las repeticiones quedan para cuando no hay otra.
-    const order = [...MISSIONS, ...SEC].map(m => ({ m, st: statusOf(m) })).filter(o => o.st !== 'bloqueada')
+    const order = [...MISSIONS, ...SEC].filter(m => !m.sinDador).map(m => ({ m, st: statusOf(m) })).filter(o => o.st !== 'bloqueada') // sinDador: no la da nadie en la calle
       .sort((a, b) => (a.st === 'disponible' ? 0 : 1) - (b.st === 'disponible' ? 0 : 1) || (b.m.n || 0) - (a.m.n || 0));
     for (const { m, st } of order) {
       const at = resolveAt(m.giver && m.giver.at, { x: C.player.x + 40, y: C.player.y });
@@ -1730,6 +1730,7 @@ function boot() {
     status: id => { const m = byId(id); return m ? statusOf(m) : null; },
     start(id) { const m = byId(id); if (m && !active) startMission(m); return !!m; },
     cancel: cancelRun, retry,
+    ofrecer(id) { const m = byId(id); if (!m || active || uiBlocking()) return false; hideFail(); openCard(m); return true; }, // abre la ficha para aceptarla
     skip() { DEBUG.skip(); },                                         // da por cumplido el paso actual (pruebas)
     debug: null,
     reset() { if (active) cancelRun(); progress = { done: {}, flags: {} }; saveProgress(); placeGivers(); },

@@ -1634,7 +1634,7 @@ function sfxAt(x, y, fn) { const d = Math.sqrt(dist2(x, y, cam.x, cam.y)); const
 // - modal: mientras sea un objeto (p. ej. una escena 3D o el fútbol), el mundo queda en pausa y no se dibuja
 const HOOKS = { horn: [], update: [], interact: [], render2d: [], keydown: [] };
 const MARKERS = [];
-let MODAL = null, PAUSED = false;
+let MODAL = null, PAUSED = false, VACIO = false; // VACIO: ciudad sin tránsito ni vecinos (zombies.js)
 const ICONS = []; // lugares fijos del minimapa y del mapa grande: { x, y, color, ch, name }
 // ============================================================ ESTADO
 const cars = [], peds = [], bullets = [], parts = [], pickups = [];
@@ -2351,12 +2351,15 @@ function makePed(x, y, o) {
     spr: o ? pedSprites(o) : GENTE.vecino(zonaDe(x, y), pedSprites), fx: 0, fy: 0, z: 0 };
   peds.push(p); return p;
 }
-function scare(p, x, y, t = 4) { if (p.dead || p.cop) return; p.state = 'flee'; p.flee = t; p.fx = x; p.fy = y; p.t = 0; }
+function scare(p, x, y, t = 4) { if (p.dead || p.cop || p.monstruo) return; p.state = 'flee'; p.flee = t; p.fx = x; p.fy = y; p.t = 0; }
 function alertPeds(x, y, r) { for (const p of peds) if (dist2(p.x, p.y, x, y) < r * r) scare(p, x, y, rand(3, 6)); }
+// Un peatón con cabeza propia (zombies, lobizones): p.monstruo = true (no es delito, el juego no lo asusta ni lo saca a la siesta, y la puntería lo
+// prefiere), p.ia(p, dt) lo mueve en vez de updatePed y p.resiste(daño, bala) le descuenta vida: devuelve true si aguantó.
+const GOLPE = 120; // lo que le saca a un monstruo una explosión o un atropello
 function killPed(p, byPlayer = false) {
-  if (p.dead) return;
+  if (p.dead || p.resiste && p.resiste(GOLPE, null)) return;
   p.dead = true; splat(p.x, p.y);
-  if (byPlayer) { player.score += p.cop ? 30 : 10; crime(p.cop ? 3 : 1, p.cop ? 'policia' : 'homicidio'); }
+  if (byPlayer && !p.monstruo) { player.score += p.cop ? 30 : 10; crime(p.cop ? 3 : 1, p.cop ? 'policia' : 'homicidio'); }
   sfxAt(p.x, p.y, v => sfx.blip(220, 0.12, 0.12 * v));
 }
 function updatePed(p, dt) {
@@ -2467,7 +2470,7 @@ function aimTarget(a) {
     const off = Math.abs(angDiff(Math.atan2(dy, dx), a)); if (off > (w < 1 ? 1.1 : 0.5)) return;
     const sc = (d + off * 110) * w; if (sc < bs && see(o)) { bs = sc; best = o; }
   };
-  for (const p of peds) if (!p.dead && !p.mission) tryIt(p, p.cop && p.chase ? 0.45 : 1.3);
+  for (const p of peds) if (!p.dead && !p.mission) tryIt(p, p.cop && p.chase || p.monstruo ? 0.45 : 1.3);
   for (const c of cars) if (c.mode === 'cop' && !c.wreck) tryIt(c, 0.7);
   if (POL.heli && !POL.heli.cae && !WEAPONS[player.weapon].tira) tryIt({ x: POL.heli.x, y: POL.heli.y, z: player.z || 0 }, 0.9);
   const t = WEAPONS[player.weapon].tira; if (t === 'misil' && window.ARMAS) best = window.ARMAS.blanco(a, best, bs); // torres y demás cosas rompibles
@@ -2491,7 +2494,7 @@ function updateBullets(dt) {
     for (let i = 0; i < steps && b.life > 0; i++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
       if (solidPx(b.x, b.y) && !enAlto(b.owner === 'player' ? player : b.owner)) { sparks(b.x - b.vx * 0.005, b.y - b.vy * 0.005, 3); b.life = 0; if (b.owner === 'player' && window.DESTRUCCION) window.DESTRUCCION.bala(b.x, b.y, b.dmg); break; }
-      for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < 25) { if (!POL.frena(p, b)) { killPed(p, b.owner === 'player'); if (b.pasa-- > 0) continue; } b.life = 0; break; }
+      for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < (p.radio || 5) ** 2) { if (!POL.frena(p, b)) { killPed(p, b.owner === 'player'); if (b.pasa-- > 0) continue; } b.life = 0; break; }
       if (b.life > 0 && POL.balaHeli(b)) b.life = 0;
       if (b.life <= 0) break;
       if (b.owner !== 'player' && !player.car && !player.bus && !player.dead && dist2(player.x, player.y, b.x, b.y) < 25) {
@@ -2898,6 +2901,7 @@ function drawMini() {
   if (POL.zona) { const p = at(POL.zona.x, POL.zona.y); g.fillStyle = blink ? 'rgba(255,60,60,0.26)' : 'rgba(60,110,255,0.26)'; g.beginPath(); g.arc(p[0], p[1], 650 / TS, 0, 7); g.fill(); } // donde te están buscando
   if (POL.heli) { const p = at(POL.heli.x, POL.heli.y); if (inn(p)) { g.strokeStyle = blink ? '#ff2a2a' : '#3a70ff'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(p[0] - 3, p[1] - 3); g.lineTo(p[0] + 3, p[1] + 3); g.moveTo(p[0] + 3, p[1] - 3); g.lineTo(p[0] - 3, p[1] + 3); g.stroke(); } }
   for (const c of cars) if (c.cop && c.mode === 'cop') { const p = at(c.x, c.y); if (inn(p)) { g.fillStyle = blink ? '#ff2a2a' : '#3a70ff'; g.beginPath(); g.arc(p[0], p[1], 2.2, 0, 7); g.fill(); } }
+  for (const q of peds) if (q.monstruo && !q.dead) { const p = at(q.x, q.y); if (inn(p)) { g.fillStyle = '#10131c'; g.fillRect(p[0] - 1.7, p[1] - 1.7, 3.4, 3.4); g.fillStyle = '#ff4a3a'; g.fillRect(p[0] - 1.1, p[1] - 1.1, 2.2, 2.2); } }
   for (const m of MARKERS) { // objetivos de misión (en el borde si quedan lejos)
     let [x, y] = at(m.x, m.y); const k = Math.max(Math.abs(x - S / 2), Math.abs(y - S / 2)) / (S / 2 - 4);
     if (k > 1) { x = S / 2 + (x - S / 2) / k; y = S / 2 + (y - S / 2) / k; }
@@ -3078,7 +3082,7 @@ function update(dt) {
     carHitsPeople(a);
   }
   POL.antes();
-  for (const p of peds) { if (p.cop && p.chase && !p.dead) POL.piePaso(p, dt); else updatePed(p, dt); if (!p.dead) pushOutOfCars(p, 3); }
+  for (const p of peds) { if (p.cop && p.chase && !p.dead) POL.piePaso(p, dt); else if (p.ia) { if (!p.dead) p.ia(p, dt); } else updatePed(p, dt); if (!p.dead) pushOutOfCars(p, 3); }
   POL.paso(dt);
   updatePoles(dt);
   updateBullets(dt);
@@ -3108,11 +3112,11 @@ function update(dt) {
       if (dist2(q.x, q.y, cam.x, cam.y) > 950 * 950 || (q.cop && !q.chase && !visible(q.x, q.y, 60))) peds.splice(i, 1);
     }
     streamParked();
-    if (simT > repBusT) { repBusT = simT + 30; reponerBuses(); }
+    if (!VACIO && simT > repBusT) { repBusT = simT + 30; reponerBuses(); }
     let ai = 0; for (const c of cars) if (c.mode === 'ai' && !c.isBus) ai++;
-    for (let k = 0; k < 4 && ai < AI_TARGET; k++, ai++) spawnAI();
+    for (let k = 0; !VACIO && k < 4 && ai < AI_TARGET; k++, ai++) spawnAI();
     let alive = 0; for (const p of peds) if (!p.dead) alive++;
-    for (let k = 0; k < 6 && alive < PED_TARGET; k++, alive++) spawnPed();
+    for (let k = 0; !VACIO && k < 6 && alive < PED_TARGET; k++, alive++) spawnPed();
   }
   if ((saveT -= dt) <= 0) { saveT = 5; savePlayer(); }
   updateHud(dt);
@@ -3236,7 +3240,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     // para armas.js y destruccion.js
     motor: { toPhys, herir, sfxAt, scorch, parts, balas: bullets, pickups, PICK_TYPES, solidDisco, solidClear, polesNear, visible, sameLevel,
       voltear(p, a) { if (p.down) return; p.down = true; p.fall = 0; p.fa = a; p.t = 45; DOWN.push(p); },
-      temblor(v) { shake = Math.max(shake, v); }, get simT() { return simT; }, get sacudon() { return shake; } },
+      temblor(v) { shake = Math.max(shake, v); }, get vacio() { return VACIO; }, set vacio(v) { VACIO = !!v; }, get simT() { return simT; }, get sacudon() { return shake; } },
     enAlto, ponerBus, makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,
     carSprite, busSprite, pedSprites, randomOutfit,
     nearestDriveEdge, nearestNode, findPath, streetName, lanePoint, laneInfo,

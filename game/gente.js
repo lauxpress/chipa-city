@@ -9,6 +9,7 @@
 //   abajo   pantalon · short · pollera · vestido · bombacha · malla · boxer        tela2  segundo color de la prenda
 //   gorro   gorra · gorraatras · sombrero · boina · casco · panuelo · vincha · capucha · quepis · plumas        colGorro
 //   extras  mochila · cartera · bolsa · maletin · anteojos · negros · barba · bigote · mate · baston · auriculares · acordeon · camara · caja · panuelito · estetoscopio
+//   bestia  true: lobizón (hocico, orejas, garras, lomo y cola; con cuerpo 'bestia')        blanco  color del blanco del ojo
 //   aro     color de un arito en una sola oreja        bigote  alto del bigote (0.35 = tupido)
 //   paso    velocidad al caminar (1 = normal)
 (function () {
@@ -22,7 +23,7 @@
   // ================================================================ huesos: [padre, x, y, z]; y de los brazos depende del ancho
   const RAIZ = 0, PIE1 = 1, PIE2 = 2, CAN1 = 3, CAN2 = 4, BRA1 = 5, BRA2 = 6, ANT1 = 7, ANT2 = 8, CAB = 9;
   const CUERPOS = { // alto total, ancho de hombros, espesor, panza, cabeza
-    medio: [1, 1, 1, 0, 1], flaco: [1.03, 0.86, 0.9, 0, 0.96], grande: [1.08, 1.22, 1.2, 1, 1], alto: [1.13, 0.98, 1, 0, 0.94], bajo: [0.9, 1.06, 1.08, 0.7, 1.04], nene: [0.72, 0.84, 0.94, 0, 1.24],
+    medio: [1, 1, 1, 0, 1], flaco: [1.03, 0.86, 0.9, 0, 0.96], grande: [1.08, 1.22, 1.2, 1, 1], alto: [1.13, 0.98, 1, 0, 0.94], bajo: [0.9, 1.06, 1.08, 0.7, 1.04], nene: [0.72, 0.84, 0.94, 0, 1.24], bestia: [1.6, 1.34, 1.35, 0, 1.12],
   };
 
   // ================================================================ un aspecto → piezas
@@ -85,7 +86,7 @@
     // ---- cabeza (relativa al cuello, z = 7.6)
     const q = (forma, x, y, z, sx, sy, sz, c, k, rx, ry, cara) => p(CAB, forma, x, y, z, sx, sy, sz, c, k, rx, ry, cara);
     q('c', 0, 0, 1.6, 3.1, 3.1, 3.1, skin, 1, 0, 0, true); for (const s of [1, -1]) q('c', 0, s * 1.62, 1.5, 0.7, 0.35, 0.8, skin, 0.94);
-    if (!o.negros && !hay('negros')) for (const s of [1, -1]) { q('c', 1.54, s * 0.75, 1.75, 0.12, 0.85, 0.75, '#ffffff', 1, 0, 0, true); q('c', 1.59, s * 0.68, 1.72, 0.14, 0.48, 0.68, o.ojos || '#1a1a22', 1, 0, 0, true); q('c', 1.6, s * 0.75, 2.32, 0.14, 0.9, 0.22, hair, 0.85, 0, 0, true); }
+    if (!o.negros && !hay('negros')) for (const s of [1, -1]) { q('c', 1.54, s * 0.75, 1.75, 0.12, 0.85, 0.75, o.blanco || '#ffffff', 1, 0, 0, true); q('c', 1.59, s * 0.68, 1.72, 0.14, 0.48, 0.68, o.ojos || '#1a1a22', 1, 0, 0, true); q('c', 1.6, s * 0.75, 2.32, 0.14, 0.9, 0.22, hair, 0.85, 0, 0, true); }
     q('c', 1.7, 0, 1.25, 0.4, 0.55, 0.6, skin, 0.93); q('c', 1.56, 0, 0.62, 0.1, f ? 0.95 : 1.1, 0.26, f ? (o.labios || '#b8404a') : '#8a4a3a', 1, 0, 0, true);
     if (f && o.aros) for (const s of [1, -1]) q('b', 0.1, s * 1.9, 0.85, 0.45, 0.45, 0.55, o.aros);
     if (o.aro) q('b', 0.1, 1.85, 0.95, 0.35, 0.3, 0.4, o.aro); // uno solo, de cualquier figura
@@ -113,6 +114,15 @@
     else if (pl === 'calva') { q('c', -1.4, 0, 1.7, 0.6, 3.35, 1.3, hair); for (const s of [1, -1]) q('c', -0.5, s * 1.6, 1.95, 1.8, 0.35, 0.9, hair); if (!tapa) q('c', -0.1, 0, 3.2, 2.5, 2.5, 0.3, skin, 1.08); }
     else if (pl === 'rapado') { if (!tapa) q('c', -0.15, 0, 2.95, 3.2, 3.2, 0.6, hair, 1.35); q('c', -1.4, 0, 2.1, 0.4, 3.2, 1.8, hair, 1.35); }
     else if (pl === 'cresta') { q('c', -0.15, 0, 2.95, 3.2, 3.2, 0.5, hair, 1.35); q('c', -0.2, 0, 3.7, 3.2, 0.9, 1.5, o.colCresta || hair); }
+    if (o.bestia) { // lobizón: hocico con colmillos, orejas en punta, melena en el lomo, manos con garras y cola
+      const osc = '#15110f', dien = '#f4ecd8';
+      q('c', 2.35, 0, 1.15, 2, 1.7, 1.05, skin, 1.12); q('c', 2.1, 0, 0.35, 1.7, 1.4, 0.45, skin, 0.85, 0, 0.16); q('c', 3.35, 0, 1.55, 0.45, 0.85, 0.5, osc); q('c', 2.2, 0, 0.68, 1.8, 1.45, 0.2, '#7a1c1c');
+      for (const s of [1, -1]) { q('k', 3, s * 0.6, 0.4, 0.3, 0.3, 0.75, dien, 1, Math.PI); q('k', 2.7, s * 0.55, 0.75, 0.26, 0.26, 0.55, dien); q('k', -0.3, s * 1.25, 4, 0.9, 1.2, 2.3, skin, 1, s * -0.25); q('k', 0.05, s * 1.25, 3.9, 0.4, 0.7, 1.6, '#8a5a50', 1, s * -0.25); q('c', 1.65, s * 0.8, 2.3, 0.35, 1.25, 0.4, osc, 1, s * 0.3); q('c', 0.2, s * 1.9, 0.7, 1.9, 0.7, 1.9, hair, 0.85, s * 0.25); }
+      p(RAIZ, 'b', -0.5, 0, 7.3, 3.9, tw * 1.08, 2.9, hair, 0.85); for (let i = 0; i < 5; i++) p(RAIZ, 'k', -td / 2 - 0.35, (i % 2 - 0.5) * 0.9, 8 - i * 0.85, 1.1, 1.3, 1.7, hair, 0.72, 0, -0.9);
+      p(RAIZ, 'c', td / 2, 0, 6.5, 0.7, tw * 0.55, 1.9, skin, 1.3); p(RAIZ, 'c', -td / 2 - 0.9, 0, 3.7, 2.6, 0.9, 0.9, hair, 0.9, 0, -0.5); p(RAIZ, 'b', -td / 2 - 2.5, 0, 2.9, 2.3, 1.4, 1.5, hair, 0.8, 0, -0.5);
+      for (const an of [ANT1, ANT2]) { p(an, 'c', 0, 0, -1.9, bw + 0.35, bw + 0.35, 1, skin, 0.8); for (const s of [-1, 0, 1]) p(an, 'k', 0.35, s * 0.5, -2.75, 0.32, 0.32, 1.2, dien, 1, Math.PI); } for (const br of [BRA1, BRA2]) p(br, 'b', 0, 0, -0.1, bw + 0.9, bw + 0.9, 1.9, skin, 0.9);
+      for (const ca of [CAN1, CAN2]) for (const s of [-1, 0, 1]) p(ca, 'k', 1.75, s * 0.5, -1.75, 0.3, 0.3, 0.8, dien, 1, 0, Math.PI / 2);
+    }
     // ---- gorros
     const cg = o.colGorro || '#c83a3a';
     if (gor === 'gorra' || gor === 'gorraatras') { const s = gor === 'gorra' ? 1 : -1; q('c', -0.05, 0, 3.15, 3.5, 3.5, 1.3, cg); q('c', s * 2.2, 0, 2.7, 1.9, 2.9, 0.3, cg, 0.75); q('c', s * 1.72, 0, 3.2, 0.12, 1.1, 0.7, '#f2f2ee'); q('b', 0, 0, 3.85, 0.6, 0.6, 0.4, cg, 0.75); }
@@ -137,7 +147,7 @@
     if (hay('baston')) { p(ANT1, 'l', 0.3, 0, -2.9, 0.4, 0.4, 4.6, '#6a4428', 1, 0, 0.3); pose.a1 = -0.25; pose.c1 = -0.25; }
     if (hay('mate')) { p(ANT1, 'k', 0.9, 0, -1.7, 0.9, 1.1, 1.1, '#6a3a1c', 1, 0, Math.PI / 2 + Math.PI); p(ANT1, 'c', 1.5, 0, -1.9, 1.5, 0.2, 0.2, '#d8dce4', 1, 0, 0.35); pose.a1 = -0.55; pose.c1 = -1.35;
       p(RAIZ, 'l', 0.8, -by + 0.1, 5.6, 1.35, 1.35, 3.4, o.colTermo || '#c8ccd4', 1, 0, 0.5); p(RAIZ, 'l', 1.7, -by + 0.1, 7.2, 1.1, 1.1, 0.7, '#1a1a22', 1, 0, 0.5); pose.a2 = -0.35; pose.c2 = -0.9; }
-    m = { P, alto, by, cab, pose }; hechos.set(o, m); return m;
+    m = { P, alto: alto * (o.escala || 1), by, cab, pose }; hechos.set(o, m); return m;
   }
   // los aspectos viejos (hat, glasses, beard, mustache, headband, style) siguen valiendo
   G.normal = o => {
@@ -183,15 +193,16 @@
     const f = p.anim * Math.PI / 2, corre = !p.dead && (Math.hypot(p.vx || 0, p.vy || 0) > 70 || p.state === 'flee' || (o.paso || 1) > 1.6), mueve = anda && !(p.dead && !p.camina), am = mueve ? (corre ? 1.05 : 0.62) : 0, sw = Math.sin(f) * am, k = caido ? 0.8 : 1;
     const nino = 2.2 + ((p.x * 7 + p.y * 13) % 5 + 5) % 5 * 0.2, bob = mueve ? Math.abs(Math.cos(f)) * (corre ? 0.7 : 0.3) : caido ? 0 : Math.sin(reloj * nino) * 0.06;
     qa.setFromAxisAngle(EZ, -p.a); if (caido) qa.multiply(qb.setFromAxisAngle(EY, -Math.PI / 2)); else if (corre && mueve) qa.multiply(qb.setFromAxisAngle(EY, 0.14));
-    E.compose(va.set(p.x, -p.y, (p.z || 0) + (caido ? 1.6 : bob)), qa, vs.set(m.alto, m.alto, m.alto)); H[0].copy(E);
+    if (p.inclina && !caido) qa.multiply(qb.setFromAxisAngle(EY, p.inclina)); const alto = m.alto * (p.escala || 1);
+    E.compose(va.set(p.x, -p.y, (p.z || 0) + (p.salto || 0) + (caido ? 1.6 : bob)), qa, vs.set(alto, alto, alto)); H[0].copy(E);
     const P = m.pose, dobla = v => mueve ? Math.max(0, v) * (corre ? 1.5 : 0.8) : 0, c = Math.cos(f), estira = caido ? 0.35 : 0;
     hueso(PIE1, E, 0, 1.12, 3.95, sw, estira * 0.5); hueso(PIE2, E, 0, -1.12, 3.95, -sw, -estira * 0.5);
     hueso(CAN1, H[PIE1], 0, 0, -1.95, dobla(-c), 0); hueso(CAN2, H[PIE2], 0, 0, -1.95, dobla(c), 0);
     const codo = corre && mueve ? -1.5 : -0.18, baila = p.baila ? Math.sin(reloj * 6 + nino * 9) : 0;
-    const a1 = gun ? -1.45 : p.saluda ? -2.7 : P.a1 !== undefined ? P.a1 : -sw * 0.9 - baila * 0.5, a2 = gun && p.dosManos ? -1.35 : P.a2 !== undefined ? P.a2 : sw * 0.9 + baila * 0.5;
+    const a1 = gun ? -1.45 : p.garras ? -2.3 : p.saluda ? -2.7 : P.a1 !== undefined ? P.a1 : -sw * 0.9 - baila * 0.5, a2 = gun && p.dosManos ? -1.35 : p.garras ? -2.1 : P.a2 !== undefined ? P.a2 : sw * 0.9 + baila * 0.5;
     hueso(BRA1, E, 0, gun ? 3.05 : m.by, 7.5, a1, gun ? 0 : 0.07 + estira * 3); hueso(BRA2, E, 0, -m.by, 7.5, a2, gun && p.dosManos ? 0.75 : -0.07 - estira * 3);
     hueso(ANT1, H[BRA1], 0, 0, -1.7, gun ? 0 : p.saluda ? -0.3 + Math.sin(reloj * 8) * 0.35 : P.c1 !== undefined ? P.c1 : codo, 0); hueso(ANT2, H[BRA2], 0, 0, -1.7, P.c2 !== undefined ? P.c2 : codo, 0);
-    hueso(CAB, E, 0, 0, 7.6, corre && mueve ? -0.1 : 0, 0, m.cab); if (!mueve && !caido) H[CAB].multiply(W2.makeRotationZ(Math.sin(reloj * 0.7 + nino * 11) * 0.22));
+    hueso(CAB, E, 0, 0, 7.6, (corre && mueve ? -0.1 : 0) - (caido ? 0 : p.inclina || 0), 0, m.cab); if (!mueve && !caido) H[CAB].multiply(W2.makeRotationZ(Math.sin(reloj * 0.7 + nino * 11) * 0.22));
     for (const t of m.P) { W2.multiplyMatrices(H[t.hueso], t.M); poner(t.forma, W2, t.col, k); }
     if (p.aro) aro(p, m.alto);
   };

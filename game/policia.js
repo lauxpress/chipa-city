@@ -66,13 +66,13 @@
     }
     function testigo(ruido) { // un peatón cerca que lo vio, o un conductor que pasaba
       let mejor = null, bd = 240 * 240;
-      for (const p of peds) { if (p.dead || p.cop || p.mission || p.stand) continue; const d = dist2(p.x, p.y, player.x, player.y); if (d < bd && (ruido || libre(p.x, p.y, player.x, player.y))) { bd = d; mejor = p; } }
+      for (const p of peds) { if (p.dead || p.cop || p.mission || p.stand || p.monstruo) continue; const d = dist2(p.x, p.y, player.x, player.y); if (d < bd && (ruido || libre(p.x, p.y, player.x, player.y))) { bd = d; mejor = p; } }
       if (mejor) return mejor;
       for (const c of cars) if (c.mode === 'ai' && c.npc && dist2(c.x, c.y, player.x, player.y) < 190 * 190) return c;
       return null;
     }
     function crimen(n, tipo = 'grave') {
-      if (player.dead) return;
+      if (player.dead || window.Chipa && window.Chipa.motor.vacio) return; // con la ciudad vacía no hay a quién llamar
       const D = DELITOS[tipo] || DELITOS.grave;
       if (tipo === 'homicidio' || tipo === 'policia') { rafaga = rafagaT > 0 ? rafaga + 1 : 0; rafagaT = 10; n *= Math.min(2, 1 + rafaga * 0.2); } // una matanza sube más rápido
       if (D.seguro || nivel > 0 && visto || teVeUnPolicia()) return sumar(n, D.techo);
@@ -219,6 +219,7 @@
       sfxAt(quien.x, quien.y, v => sfx.burst(0.1, 0.22 * v, 2800));
     }
     function frena(p, b) { // el chaleco para la bala
+      if (p.resiste) { if (!p.resiste(b.dmg, b)) return false; G.sparks(b.x, b.y, 2); return true; } // monstruos: ver killPed en game.js
       if (!(p.chaleco > 0) || b.owner !== 'player') return false;
       p.chaleco -= b.dmg; G.sparks(b.x, b.y, 3); crimen(0.4, 'tiroteo'); return true;
     }
@@ -280,7 +281,7 @@
 
     // ---------------------------------------------------------------- patrulla de ronda: algún auto del tránsito, lejos de la vista, pasa a ser un móvil
     function ronda(dt) {
-      rondaT -= dt; if (rondaT > 0) return; rondaT = 6;
+      rondaT -= dt; if (rondaT > 0 || window.Chipa.motor.vacio) return; rondaT = 6;
       if (cars.some(c => c.cop && c.mode === 'ai') || rand() < 0.4) return;
       const c = cars.find(k => k.mode === 'ai' && !k.isBus && !k.route && !k.mission && !k.custom && k.npc && VTYPE[k.type] && !VTYPE[k.type].moto && k.l < 27 && !G.visible(k.x, k.y, 70)); if (!c) return;
       const t = rand() < 0.65 ? 'police' : 'pol_camioneta', V = VTYPE[t]; if (!V) return;

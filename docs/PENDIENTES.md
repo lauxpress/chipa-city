@@ -260,3 +260,8 @@ Virgen Stella Maris y Paseo Pedro Ferré. La barrera sigue las líneas que marc�
 - El camino del GPS ahora entra y sale por la cuadra donde está cada uno (`caminoA` en `missions.js`); no mira la mano de las calles.
 - La flecha va arriba, en el cartel de misión: Lau pidió sacarla de encima del auto (30/12/2026).
 - Probado con un piloto automático que sigue solo la flecha. Falta jugarlo a mano y en un celular real.
+
+## La camioneta amarilla y los zombies (1/1/2027)
+
+- Probada de punta a punta con piloto automático (siete olas, morir, reintentar y abandonar). Falta que una persona la juegue para ajustar la dificultad: está en `ola`, `CLASE` y `CAJA` de `zombies.js`.
+- Falta probarla en un celular real (ahí hay menos zombies a la vez) y con placa de video.
