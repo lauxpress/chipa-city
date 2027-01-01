@@ -69,6 +69,7 @@ Vehículos nuevos: agregá la entrada a `Chipa.VTYPE` (`{w, l, maxv, acc, grip}`
 - Un peatón se dibuja como muñeco 3D si su `spr` tiene el campo `o` (colores: `shirt`, `pants`, `skin`, `hair`) y no tiene `mission: true`.
 - Los peatones con `mission: true` se dibujan como cartelito parado, mirando a la cámara.
 - `stand: true` en un peatón `dead` lo dibuja de pie (así están hechas las vendedoras de chipá).
+- **Enemigos que aguantan más de un golpe**: `p.aguanta(dano, mio, como)` recibe cada bala, explosión, choque o fuego y devuelve `true` si sigue vivo (`como`: `bala`, `boom`, `auto`, `fuego`, `golpe`; `auto`, `fuego` y los escombros llegan seguido, conviene ponerles pausa). `p.mueve(p, dt)` reemplaza la caminata de vecino y hace que no se asuste. `p.bicho = true`: matarlo no es delito ni da plata, no es testigo y la puntería lo busca primero.
 - `canasto: true` le agrega un canasto al peatón.
 - Un vehículo nuevo se registra con `VEHICULOS.tipo(id, ficha, modelo)` (ver la cabecera de `game/vehiculos.js`) y se crea con `makeCar(..., {type: id})`. Con `c.agua = true` navega (`game/lanchas.js`). Con `{spr}` propio queda `custom: true` y el taller no lo pinta.
 - `R3.setDay(h)` cambia la luz según la hora (0 a 24). Lo llama `vida.js`.

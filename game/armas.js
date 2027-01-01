@@ -44,7 +44,7 @@
     const H = C.poli && C.poli.heli; if (H && C.poli.danarHeli && Math.hypot(H.x - x, H.y - y) < r + 14 && Math.abs(H.z - z) < r + 10) C.poli.danarHeli(dano);
     if (z > r) return; // reventó en el aire
     let autos = false;
-    for (const p of C.peds) if (!p.dead && !p.mission && Math.hypot(p.x - x, p.y - y) < r * 0.8 && Math.abs((p.z || 0) - z) < r) C.killPed(p, mio);
+    for (const p of C.peds) if (!p.dead && !p.mission && Math.hypot(p.x - x, p.y - y) < r * 0.8 && Math.abs((p.z || 0) - z) < r) C.killPed(p, mio, dano * (1 - 0.7 * Math.hypot(p.x - x, p.y - y) / r), 'boom');
     for (const c of C.cars.slice()) {
       const d = Math.max(0, Math.hypot(c.x - x, c.y - y) - c.w / 2); if (d > r || Math.abs((c.z || 0) - z) > r) continue;
       if (mio) c.culpa = X.simT; if (c.mode === 'ai') X.toPhys(c); autos = true;
@@ -54,7 +54,7 @@
     if (!P.car && !P.bus && !P.dead) { const d = Math.hypot(P.x - x, P.y - y); if (d < r && Math.abs((P.z || 0) - z) < r) X.herir(clamp(90 * (1 - d / r), 5, 85)); }
     X.polesNear(x, y, r * 0.7, p => { X.voltear(p, Math.atan2(p.y - y, p.x - x)); });
     if (mio && !autos) C.crime(0.8, 'explosion'); // si agarró autos, ya lo cuenta cada auto que explota
-    for (const p of C.peds) if (!p.dead && !p.cop && !p.mission && Math.hypot(p.x - x, p.y - y) < 280) { p.state = 'flee'; p.flee = rnd(3, 6); p.fx = x; p.fy = y; p.t = 0; }
+    for (const p of C.peds) if (!p.dead && !p.cop && !p.mission && !p.mueve && Math.hypot(p.x - x, p.y - y) < 280) { p.state = 'flee'; p.flee = rnd(3, 6); p.fx = x; p.fy = y; p.t = 0; }
   }
 
   // ---------------------------------------------------------------- lo que vuela
@@ -157,7 +157,7 @@
     f.t -= dt; const r = f.r * Math.min(1, f.t / 2, (f.max - f.t) * 4 + 0.3), n = MOVIL ? 1 : 2, P = C.player;
     for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), q = Math.sqrt(Math.random()) * r, x = f.x + Math.cos(a) * q, y = f.y + Math.sin(a) * q; p3('fuego', x, y, f.z + 1.5, rnd(-4, 4), rnd(-4, 4), rnd(14, 34), rnd(0.35, 0.7), rnd(2, 4.4)); if (Math.random() < 0.12) p3('humo', x, y, f.z + 12, rnd(-4, 4), rnd(-4, 4), rnd(12, 24), rnd(0.8, 1.6), rnd(2, 4), '#3a3638'); if (!scene) X.parts.push({ x, y, vx: 0, vy: -12, life: 0.4, max: 0.4, kind: 'fire', size: 2 }); }
     f.q -= dt; if (f.q > 0) return; f.q = 0.25;
-    for (const p of C.peds) if (!p.dead && !p.mission && Math.hypot(p.x - f.x, p.y - f.y) < r && Math.abs((p.z || 0) - f.z) < 10) C.killPed(p, f.mio);
+    for (const p of C.peds) if (!p.dead && !p.mission && Math.hypot(p.x - f.x, p.y - f.y) < r && Math.abs((p.z || 0) - f.z) < 10) C.killPed(p, f.mio, 8, 'fuego');
     for (const c of C.cars) if (!c.wreck && Math.hypot(c.x - f.x, c.y - f.y) < r + c.w / 2 && Math.abs((c.z || 0) - f.z) < 10) { if (f.mio) c.culpa = X.simT; C.damageCar(c, 6); }
     if (!P.car && !P.bus && !P.dead && Math.hypot(P.x - f.x, P.y - f.y) < r && Math.abs((P.z || 0) - f.z) < 10) X.herir(5);
   }

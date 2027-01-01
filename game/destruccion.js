@@ -352,7 +352,7 @@
       if (b.sleepState === Q.Body.SLEEPING) continue;
       // lo que cae encima de alguien
       if (b.mass > 2 && p.z < 16 && b.velocity.z < -22) {
-        const r2 = (3 + b.rad * 0.8) ** 2; for (const q of C.peds) if (!q.dead && (q.x - p.x) ** 2 + (q.y + p.y) ** 2 < r2) C.killPed(q, b.mio);
+        const r2 = (3 + b.rad * 0.8) ** 2; for (const q of C.peds) if (!q.dead && (q.x - p.x) ** 2 + (q.y + p.y) ** 2 < r2) C.killPed(q, b.mio, 8);
         if (!P.car && !P.bus && !P.dead && (P.z || 0) < 8 && (P.x - p.x) ** 2 + (P.y + p.y) ** 2 < r2 && X.simT > (P.golpeT || 0)) { P.golpeT = X.simT + 1; X.herir(clamp(b.mass * 3, 15, 55)); }
       }
     }
