@@ -22,7 +22,7 @@
     let open = false, page = 'main', sel = 0, items = [], borrar = 0;
     const R3 = () => window.__game && window.__game.R3;
     function apply() {
-      const r = R3(); if (!r) return; r.setCalidad(O.calidad); // los niveles están en calidad.js
+      const r = R3(); if (!r) return; r.setCalidad(O.calidad); r.usarPBR(!!O.pbr); // los niveles están en calidad.js; los materiales, en pbr.js
       dispatchEvent(new Event('resize'));
     }
     C.near = () => O.cerca;
@@ -59,6 +59,7 @@
       opc: () => ['Opciones', [['Sonido', O.sonido ? 'sí' : 'no', () => { O.sonido = !O.sonido; C.sfx.toggle(); saveO(); dibujar(); }],
         ...(C.radio ? [['Radio del auto', C.radio.nombre, () => { C.radio.siguiente(); dibujar(); }], ['Volumen de la radio', C.radio.volumen, () => { C.radio.subir(); dibujar(); }]] : []),
         ['Calidad gráfica', O.calidad, () => { O.calidad = { ultra: 'alta', alta: 'media', media: 'baja', baja: 'ultra' }[O.calidad]; saveO(); apply(); dibujar(); }],
+        ...(R3() && R3().puedePBR ? [['Materiales realistas', O.pbr ? 'sí' : 'no · pide más equipo', () => { O.pbr = !O.pbr; saveO(); R3().usarPBR(O.pbr); dibujar(); }]] : []),
         ['Cámara', O.cerca ? 'cerca' : 'normal', () => { O.cerca = !O.cerca; saveO(); dibujar(); }],
         ['Flecha guía', O.flecha === false ? 'no' : 'sí', () => { O.flecha = O.flecha === false; saveO(); dibujar(); }],
         ['Velocidad del fútbol', O.futbol, () => { O.futbol = { lento: 'tranquilo', tranquilo: 'rápido', rápido: 'lento' }[O.futbol] || 'tranquilo'; C.futbol.ritmo = RITMO[O.futbol]; saveO(); dibujar(); }],

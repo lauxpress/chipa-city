@@ -136,30 +136,39 @@
   }
 
   // ============================================================ RENDER: una malla instanciada por modelo (la usa render3d.js)
-  function flota(T, scene) {
+  // pbr(): lo que crea pbr.js, si los materiales realistas están prendidos; esos autos van en mallas aparte, con su material
+  function flota(T, scene, pbr) {
     const mat = new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, shininess: 46, specular: 0x5a5a5a });
-    mat.onBeforeCompile = sh => {
+    const vertice = sh => {
       sh.vertexShader = 'attribute float aMat; attribute vec3 aColA, aColB; attribute vec4 aEst; varying float vEmi, vBri;\n' + sh.vertexShader.replace('#include <color_vertex>', `
         vColor = color; vEmi = 0.0; vBri = 0.05; int mt = int(aMat + 0.5);
         if (mt == 1) { vColor *= aColA; vBri = 0.32; } else if (mt == 2) { vColor *= aColB; vBri = 0.2; } else if (mt == 3) vEmi = aEst.y; else if (mt == 4) vEmi = aEst.z;
         else if (mt == 5) vEmi = aEst.w > 0.5 && aEst.w < 1.5 ? 2.2 : 0.0; else if (mt == 6) vEmi = aEst.w > 1.5 && aEst.w < 2.5 ? 2.2 : 0.0; else if (mt == 7) vEmi = aEst.w > 2.5 ? 1.6 : 0.0; else if (mt == 8) vBri = 0.55; else if (mt == 9) vBri = 0.6;
         vColor *= aEst.x; vBri *= aEst.x * aEst.x;`);
+    };
+    mat.onBeforeCompile = sh => {
+      vertice(sh);
       sh.fragmentShader = 'varying float vEmi, vBri;\n' + sh.fragmentShader.replace('#include <specularmap_fragment>', 'float specularStrength = vBri;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * vEmi;');
       if (window.CALIDAD) CALIDAD.auto(sh); // reflejo del cielo en la chapa
     };
+    let matP = null; const matPBR = () => matP || (PB => matP = PB.nuevo({ vertexColors: true }, 'auto', sh => {
+      vertice(sh); sh.vertexShader = 'varying float vMat, vOsc;\n' + sh.vertexShader.replace('vEmi = 0.0;', 'vEmi = 0.0; vMat = aMat; vOsc = aEst.x;');
+      sh.fragmentShader = 'varying float vEmi, vBri, vMat, vOsc;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * vEmi;'); PB.sombreador(sh, 'auto');
+    }))(pbr());
     const L = new Map(), cTmp = new Map(), col = h => { let c = cTmp.get(h); if (!c) cTmp.set(h, c = new T.Color(h)); return c; };
     const AT = [['aColA', 3], ['aColB', 3], ['aEst', 4]];
-    function lote(id, cap = 16) {
-      const g = malla(id); if (!g) return null; const geo = new T.BufferGeometry();
+    function lote(clave, cap = 16) {
+      const esP = clave.startsWith('p|'), g = malla(esP ? clave.slice(2) : clave); if (!g) return null; const geo = new T.BufferGeometry();
       geo.setAttribute('position', new T.Float32BufferAttribute(g.pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(g.col, 3)); geo.setAttribute('aMat', new T.Float32BufferAttribute(g.mat, 1)); geo.computeVertexNormals();
       for (const [n, k] of AT) geo.setAttribute(n, new T.InstancedBufferAttribute(new Float32Array(cap * k), k).setUsage(T.DynamicDrawUsage));
-      const m = new T.InstancedMesh(geo, mat, cap); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return { m, cap, n: 0 };
+      const m = new T.InstancedMesh(geo, esP ? matPBR() : mat, cap); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return { m, cap, n: 0 };
     }
     return {
       tiene: id => !!MODELOS[id],
       reset() { for (const l of L.values()) l.n = 0; },
       // e: { a, b: colores '#rrggbb', oscuro, faros, freno, baliza (0 apagada, 1 roja, 2 azul, 3 ámbar) }
-      poner(id, matriz, e) {
+      poner(id, matriz, e, realista) {
+        if (realista) id = 'p|' + id;
         let l = L.get(id); if (!l) { l = lote(id); if (!l) return; L.set(id, l); }
         if (l.n >= l.cap) { const v = l, g = v.m.geometry; l = lote(id, v.cap * 2); l.m.instanceMatrix.array.set(v.m.instanceMatrix.array); for (const [n] of AT) l.m.geometry.attributes[n].array.set(g.attributes[n].array); l.n = v.n; scene.remove(v.m); g.dispose(); v.m.dispose(); L.set(id, l); }
         const i = l.n++, A = l.m.geometry.attributes; l.m.setMatrixAt(i, matriz); const a = col(e.a || '#9aa0a8'), b = col(e.b || '#e9eaea');
