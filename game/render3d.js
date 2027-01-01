@@ -18,6 +18,7 @@ window.createRender3D = function (G) {
   const camera = new T.PerspectiveCamera(FOV, 1, 4, 9000);
   camera.up.set(0, 1, 0);
   const GL2 = renderer.capabilities.isWebGL2; if (!GL2) CAL.activa = false;
+  const PZ = GL2 && window.PBR && window.PBR.pedido ? window.PBR : null, PB = PZ && PZ.crear(renderer, CAL); // prueba de materiales PBR en una cuadra (pbr.js); null si no se pidió
 
   // ------------------------------------------------------------ luz: tarde dorada correntina
   // El sol baja por el noroeste (hemisferio sur): las sombras caen hacia el sureste, como en el 2D.
@@ -248,6 +249,7 @@ window.createRender3D = function (G) {
   const lightScene = new T.Scene(); lightScene.add(lightMesh);
   let nLights = 0;
   function addLight(x, y, z, reach, r, g2, b, kind, dx, dy, wide, h) { // x, y del mapa (la y se invierte acá)
+    if (PB && PZ.activo && nightK > 0.05 && PZ.dentro(x, y, 60)) PB.luces.push([x, y, z + (kind ? 5 : h), reach, r, g2, b]);
     if (nLights >= NL) return; const k = nLights++ * 4;
     lA[k] = x; lA[k + 1] = -y; lA[k + 2] = z; lA[k + 3] = reach; lB[k] = r; lB[k + 1] = g2; lB[k + 2] = b; lB[k + 3] = kind;
     lC[k] = dx; lC[k + 1] = -dy; lC[k + 2] = wide; lC[k + 3] = h;
@@ -371,7 +373,8 @@ window.createRender3D = function (G) {
   // lit = { w, m }: la textura tiene un emissiveMap con las ventanas; de noche se prende cada módulo (m unidades de ancho,
   // de las w que mide la textura) según un azar que depende del edificio (aSem, un entero que sale de su color), el módulo y el piso.
   // El azar parte siempre de enteros: con el color interpolado, el redondeo cambiaba de un píxel a otro y la ventana titilaba.
-  function seeThrough(m, lit) {
+  // pbr = [receta, #define propios] de pbr.js, en lugar del relieve de calidad.js
+  function seeThrough(m, lit, pbr) {
     m.onBeforeCompile = sh => {
       sh.uniforms.uPly = U_PLY; sh.uniforms.uAtras = U_ATRAS;
       sh.vertexShader = 'varying vec3 vSeeW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vSeeW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -390,9 +393,9 @@ window.createRender3D = function (G) {
           float hh = fract((p3.x + p3.y) * p3.z), bias = fract(sem * 0.61803);
           totalEmissiveRadiance *= step(0.3 + 0.45 * bias, hh); }
         #endif`);
-      CAL.material(sh, 'pared', 'vSeeW', !!lit);
+      if (pbr) PB.sombreador(sh, pbr[0], pbr[1]); else CAL.material(sh, 'pared', 'vSeeW', !!lit);
     };
-    m.customProgramCacheKey = () => 'see' + (lit ? 'L' + lit.w + '_' + lit.m : ''); return m;
+    m.customProgramCacheKey = () => 'see' + (lit ? 'L' + lit.w + '_' + lit.m : '') + (pbr ? pbr.join() : ''); return m;
   }
   // material de fachada con ventanas que se prenden de noche (setDay le sube emissiveIntensity)
   const NIGHTMATS = [];
@@ -405,6 +408,23 @@ window.createRender3D = function (G) {
   const facMat = k => mats[k] || (mats[k] = nightWin(new T.MeshLambertMaterial({ map: smooth(FAC[k].c), vertexColors: true, side: T.DoubleSide }), FAC[k].m, FAC[k].w, FACMOD[k] || 16));
   const roofMat = k => mats['r_' + k] || (mats['r_' + k] = seeThrough(new T.MeshLambertMaterial({ map: smooth(ROOFTEX[k]), vertexColors: true, side: T.DoubleSide })));
   const plainMat = seeThrough(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+  // material de cada malla de una manzana. Las claves que empiezan con 'p|' son de la cuadra de prueba PBR
+  const matBase = k => k === 'plain' ? plainMat : k.startsWith('r_') ? roofMat(k.slice(2)) : k.startsWith('lm_') ? lmMat(k.slice(3)) : facMat(k);
+  function matDe(k) {
+    if (!k.startsWith('p|')) return matBase(k); k = k.slice(2); const b = matBase(k); if (!PZ.activo) return b; if (mats['p|' + k]) return mats['p|' + k];
+    const o = { vertexColors: true }; if (b.map) o.map = b.map; if (b.emissiveMap) Object.assign(o, { emissiveMap: b.emissiveMap, emissive: b.emissive.clone(), emissiveIntensity: b.emissiveIntensity });
+    const m = mats['p|' + k] = PB.nuevo(o, k), f = FAC[k]; if (b.emissiveMap) NIGHTMATS.push(m);
+    return seeThrough(m, b.emissiveMap ? { w: f.w, m: FACMOD[k] || 16 } : null, k === 'plain' ? ['liso', ''] : k.startsWith('r_') ? ['techo', '#define PTECHO ' + (PB.FICHA_TECHO[k.slice(2)] || 3)] : ['pared', '#define PANCHO ' + f.w + '.0' + (k === 'comercio' ? '\n#define PCOMERCIO' : '')]);
+  }
+  function pisoDe(c, x, y) { // el piso de una cuadra: común, o PBR si toca la zona de prueba
+    if (!PB || !PZ.activo || !PZ.cuadra(x, y, CPX)) return CAL.piso(new T.MeshLambertMaterial({ map: c.tex }));
+    const m = CAL.piso(PB.nuevo({ map: c.tex, side: T.FrontSide }, 'piso')), antes = m.onBeforeCompile; m.onBeforeCompile = sh => { antes(sh); PB.sombreador(sh, 'piso'); }; m.customProgramCacheKey = () => 'pbrpiso'; return m;
+  }
+  function usarPBR(si) { // cambia de un dibujado al otro sin rearmar la cuadra
+    if (!PB || PZ.activo === si) return; PZ.activo = si; if (si) PB.ambiente(nightK);
+    for (const b of blocks.values()) for (const o of b.group.children) if (o.userData.k) o.material = matDe(o.userData.k);
+    for (const [k, c] of G.chunks) if (c.mesh && PZ.cuadra(k % 4096, Math.floor(k / 4096), CPX)) { PB.soltar(c.mesh.material); c.mesh.material.dispose(); c.mesh.material = pisoDe(c, k % 4096, Math.floor(k / 4096)); }
+  }
   const deckMat = new T.MeshLambertMaterial({ map: smooth(DECK), side: T.DoubleSide });
   const lineMat = new T.LineBasicMaterial({ vertexColors: true });
   const groundShadowMat = new T.MeshBasicMaterial({ color: 0x0a0018, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide });
@@ -1019,15 +1039,16 @@ window.createRender3D = function (G) {
     if (apoK) { sun.color.lerp(APO.sun, 0.75); LIGHT.sun.copy(sun.color).multiplyScalar(0.55); hemi.color.lerp(APO.sky, 0.75); LIGHT.fog.copy(APO.fog); finalMat.uniforms.uFogMax.value = 0.36; if (water) { const a = water.mat.uniforms; a.uSky.value.setRGB(0.3, 0.27, 0.12); a.uHor.value.setRGB(0.5, 0.36, 0.14); } }
     finalMat.uniforms.uApo.value = apoK;
     nightK = 1 - d; for (const m of NIGHTMATS) m.emissiveIntensity = apoK ? 0 : nightK * 1.25;
+    if (PB) PB.ambiente(nightK);
   }
   function buildBlock(cx, cy) {
     const group = new T.Group(), list = BCENT.get(KEY(cx, cy)) || [];
     const geos = {}, getG = k => geos[k] || (geos[k] = Geo()), lines = { pos: [], col: [] };
     for (const bd of list) {
       if (bd.name && LM[bd.name]) { buildLandmark(bd, bd.name, getG, lines); continue; }
-      buildGeneric(bd, getG, lines);
+      buildGeneric(bd, PB && PZ.edificio(bd) ? k => getG('p|' + k) : getG, lines);
     }
-    for (const k in geos) group.add(toMesh(geos[k], k === 'plain' ? plainMat : k.startsWith('r_') ? roofMat(k.slice(2)) : k.startsWith('lm_') ? lmMat(k.slice(3)) : facMat(k)));
+    for (const k in geos) { const m = toMesh(geos[k], matDe(k)); if (k.startsWith('p|')) m.userData.k = k; group.add(m); }
     if (lines.pos.length) group.add(toLines(lines));
     return group;
   }
@@ -1335,11 +1356,11 @@ window.createRender3D = function (G) {
     if (on) { halo(p.x + p.ux * 12.6, p.y + p.uy * 12.6, 28.2, 9, C_LED, 0.55 * K); addLight(p.x + p.ux * 15, p.y + p.uy * 15, 0, 108, 2.15, 1.6, 1.0, 0, p.ux, p.uy, 1, 28); }
   }
   // los vehículos con modelo propio (vehiculos.js): una malla instanciada por tipo
-  const VEH = window.VEHICULOS, FLOTA = VEH.flota(T, scene), qB = new T.Quaternion(), mV = new T.Matrix4(), EST = { a: '', b: '', oscuro: 1, faros: 0, freno: 0, baliza: 0 };
+  const VEH = window.VEHICULOS, FLOTA = VEH.flota(T, scene, PB), qB = new T.Quaternion(), mV = new T.Matrix4(), EST = { a: '', b: '', oscuro: 1, faros: 0, freno: 0, baliza: 0 };
   // dibuja un modelo cualquiera en un lugar, con cabeceo (trompa arriba) y banco (inclinado a la derecha). e: { a, b, faros, freno, baliza, oscuro }
   function modelo(id, x, y, z, a, cabeceo, banco, e) {
     qE.setFromAxisAngle(AX_Z, -a); if (cabeceo) qE.multiply(qB.setFromAxisAngle(AX_Y, -cabeceo)); if (banco) qE.multiply(qB.setFromAxisAngle(AX_X, banco));
-    mE.compose(vP.set(x, -y, z), qE, ONE); FLOTA.poner(id, mE, e || {});
+    mE.compose(vP.set(x, -y, z), qE, ONE); FLOTA.poner(id, mE, e || {}, PB && PZ.activo && PZ.dentro(x, y));
   }
   function drawVehiculo(c, flash, mine) {
     const f = VEH.FICHAS[c.type] || {}, vivo = !c.wreck, anda = vivo && (c.mode === 'ai' || c.mode === 'cop' || mine), dt = Math.min(0.1, Math.max(0.001, tNow - (c.dibT || 0)));
@@ -1526,7 +1547,7 @@ window.createRender3D = function (G) {
       const c = G.getChunk(x, y);
       if (!c.mesh) {
         c.tex = groundTex(c.cv);
-        c.mesh = new T.Mesh(unitPlane, CAL.piso(new T.MeshLambertMaterial({ map: c.tex })));
+        c.mesh = new T.Mesh(unitPlane, pisoDe(c, x, y));
         c.mesh.position.set(x * CPX + CPX / 2, -(y * CPX + CPX / 2), 0); c.mesh.scale.set(CPX, CPX, 1);
         c.mesh.receiveShadow = true;
         c.mesh.matrixAutoUpdate = false; c.mesh.updateMatrix(); scene.add(c.mesh);
@@ -1605,6 +1626,7 @@ window.createRender3D = function (G) {
     aimSun(vcx, -vcy, vol);
     if (altura) altura.nubes(baseZ, finalMat.uniforms, vcx, vcy, Math.max(gw, gh) * 1.3, tNow, 1 - nightK * 0.72);
     if (!POST.enabled) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+    if (PB) PB.cuadro(tNow, cx, cy, nightK);
     renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
     post(camH);
   }
@@ -2180,7 +2202,8 @@ window.createRender3D = function (G) {
   function evict(c) {
     if (c.veg) { scene.remove(c.veg); c.veg.geometry.dispose(); c.veg = null; }
     if (!c.mesh) return;
+    if (PB) PB.soltar(c.mesh.material);
     scene.remove(c.mesh); c.mesh.material.dispose(); c.tex.dispose(); c.mesh = null; c.tex = null;
   }
-  return { render, resize, setCalidad, get escala() { return autoK; }, evict, info: () => renderer.info, POST, LIGHT, sun, renderer, scene, camera, setDay, apocalipsis(k) { apoK = k ? 1 : 0; } };
+  return { render, resize, setCalidad, usarPBR, get escala() { return autoK; }, evict, info: () => renderer.info, POST, LIGHT, sun, renderer, scene, camera, setDay, apocalipsis(k) { apoK = k ? 1 : 0; } };
 };
