@@ -2351,13 +2351,12 @@ function makePed(x, y, o) {
     spr: o ? pedSprites(o) : GENTE.vecino(zonaDe(x, y), pedSprites), fx: 0, fy: 0, z: 0 };
   peds.push(p); return p;
 }
-function scare(p, x, y, t = 4) { if (p.dead || p.cop || p.mueve) return; p.state = 'flee'; p.flee = t; p.fx = x; p.fy = y; p.t = 0; }
+function scare(p, x, y, t = 4) { if (p.dead || p.cop) return; p.state = 'flee'; p.flee = t; p.fx = x; p.fy = y; p.t = 0; }
 function alertPeds(x, y, r) { for (const p of peds) if (dist2(p.x, p.y, x, y) < r * r) scare(p, x, y, rand(3, 6)); }
-// dano y como ('auto', 'boom', 'fuego', 'golpe') solo le importan a quien aguanta más de un golpe: p.aguanta(dano, mio, como) devuelve true si sigue vivo
-function killPed(p, byPlayer = false, dano = 100, como = 'golpe') {
-  if (p.dead || p.aguanta && p.aguanta(dano, byPlayer, como)) return;
+function killPed(p, byPlayer = false) {
+  if (p.dead) return;
   p.dead = true; splat(p.x, p.y);
-  if (byPlayer && !p.bicho) { player.score += p.cop ? 30 : 10; crime(p.cop ? 3 : 1, p.cop ? 'policia' : 'homicidio'); }
+  if (byPlayer) { player.score += p.cop ? 30 : 10; crime(p.cop ? 3 : 1, p.cop ? 'policia' : 'homicidio'); }
   sfxAt(p.x, p.y, v => sfx.blip(220, 0.12, 0.12 * v));
 }
 function updatePed(p, dt) {
@@ -2427,7 +2426,7 @@ function carHitsPeople(c) {
   const lvl = q => sameLevel(c, q);
   const fx = Math.cos(c.a), fy = Math.sin(c.a);
   const inside = (x, y) => { const dx = x - c.x, dy = y - c.y, lx = dx * fx + dy * fy, ly = -dx * fy + dy * fx; return Math.abs(lx) < c.l / 2 + 2 && Math.abs(ly) < c.w / 2 + 2; };
-  for (const p of peds) if (!p.dead && lvl(p) && dist2(p.x, p.y, c.x, c.y) < 400 && inside(p.x, p.y)) { killPed(p, c === player.car, sp * 0.5, 'auto'); alertPeds(p.x, p.y, 120); }
+  for (const p of peds) if (!p.dead && lvl(p) && dist2(p.x, p.y, c.x, c.y) < 400 && inside(p.x, p.y)) { killPed(p, c === player.car); alertPeds(p.x, p.y, 120); }
   if (!player.car && !player.bus && !player.dead && lvl(player) && sp > 60 && dist2(player.x, player.y, c.x, c.y) < 400 && inside(player.x, player.y) && simT > (player.golpeT || 0)) { player.golpeT = simT + 1.2; herir(clamp(sp * 0.4, 25, 60)); }
 }
 
@@ -2468,7 +2467,7 @@ function aimTarget(a) {
     const off = Math.abs(angDiff(Math.atan2(dy, dx), a)); if (off > (w < 1 ? 1.1 : 0.5)) return;
     const sc = (d + off * 110) * w; if (sc < bs && see(o)) { bs = sc; best = o; }
   };
-  for (const p of peds) if (!p.dead && !p.mission) tryIt(p, p.cop && p.chase || p.bicho ? 0.45 : 1.3);
+  for (const p of peds) if (!p.dead && !p.mission) tryIt(p, p.cop && p.chase ? 0.45 : 1.3);
   for (const c of cars) if (c.mode === 'cop' && !c.wreck) tryIt(c, 0.7);
   if (POL.heli && !POL.heli.cae && !WEAPONS[player.weapon].tira) tryIt({ x: POL.heli.x, y: POL.heli.y, z: player.z || 0 }, 0.9);
   const t = WEAPONS[player.weapon].tira; if (t === 'misil' && window.ARMAS) best = window.ARMAS.blanco(a, best, bs); // torres y demás cosas rompibles
@@ -3079,7 +3078,7 @@ function update(dt) {
     carHitsPeople(a);
   }
   POL.antes();
-  for (const p of peds) { if (p.cop && p.chase && !p.dead) POL.piePaso(p, dt); else if (p.mueve && !p.dead) p.mueve(p, dt); else updatePed(p, dt); if (!p.dead) pushOutOfCars(p, 3); }
+  for (const p of peds) { if (p.cop && p.chase && !p.dead) POL.piePaso(p, dt); else updatePed(p, dt); if (!p.dead) pushOutOfCars(p, 3); }
   POL.paso(dt);
   updatePoles(dt);
   updateBullets(dt);

@@ -66,7 +66,7 @@
     }
     function testigo(ruido) { // un peatón cerca que lo vio, o un conductor que pasaba
       let mejor = null, bd = 240 * 240;
-      for (const p of peds) { if (p.dead || p.cop || p.mission || p.stand || p.bicho) continue; const d = dist2(p.x, p.y, player.x, player.y); if (d < bd && (ruido || libre(p.x, p.y, player.x, player.y))) { bd = d; mejor = p; } }
+      for (const p of peds) { if (p.dead || p.cop || p.mission || p.stand) continue; const d = dist2(p.x, p.y, player.x, player.y); if (d < bd && (ruido || libre(p.x, p.y, player.x, player.y))) { bd = d; mejor = p; } }
       if (mejor) return mejor;
       for (const c of cars) if (c.mode === 'ai' && c.npc && dist2(c.x, c.y, player.x, player.y) < 190 * 190) return c;
       return null;
@@ -219,7 +219,6 @@
       sfxAt(quien.x, quien.y, v => sfx.burst(0.1, 0.22 * v, 2800));
     }
     function frena(p, b) { // el chaleco para la bala
-      if (p.aguanta) return p.aguanta(b.dmg, b.owner === 'player', 'bala'); // los bichos: ver killPed
       if (!(p.chaleco > 0) || b.owner !== 'player') return false;
       p.chaleco -= b.dmg; G.sparks(b.x, b.y, 3); crimen(0.4, 'tiroteo'); return true;
     }
