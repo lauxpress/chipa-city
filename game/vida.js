@@ -73,10 +73,10 @@
     function despoblar() {
       const t = tramo(S.hora); if (t !== 'siesta' && t !== 'madrugada') return;
       const cam = C.cam, piso = t === 'siesta' ? 8 : 5, R2 = 300 * 300;
-      let n = 0; for (const p of C.peds) if (!p.dead && !p.cop && !p.mission) n++;
+      let n = 0; for (const p of C.peds) if (!p.dead && !p.cop && !p.mission && !p.monstruo) n++;
       for (let i = C.peds.length - 1; i >= 0 && n > piso; i--) {
         const p = C.peds[i];
-        if (p.dead || p.cop || p.mission || p.vida || d2(p.x, p.y, cam.x, cam.y) < R2) continue;
+        if (p.dead || p.cop || p.mission || p.vida || p.monstruo || d2(p.x, p.y, cam.x, cam.y) < R2) continue;
         C.peds.splice(i, 1); n--;
       }
     }
@@ -229,7 +229,7 @@
       const o = pos();
       for (const v of VENDEDORAS) { v.sayT -= dt; if (v.sayT <= 0) { v.sayT = rand(7, 14); if (d2(o.x, o.y, v.x, v.y) < 220 * 220) say(v, pick(PREGON), 2.6); } }
       if (charlaT > 0) return; charlaT = rand(3.5, 7);
-      const cerca = C.peds.filter(p => !p.dead && !p.cop && !p.mission && d2(p.x, p.y, o.x, o.y) < 170 * 170);
+      const cerca = C.peds.filter(p => !p.dead && !p.cop && !p.mission && !p.monstruo && d2(p.x, p.y, o.x, o.y) < 170 * 170);
       if (!cerca.length) return;
       const p = pick(cerca);
       say(p, pick(p.state === 'flee' ? FRASES.susto : FRASES[tramo(S.hora)]), 3);

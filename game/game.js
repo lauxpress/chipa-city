@@ -2351,12 +2351,15 @@ function makePed(x, y, o) {
     spr: o ? pedSprites(o) : GENTE.vecino(zonaDe(x, y), pedSprites), fx: 0, fy: 0, z: 0 };
   peds.push(p); return p;
 }
-function scare(p, x, y, t = 4) { if (p.dead || p.cop) return; p.state = 'flee'; p.flee = t; p.fx = x; p.fy = y; p.t = 0; }
+function scare(p, x, y, t = 4) { if (p.dead || p.cop || p.monstruo) return; p.state = 'flee'; p.flee = t; p.fx = x; p.fy = y; p.t = 0; }
 function alertPeds(x, y, r) { for (const p of peds) if (dist2(p.x, p.y, x, y) < r * r) scare(p, x, y, rand(3, 6)); }
+// Un peatón con cabeza propia (zombies, lobizones): p.monstruo = true (no es delito, el juego no lo asusta ni lo saca a la siesta, y la puntería lo
+// prefiere), p.ia(p, dt) lo mueve en vez de updatePed y p.resiste(daño, bala) le descuenta vida: devuelve true si aguantó.
+const GOLPE = 120; // lo que le saca a un monstruo una explosión o un atropello
 function killPed(p, byPlayer = false) {
-  if (p.dead) return;
+  if (p.dead || p.resiste && p.resiste(GOLPE, null)) return;
   p.dead = true; splat(p.x, p.y);
-  if (byPlayer) { player.score += p.cop ? 30 : 10; crime(p.cop ? 3 : 1, p.cop ? 'policia' : 'homicidio'); }
+  if (byPlayer && !p.monstruo) { player.score += p.cop ? 30 : 10; crime(p.cop ? 3 : 1, p.cop ? 'policia' : 'homicidio'); }
   sfxAt(p.x, p.y, v => sfx.blip(220, 0.12, 0.12 * v));
 }
 function updatePed(p, dt) {
@@ -2467,7 +2470,7 @@ function aimTarget(a) {
     const off = Math.abs(angDiff(Math.atan2(dy, dx), a)); if (off > (w < 1 ? 1.1 : 0.5)) return;
     const sc = (d + off * 110) * w; if (sc < bs && see(o)) { bs = sc; best = o; }
   };
-  for (const p of peds) if (!p.dead && !p.mission) tryIt(p, p.cop && p.chase ? 0.45 : 1.3);
+  for (const p of peds) if (!p.dead && !p.mission) tryIt(p, p.cop && p.chase || p.monstruo ? 0.45 : 1.3);
   for (const c of cars) if (c.mode === 'cop' && !c.wreck) tryIt(c, 0.7);
   if (POL.heli && !POL.heli.cae && !WEAPONS[player.weapon].tira) tryIt({ x: POL.heli.x, y: POL.heli.y, z: player.z || 0 }, 0.9);
   const t = WEAPONS[player.weapon].tira; if (t === 'misil' && window.ARMAS) best = window.ARMAS.blanco(a, best, bs); // torres y demás cosas rompibles
@@ -3078,7 +3081,7 @@ function update(dt) {
     carHitsPeople(a);
   }
   POL.antes();
-  for (const p of peds) { if (p.cop && p.chase && !p.dead) POL.piePaso(p, dt); else updatePed(p, dt); if (!p.dead) pushOutOfCars(p, 3); }
+  for (const p of peds) { if (p.cop && p.chase && !p.dead) POL.piePaso(p, dt); else if (p.ia) { if (!p.dead) p.ia(p, dt); } else updatePed(p, dt); if (!p.dead) pushOutOfCars(p, 3); }
   POL.paso(dt);
   updatePoles(dt);
   updateBullets(dt);
