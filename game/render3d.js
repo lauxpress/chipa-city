@@ -168,7 +168,7 @@ window.createRender3D = function (G) {
   const finalMat = fsMat(`
     varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS} ${CAL.AO_LEER} uniform float uFilo;
     uniform sampler2D tScene, tVol, tB1, tB2, tLight; uniform float uLit; uniform vec2 uIn; uniform float uPix;
-    uniform vec3 uFogCol; uniform float uFogMax, uFogH, uBloom, uClouds, uVig, uExp, uVolOn;
+    uniform vec3 uFogCol; uniform float uFogMax, uFogH, uBloom, uClouds, uVig, uExp, uVolOn, uApo;
     void main() {
       vec2 ip = floor(gl_FragCoord.xy / uPix) + 0.5, uv = ip / uIn;
       vec3 col = min(max(texture2D(tScene, uv).rgb, 0.0), 64.0);
@@ -198,13 +198,14 @@ window.createRender3D = function (G) {
       col = mix(vec3(l), col, 1.24);
       col *= mix(vec3(0.94, 0.99, 1.06), vec3(1.05, 1.0, 0.92), smoothstep(0.15, 0.75, l));
       col = col * col * (3.0 - 2.0 * col) * 0.22 + col * 0.78;
+      if (uApo > 0.0) col = mix(col, mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 0.36) * vec3(1.1, 1.03, 0.76), uApo); // fin del mundo: lavado y amarillento
       vec2 q = vUv - 0.5; q.x *= uIn.x / uIn.y * 0.75;
       col *= 1.0 - uVig * smoothstep(0.25, 0.85, length(q));
       col += (ign(gl_FragCoord.xy) - 0.5) / 255.0;
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }`, { ...shadowUniforms(), ...camUniforms(), tScene: { value: null }, tLight: { value: null }, uLit: { value: 0 }, tVol: { value: null }, tB1: { value: null }, tB2: { value: null },
     uIn: { value: new T.Vector2(1, 1) }, uPix: { value: 1 }, uFogCol: { value: LIGHT.fog }, uFogMax: { value: LIGHT.fogMax }, uFogH: { value: LIGHT.fogH },
-    uBloom: { value: POST.bloom }, uClouds: { value: POST.clouds }, uVig: { value: POST.vignette }, uExp: { value: POST.exposure }, uVolOn: { value: 1 },
+    uBloom: { value: POST.bloom }, uClouds: { value: POST.clouds }, uVig: { value: POST.vignette }, uExp: { value: POST.exposure }, uVolOn: { value: 1 }, uApo: { value: 0 },
     tAO: { value: null }, uAO: { value: 0 }, uAOt: { value: new T.Vector2() }, uFilo: { value: 0 } });
   // ------------------------------------------------------------ alumbrado: faroles y faros de los autos
   // Pasada aparte sobre la imagen ya dibujada: con la profundidad se sabe dónde está cada punto (piso, pared, auto) y cada
@@ -1000,7 +1001,10 @@ window.createRender3D = function (G) {
   const DAY = { sun: LIGHT.sun.clone(), sky: LIGHT.sky.clone(), fog: LIGHT.fog.clone() };
   const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const _c = new T.Color(); let water = null;
+  let apoK = 0; // apocalipsis(1): atardecer enfermo, sin luz eléctrica y con niebla (lo prende zombies.js)
+  const APO = { sun: new T.Color(0.95, 0.62, 0.36), sky: new T.Color(0.5, 0.54, 0.4), fog: new T.Color(0.42, 0.42, 0.26) };
   function setDay(h) { // h: hora, 0 a 24
+    if (apoK) h = 19.45;
     const d = sst(5.5, 7.5, h) * (1 - sst(18.3, 20.3, h)), w = Math.max(0, 1 - Math.abs(h - 6.6) / 1.3, 1 - Math.abs(h - 19.2) / 1.5);
     sun.color.copy(NIGHT.sun).lerp(DAY.sun, d).lerp(WARM, w * 0.55); sun.intensity = 0.72 + (LIGHT.sunI - 0.72) * d;
     LIGHT.sun.copy(sun.color).multiplyScalar(0.3 + 0.7 * d);
@@ -1012,7 +1016,9 @@ window.createRender3D = function (G) {
     const Q = CAL.U; Q.uSolDir.value.copy(SUNDIR); Q.uSolCol.value.copy(sun.color).multiplyScalar(0.12 + 0.88 * d);
     Q.uCieloA.value.setRGB(0.07, 0.1, 0.22).lerp(_c.setRGB(0.42, 0.64, 0.95), d); Q.uCieloB.value.setRGB(0.16, 0.19, 0.34).lerp(_c.setRGB(0.92, 0.95, 0.98), d).lerp(WARM, w * 0.6);
     if (water) { const a = water.mat.uniforms; a.uSky.value.setRGB(0.12, 0.18, 0.38).lerp(_c.setRGB(0.52, 0.66, 0.9), d).lerp(_c.setRGB(1.0, 0.56, 0.42), w * 0.45); a.uHor.value.setRGB(0.14, 0.17, 0.32).lerp(_c.setRGB(1.0, 0.84, 0.66), d).lerp(_c.setRGB(1.0, 0.5, 0.28), w * 0.7); a.uDia.value = Math.min(1, 0.48 + 0.52 * d + 0.25 * w); a.uOcaso.value = w; }
-    nightK = 1 - d; for (const m of NIGHTMATS) m.emissiveIntensity = nightK * 1.25;
+    if (apoK) { sun.color.lerp(APO.sun, 0.75); LIGHT.sun.copy(sun.color).multiplyScalar(0.55); hemi.color.lerp(APO.sky, 0.75); LIGHT.fog.copy(APO.fog); finalMat.uniforms.uFogMax.value = 0.36; if (water) { const a = water.mat.uniforms; a.uSky.value.setRGB(0.3, 0.27, 0.12); a.uHor.value.setRGB(0.5, 0.36, 0.14); } }
+    finalMat.uniforms.uApo.value = apoK;
+    nightK = 1 - d; for (const m of NIGHTMATS) m.emissiveIntensity = apoK ? 0 : nightK * 1.25;
   }
   function buildBlock(cx, cy) {
     const group = new T.Group(), list = BCENT.get(KEY(cx, cy)) || [];
@@ -1296,11 +1302,11 @@ window.createRender3D = function (G) {
     qE.setFromAxisAngle(AX_Z, -Math.atan2(p.uy, p.ux));
     if (p.down) { const e = 1 - (1 - p.fall) * (1 - p.fall); qF.setFromAxisAngle(axF.set(Math.sin(p.fa), Math.cos(p.fa), 0), Math.min(1, e) * 1.5); qE.premultiply(qF); }
     mE.compose(vP.set(p.x, -p.y, 0), qE, ONE); eDark = 1;
-    const on = nightK > 0.12 && !p.down, K = nightK;
+    const on = nightK > 0.12 && !p.down && !apoK, K = apoK ? 0 : nightK;
     if (p.kind === 'parada') { UTIL_PARADA.noche = K; window.COLECTIVOS.dibujarParada(p, UTIL_PARADA); return; }
     if (p.kind === 'semaforo') {
       const A = p.arm; part(0, 0, 13.5, 1.5, 1.5, 27, C_YEL); part(A / 2, 0, 26.4, A, 1.1, 1.1, C_YEL, 0.92);
-      const st = p.down ? -1 : G.lightState(p.L, p.axis);
+      const st = p.down || apoK ? -1 : G.lightState(p.L, p.axis);
       // la cabeza mira al que viene (y local: adelante o atrás según el sentido de la calle)
       const fr = (p.fx * -p.uy + p.fy * p.ux) > 0 ? 1 : -1; // hacia dónde avanza el tránsito, en y local
       for (const [hx, hz] of [[A, 22.2], [0, 15.5]]) {
@@ -1569,11 +1575,12 @@ window.createRender3D = function (G) {
     if (window.CORSOS && window.CORSOS.dibujar && window.ZONAS && window.ZONAS.corso) window.CORSOS.dibujar(COMP(vis, vcx, vcy, Math.max(gw, gh) / 2));
     // columnas: las que se ven, y un margen para que su luz entre en cuadro
     if (!lejos) G.polesNear(vcx, vcy, Math.hypot(gw, gh) / 2 + 130, p => { if (p.x > gx0 - 130 && p.x < gx0 + gw + 130 && p.y > gy0 - 130 && p.y < gy0 + gh + 130) drawPole(p); });
-    const XF = { halo, addLight, K: nightK, warm: C_SODIO, led: C_LED, red: SEMA[2], neon: colOf('#ff3a78'), vis: (x, y) => !lejos && x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 };
+    const XF = { halo, addLight, K: apoK ? 0 : nightK, warm: C_SODIO, led: C_LED, red: SEMA[2], neon: colOf('#ff3a78'), vis: (x, y) => !lejos && x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 };
     if (window.LUGARES3D) window.LUGARES3D.frame(XF);
     if (window.PUENTE3D) window.PUENTE3D.frame(XF);
     if (window.ZONAS) window.ZONAS.frame(XF);
     if (window.ARMAS) window.ARMAS.frame(XF);
+    if (window.ZOMBIES) window.ZOMBIES.frame(XF);
     if (window.LANCHAS) window.LANCHAS.escena(DB, vis);
     if (window.VEHICULOS.escena) for (const f of window.VEHICULOS.escena) f(DB, vis); // lo que otros archivos dibujan con modelo()
     FLOTA.finish(); ESTELA.finish();
@@ -2175,5 +2182,5 @@ window.createRender3D = function (G) {
     if (!c.mesh) return;
     scene.remove(c.mesh); c.mesh.material.dispose(); c.tex.dispose(); c.mesh = null; c.tex = null;
   }
-  return { render, resize, setCalidad, get escala() { return autoK; }, evict, info: () => renderer.info, POST, LIGHT, sun, renderer, scene, camera, setDay };
+  return { render, resize, setCalidad, get escala() { return autoK; }, evict, info: () => renderer.info, POST, LIGHT, sun, renderer, scene, camera, setDay, apocalipsis(k) { apoK = k ? 1 : 0; } };
 };

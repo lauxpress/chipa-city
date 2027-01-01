@@ -1634,7 +1634,7 @@ function sfxAt(x, y, fn) { const d = Math.sqrt(dist2(x, y, cam.x, cam.y)); const
 // - modal: mientras sea un objeto (p. ej. una escena 3D o el fútbol), el mundo queda en pausa y no se dibuja
 const HOOKS = { horn: [], update: [], interact: [], render2d: [], keydown: [] };
 const MARKERS = [];
-let MODAL = null, PAUSED = false;
+let MODAL = null, PAUSED = false, VACIO = false; // VACIO: ciudad sin tránsito ni vecinos (zombies.js)
 const ICONS = []; // lugares fijos del minimapa y del mapa grande: { x, y, color, ch, name }
 // ============================================================ ESTADO
 const cars = [], peds = [], bullets = [], parts = [], pickups = [];
@@ -2901,6 +2901,7 @@ function drawMini() {
   if (POL.zona) { const p = at(POL.zona.x, POL.zona.y); g.fillStyle = blink ? 'rgba(255,60,60,0.26)' : 'rgba(60,110,255,0.26)'; g.beginPath(); g.arc(p[0], p[1], 650 / TS, 0, 7); g.fill(); } // donde te están buscando
   if (POL.heli) { const p = at(POL.heli.x, POL.heli.y); if (inn(p)) { g.strokeStyle = blink ? '#ff2a2a' : '#3a70ff'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(p[0] - 3, p[1] - 3); g.lineTo(p[0] + 3, p[1] + 3); g.moveTo(p[0] + 3, p[1] - 3); g.lineTo(p[0] - 3, p[1] + 3); g.stroke(); } }
   for (const c of cars) if (c.cop && c.mode === 'cop') { const p = at(c.x, c.y); if (inn(p)) { g.fillStyle = blink ? '#ff2a2a' : '#3a70ff'; g.beginPath(); g.arc(p[0], p[1], 2.2, 0, 7); g.fill(); } }
+  for (const q of peds) if (q.monstruo && !q.dead) { const p = at(q.x, q.y); if (inn(p)) { g.fillStyle = '#10131c'; g.fillRect(p[0] - 1.7, p[1] - 1.7, 3.4, 3.4); g.fillStyle = '#ff4a3a'; g.fillRect(p[0] - 1.1, p[1] - 1.1, 2.2, 2.2); } }
   for (const m of MARKERS) { // objetivos de misión (en el borde si quedan lejos)
     let [x, y] = at(m.x, m.y); const k = Math.max(Math.abs(x - S / 2), Math.abs(y - S / 2)) / (S / 2 - 4);
     if (k > 1) { x = S / 2 + (x - S / 2) / k; y = S / 2 + (y - S / 2) / k; }
@@ -3111,11 +3112,11 @@ function update(dt) {
       if (dist2(q.x, q.y, cam.x, cam.y) > 950 * 950 || (q.cop && !q.chase && !visible(q.x, q.y, 60))) peds.splice(i, 1);
     }
     streamParked();
-    if (simT > repBusT) { repBusT = simT + 30; reponerBuses(); }
+    if (!VACIO && simT > repBusT) { repBusT = simT + 30; reponerBuses(); }
     let ai = 0; for (const c of cars) if (c.mode === 'ai' && !c.isBus) ai++;
-    for (let k = 0; k < 4 && ai < AI_TARGET; k++, ai++) spawnAI();
+    for (let k = 0; !VACIO && k < 4 && ai < AI_TARGET; k++, ai++) spawnAI();
     let alive = 0; for (const p of peds) if (!p.dead) alive++;
-    for (let k = 0; k < 6 && alive < PED_TARGET; k++, alive++) spawnPed();
+    for (let k = 0; !VACIO && k < 6 && alive < PED_TARGET; k++, alive++) spawnPed();
   }
   if ((saveT -= dt) <= 0) { saveT = 5; savePlayer(); }
   updateHud(dt);
@@ -3239,7 +3240,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     // para armas.js y destruccion.js
     motor: { toPhys, herir, sfxAt, scorch, parts, balas: bullets, pickups, PICK_TYPES, solidDisco, solidClear, polesNear, visible, sameLevel,
       voltear(p, a) { if (p.down) return; p.down = true; p.fall = 0; p.fa = a; p.t = 45; DOWN.push(p); },
-      temblor(v) { shake = Math.max(shake, v); }, get simT() { return simT; }, get sacudon() { return shake; } },
+      temblor(v) { shake = Math.max(shake, v); }, get vacio() { return VACIO; }, set vacio(v) { VACIO = !!v; }, get simT() { return simT; }, get sacudon() { return shake; } },
     enAlto, ponerBus, makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,
     carSprite, busSprite, pedSprites, randomOutfit,
     nearestDriveEdge, nearestNode, findPath, streetName, lanePoint, laneInfo,

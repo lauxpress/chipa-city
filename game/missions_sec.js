@@ -2,7 +2,7 @@
 // Las da alguien en la calle con el aro verde limón. Campos propios: `lugar` (dónde está, para la lista) y `difficulty` (1 a 5).
 (function () {
   'use strict';
-  const E = window.EDIFICIO_LAVALLE, Q = window.QUINTA_LIMONES; window.MISSIONS_SEC = []; otto(); if (!E || !Q) return;
+  const E = window.EDIFICIO_LAVALLE, Q = window.QUINTA_LIMONES; window.MISSIONS_SEC = []; otto(); zombies(); if (!E || !Q) return;
   Object.assign(window.MISSION_PLACES = window.MISSION_PLACES || {}, { limonacho: E.espera, chata_limonacho: E.calle, quinta_limones: Q.entrada });
   const LOOK = { skin: '#dcaa80', hair: '#1b1613', pelo: 'rizado', shirt: '#f2d62c', arriba: 'remera', vivo: '#3f8a3a', pants: '#34486e', zapatos: '#f2f2ee' };
 
@@ -37,6 +37,36 @@
       { type: 'marca', f: () => { window.Chipa.player.hp = 100; } },
     ],
   });
+  // ================================================================ la camioneta amarilla: la misión se abre al subirse (zombies.js, que también maneja las olas)
+  function zombies() {
+    const Z = () => window.ZOMBIES;
+    window.MISSIONS_SEC.push({
+      id: 's04_zombies', title: 'La camioneta amarilla', difficulty: 4, sinDador: true, get lugar() { return Z() ? Z().donde() : 'en una camioneta amarilla'; },
+      tagline: 'Siempre estacionada, nunca en el mismo lugar. Adentro hay una radio prendida que transmite desde un Corrientes que todavía no pasó.',
+      giver: { name: 'La radio de la camioneta', look: { skin: '#d8b08a', hair: '#3a2a22', shirt: '#f2c21a', pants: '#2a2a30', figura: 'f', pelo: 'rodete', arriba: 'guardapolvo', extras: ['anteojos'] } },
+      unlock: [], reward: { money: 5000 }, par: 600, extra: { t: 'QUE TE ALCANCEN MENOS DE 12 VECES', f: r => (r.stats.mordidas || 0) < 12 },
+      diario: { titulo: 'ENCONTRARON UNA CAMIONETA QUE NADIE ESTACIONÓ', bajada: 'Es amarilla, tiene un símbolo de peligro biológico y al rato ya no estaba. Un vecino jura que salió de adentro alguien cubierto de ceniza.' },
+      steps: [
+        { type: 'marca', f: () => Z().subir() },
+        { type: 'talk', lines: [
+          { who: 'La radio de la camioneta', text: '…tres, cuatro, probando. ¿Hay alguien ahí? ¿Se subió alguien?' },
+          { who: 'Vos', text: 'Eh… estaba abierta. ¿Quién habla?' },
+          { who: 'La radio de la camioneta', text: 'La última doctora de Corrientes. Te hablo desde el año en que todo salió mal. Esa camioneta viaja, ¿sabés?' },
+          { who: 'La radio de la camioneta', text: 'En un minuto vas a estar acá. Van a venir de a pocos, y después de a muchos. Son siete olas.' },
+          { who: 'Vos', text: '¿Olas de qué?' },
+          { who: 'La radio de la camioneta', text: 'No te alejes de la camioneta, que la niebla quema. Entre ola y ola te deja armas y te cura.' },
+          { who: 'La radio de la camioneta', text: 'Si aguantás las siete, te trae de vuelta. Suerte, chamigo.' },
+        ] },
+        { type: 'marca', f: () => Z().bajar() },
+        { type: 'oleadas', total: 7, hint: 'RESISTÍ' },
+        { type: 'talk', lines: [
+          { who: 'La radio de la camioneta', text: '¡Siete de siete! Acá nadie había pasado de la cuarta. ¿Ya volviste?' },
+          { who: 'Vos', text: 'Hay colectivos, hay gente tomando tereré… Sí. Volví.' },
+          { who: 'La radio de la camioneta', text: 'Entonces todavía están a tiempo. La camioneta se va a mover: hay que seguir probando gente.' },
+        ] },
+      ],
+    });
+  }
   // ================================================================ Otto, el librero de la Junín. El reparto es el paso `libros` (libros.js)
   function otto() {
     const O = window.OTTO; if (!O) return; Object.assign(window.MISSION_PLACES = window.MISSION_PLACES || {}, { otto: O.espera });

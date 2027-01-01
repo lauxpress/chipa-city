@@ -137,7 +137,7 @@
     if (hay('baston')) { p(ANT1, 'l', 0.3, 0, -2.9, 0.4, 0.4, 4.6, '#6a4428', 1, 0, 0.3); pose.a1 = -0.25; pose.c1 = -0.25; }
     if (hay('mate')) { p(ANT1, 'k', 0.9, 0, -1.7, 0.9, 1.1, 1.1, '#6a3a1c', 1, 0, Math.PI / 2 + Math.PI); p(ANT1, 'c', 1.5, 0, -1.9, 1.5, 0.2, 0.2, '#d8dce4', 1, 0, 0.35); pose.a1 = -0.55; pose.c1 = -1.35;
       p(RAIZ, 'l', 0.8, -by + 0.1, 5.6, 1.35, 1.35, 3.4, o.colTermo || '#c8ccd4', 1, 0, 0.5); p(RAIZ, 'l', 1.7, -by + 0.1, 7.2, 1.1, 1.1, 0.7, '#1a1a22', 1, 0, 0.5); pose.a2 = -0.35; pose.c2 = -0.9; }
-    m = { P, alto, by, cab, pose }; hechos.set(o, m); return m;
+    m = { P, alto: alto * (o.escala || 1), by, cab, pose }; hechos.set(o, m); return m;
   }
   // los aspectos viejos (hat, glasses, beard, mustache, headband, style) siguen valiendo
   G.normal = o => {

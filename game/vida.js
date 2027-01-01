@@ -62,8 +62,8 @@
         lastMin = mm; const h = Math.floor(S.hora), m = Math.floor((S.hora - h) * 6) * 10, t = tramo(S.hora);
         clockEl.innerHTML = '<b>' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + '</b><i>' + t + ' · 🥯 ' + Object.keys(S.chipas).length + '/' + CHIPAS.length + '</i>';
         if (t !== lastTramo) {
-          if (lastTramo && t === 'siesta') card('LA HORA', 'Siesta', 'De una a cuatro y media no anda nadie. Solo vos… y el Yasy Yateré.', 5);
-          if (lastTramo && t === 'noche') card('LA HORA', 'Noche', 'Se prenden los faroles. En la Costanera recién empieza la vuelta.', 5);
+          if (lastTramo && t === 'siesta' && !C.motor.vacio) card('LA HORA', 'Siesta', 'De una a cuatro y media no anda nadie. Solo vos… y el Yasy Yateré.', 5);
+          if (lastTramo && t === 'noche' && !C.motor.vacio) card('LA HORA', 'Noche', 'Se prenden los faroles. En la Costanera recién empieza la vuelta.', 5);
           lastTramo = t;
         }
       }
@@ -225,7 +225,7 @@
     }
     let charlaT = 4;
     function charla(dt) {
-      charlaT -= dt;
+      charlaT -= dt; if (C.motor.vacio) return;
       const o = pos();
       for (const v of VENDEDORAS) { v.sayT -= dt; if (v.sayT <= 0) { v.sayT = rand(7, 14); if (d2(o.x, o.y, v.x, v.y) < 220 * 220) say(v, pick(PREGON), 2.6); } }
       if (charlaT > 0) return; charlaT = rand(3.5, 7);
