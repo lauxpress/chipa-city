@@ -1606,8 +1606,22 @@ const sfx = (() => {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g); g.connect(master); o.start(t); o.stop(t + dur);
   }
+  // ruido de fondo continuo (lluvia, viento): vol, hasta qué agudo y desde qué grave
+  const FONDO = {}; let largo = null;
+  const ruidoLargo = () => { if (!largo) { largo = ac.createBuffer(1, ac.sampleRate * 5, ac.sampleRate); const q = largo.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1; } return largo; };
+  function ambiente(id, vol, agudo, grave) {
+    if (!ac) return; let f = FONDO[id]; if (!f && vol < 0.002) return; const t = ac.currentTime;
+    if (!f) { const s = ac.createBufferSource(), lp = ac.createBiquadFilter(), hp = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = ruidoLargo(); s.loop = true; lp.type = 'lowpass'; hp.type = 'highpass'; g.gain.value = 0; s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(master); s.start(); f = FONDO[id] = { lp, hp, g }; }
+    f.g.gain.setTargetAtTime(vol, t, 0.25); f.lp.frequency.setTargetAtTime(agudo, t, 0.25); f.hp.frequency.setTargetAtTime(grave, t, 0.25);
+  }
+  function trueno(vol, cerca) { // el chasquido si cayó al lado, y el retumbe que rueda
+    if (!ac || muted) return; if (cerca) burst(0.35, 0.8 * vol, 6000);
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime, D = 2.6 + Math.random() * 1.6; s.buffer = ruidoLargo(); f.type = 'lowpass'; f.frequency.setValueAtTime(cerca ? 700 : 240, t); f.frequency.exponentialRampToValueAtTime(70, t + D);
+    g.gain.setValueAtTime(0.0001, t); let q = t + 0.05; g.gain.linearRampToValueAtTime(1.5 * vol, q); while ((q += 0.25 + Math.random() * 0.35) < t + D - 0.3) g.gain.linearRampToValueAtTime(1.5 * vol * (0.25 + Math.random() * 0.75) * (1 - (q - t) / D), q); g.gain.linearRampToValueAtTime(0, t + D);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.8); s.stop(t + D);
+  }
   return {
-    init, burst, blip,
+    init, burst, blip, ambiente, trueno,
     toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.6; return muted; },
     get muted() { return muted; },
     siren(v) {
@@ -1859,7 +1873,7 @@ function explode(c) {
 function carPhysics(c, dt, inp) {
   if (c.fly) return window.AVION.paso(c, dt, inp);
   if (inp) c.brake = !!(inp.brk || inp.hb);
-  const FR = c.agua ? 70 : BRAKE; // en el agua no hay frenos: se da marcha atrás
+  const AG = c.agua ? 1 : CLIMA.agarre, FR = c.agua ? 70 : BRAKE * (0.4 + 0.6 * AG); // en el agua no hay frenos: se da marcha atrás
   if (c.agua) inp = LANCHAS.timon(c, dt, inp);
   const fx = Math.cos(c.a), fy = Math.sin(c.a);
   let vf = c.vx * fx + c.vy * fy, vr = -c.vx * fy + c.vy * fx;
@@ -1873,7 +1887,7 @@ function carPhysics(c, dt, inp) {
   if (!driven || (!inp.thr && !inp.brk)) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 30 * dt);
   const hb = driven && inp.hb;
   if (hb) vf -= vf * 1.3 * dt;
-  vr *= Math.exp(-(hb ? 1.3 : driven || c.agua ? (c.grip || 8) : 5) * dt);
+  vr *= Math.exp(-(hb ? 1.3 : driven || c.agua ? (c.grip || 8) * AG : 5) * dt);
   vf = clamp(vf, -REVMAX, c.maxv || MAXV);
   let av = 0;
   if (driven) av = inp.steer * TURN * (c.type === 'bus' ? 0.7 : (VTYPE[c.type] || VTYPE.sedan).giro) * clamp(vf / 45, -1, 1) * (1 - 0.3 * clamp(Math.abs(vf) / (c.maxv || MAXV), 0, 1)) * (hb ? 1.5 : 1);
@@ -2160,7 +2174,7 @@ function updateAI(c, dt) {
   if (c.nextE === undefined) c.nextE = pickNext(c);
   if (c.dodge && (c.dodgeE !== c.e || c.s > c.dodgeS)) c.dodge = 0;
   lookAhead(c);
-  let vmax = c.maxSpd;
+  let vmax = c.maxSpd * CLIMA.transito;
   const remain = elen[c.e] - c.s, v = eb[c.e];
   // frena antes de doblar
   if (c.nextE >= 0 && remain < 60) { const d = Math.abs(angDiff(Math.atan2(edy[c.nextE], edx[c.nextE]), Math.atan2(edy[c.e], edx[c.e]))); if (d > 0.5) vmax = Math.min(vmax, d > 1.2 ? 32 : 42); }
@@ -2367,7 +2381,7 @@ function updatePed(p, dt) {
   p.t -= dt;
   const fleeing = p.state === 'flee';
   if (fleeing) { p.flee -= dt; if (p.flee <= 0) p.state = 'walk'; }
-  const spd = fleeing ? 46 : 14 * (p.spr.o && p.spr.o.paso || 1);
+  const spd = fleeing ? 46 : 14 * (p.spr.o && p.spr.o.paso || 1) * (p.pgs ? 1 : CLIMA.caminar);
   const here = tileAtPx(p.x, p.y);
   const set = (fleeing || !WALK_CALM[here]) ? WALK_FLEE : WALK_CALM;
   const fx = Math.cos(p.a), fy = Math.sin(p.a);

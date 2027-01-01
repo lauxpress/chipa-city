@@ -241,6 +241,10 @@ píxel a otro. Ahora sale de un entero por edificio (`aSem`, en `toMesh`). Adem�
 - 30/12/2026: Lau pidió menos de la mitad de las canchas de fútbol. Se deja una cada 550 m (`SEPARA` en `canchas.js`), con prioridad para las de clubes; los datos quedan enteros.
 - El pool no se tocó. Si se vuelven a bajar los datos de Overture hay que correr `tools/make_canchas.py`.
 
+## Clima (1/1/2027)
+- Falta probarlo en una placa de video y un celular reales, y escuchar la lluvia y los truenos.
+- Llueve también bajo los techos abiertos (medias sombras, terrazas). Las escenas y los minijuegos no tienen clima.
+
 ## Veinte misiones (27/12/2026)
 - Probado con piloto automático: los pasos nuevos uno por uno y el orden de las 20. Falta que una persona las juegue enteras y diga qué está muy fácil o muy difícil.
 - La 14 y la 20 se lucen con el mapa ampliado (`RUTA12`, `MAPDATA.poi.resistencia`) y la 16 necesita `Chipa.golf`; sin eso, la 14 usa la ruta común y la 20 termina en la subida al puente.

@@ -65,6 +65,11 @@ tecla según la tabla `T`, y las escenas usan lo que declaran en `touch`. Un min
 Si el juego viene lento, baja solo la resolución. *Materiales realistas* (apagado de fábrica) suma brillo, reflejos y relieve a calles,
 edificios y autos; pide más placa de video.
 
+**El clima:** cambia solo, con las costumbres de Corrientes: viento norte con calor y polvo, tormentas, viento sur que despeja, garúa y
+niebla de madrugada. Un ícono y la temperatura van al lado del reloj. Con lluvia el asfalto patina, hay menos gente en la calle (y con
+paraguas), y los autos van más despacio; un rayo puede cortar la luz del barrio. En *Opciones* → *Clima* se deja uno fijo. Lo mueve
+`game/clima.js`, lo dibuja `game/clima3d.js`, y `node tools/probar_clima.js 7` muestra cómo se reparte en julio.
+
 **En el celular:** aparecen un joystick (apoyá el pulgar en la mitad izquierda) y botones a la derecha que cambian según
 dónde estés (ciudad, escena 3D o fútbol). El botón 🎮 los prende y apaga; la primera vez que los prendés pasa a pantalla
 completa. Arrastrando un dedo fuera del joystick se gira e inclina la cámara, y la brújula del minimapa la vuelve a la vista normal.

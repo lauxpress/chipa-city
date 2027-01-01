@@ -3,8 +3,9 @@
   'use strict';
   function boot() {
     const C = window.Chipa; if (!C || C.menu) return;
-    const KEYS = ['chipacity.partida.v1', 'chipacity.misiones.v1', 'chipa_vida_v1', 'chipacity.personaje.v1'], OPT = 'chipacity.opciones.v1';
+    const KEYS = ['chipacity.partida.v1', 'chipacity.misiones.v1', 'chipa_vida_v1', 'chipacity.personaje.v1', 'chipa_clima_v1'], OPT = 'chipacity.opciones.v1';
     let O = { sonido: true, calidad: window.matchMedia && matchMedia('(pointer: coarse)').matches ? 'media' : 'alta', cerca: false, futbol: 'tranquilo' };
+    const CLIMAS = { auto: 'cambia solo', despejado: 'siempre despejado', nublado: 'siempre nublado', lluvia: 'siempre lluvia', tormenta: 'siempre tormenta', niebla: 'siempre niebla', norte: 'siempre viento norte' };
     const RITMO = { lento: 0.5, tranquilo: 0.65, rápido: 1 };
     try { Object.assign(O, JSON.parse(localStorage.getItem(OPT) || '{}')); } catch (e) { /* de fábrica */ }
     const saveO = () => { try { localStorage.setItem(OPT, JSON.stringify(O)); } catch (e) { /* nada */ } };
@@ -60,6 +61,7 @@
         ...(C.radio ? [['Radio del auto', C.radio.nombre, () => { C.radio.siguiente(); dibujar(); }], ['Volumen de la radio', C.radio.volumen, () => { C.radio.subir(); dibujar(); }]] : []),
         ['Calidad gráfica', O.calidad, () => { O.calidad = { ultra: 'alta', alta: 'media', media: 'baja', baja: 'ultra' }[O.calidad]; saveO(); apply(); dibujar(); }],
         ...(R3() && R3().puedePBR ? [['Materiales realistas', O.pbr ? 'sí' : 'no · pide más equipo', () => { O.pbr = !O.pbr; saveO(); R3().usarPBR(O.pbr); dibujar(); }]] : []),
+        ...(window.CLIMA.activo ? [['Clima', CLIMAS[O.clima] || CLIMAS.auto, () => { const k = Object.keys(CLIMAS); O.clima = k[(k.indexOf(O.clima || 'auto') + 1) % k.length]; window.CLIMA.fijar(O.clima); if (C.vida) C.vida.refrescar(); saveO(); dibujar(); }]] : []),
         ['Cámara', O.cerca ? 'cerca' : 'normal', () => { O.cerca = !O.cerca; saveO(); dibujar(); }],
         ['Flecha guía', O.flecha === false ? 'no' : 'sí', () => { O.flecha = O.flecha === false; saveO(); dibujar(); }],
         ['Velocidad del fútbol', O.futbol, () => { O.futbol = { lento: 'tranquilo', tranquilo: 'rápido', rápido: 'lento' }[O.futbol] || 'tranquilo'; C.futbol.ritmo = RITMO[O.futbol]; saveO(); dibujar(); }],
@@ -101,7 +103,7 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden && C.state === 'play' && !C.modal && !window.__freeze) abrir(); });
     if (!O.sonido) C.sfx.toggle();
     if (C.futbol) C.futbol.ritmo = RITMO[O.futbol] || 0.65;
-    apply();
+    apply(); if (window.CLIMA.activo && O.clima && O.clima !== 'auto' && !/clima=/.test(location.hash)) window.CLIMA.fijar(O.clima);
     for (const h of C.reviveSpots().hospital) C.icons.push({ x: h.x, y: h.y, color: '#ff6a80', ch: 'H', name: h.name });
     C.menu = { abrir, cerrar, get abierto() { return open; }, opciones: O, MINI };
   }
