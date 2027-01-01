@@ -72,7 +72,7 @@
       return null;
     }
     function crimen(n, tipo = 'grave') {
-      if (player.dead) return;
+      if (player.dead || window.DUELO && window.DUELO.on) return;
       const D = DELITOS[tipo] || DELITOS.grave;
       if (tipo === 'homicidio' || tipo === 'policia') { rafaga = rafagaT > 0 ? rafaga + 1 : 0; rafagaT = 10; n *= Math.min(2, 1 + rafaga * 0.2); } // una matanza sube más rápido
       if (D.seguro || nivel > 0 && visto || teVeUnPolicia()) return sumar(n, D.techo);
@@ -219,6 +219,7 @@
       sfxAt(quien.x, quien.y, v => sfx.burst(0.1, 0.22 * v, 2800));
     }
     function frena(p, b) { // el chaleco para la bala
+      if (p.remoto) { if (b.owner === 'player') window.DUELO.pegar(p.remoto, b.dmg); return true; } // otro jugador, en un duelo
       if (!(p.chaleco > 0) || b.owner !== 'player') return false;
       p.chaleco -= b.dmg; G.sparks(b.x, b.y, 3); crimen(0.4, 'tiroteo'); return true;
     }

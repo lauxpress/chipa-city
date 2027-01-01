@@ -51,9 +51,10 @@
     function recargar(f) { addEventListener('pagehide', f, { once: true }); location.reload(); }
     const PAGES = {
       main: () => ['Pausa', [['Seguir jugando', '', cerrar], ['Minijuegos', 'cuando quieras', () => ir('mini')], ['Personaje', GENTE.elegido.n, () => { ir('pers'); sel = GENTE.JUGADORES.indexOf(GENTE.elegido); dibujar(); }], ['Misiones', 'TAB', () => { cerrar(); tecla('Tab'); }], ['Cuaderno', 'G', () => { cerrar(); tecla('KeyG'); }],
-        ['Mapa de la ciudad', 'M', () => { cerrar(); C.abrirMapa(); }], ...(PROPONER.activo ? [['Proponer un lugar', 'para sumar al juego', () => ir('prop')]] : []), ['Opciones', '', () => ir('opc')], ['Partida', 'guardar / cargar', () => ir('part')], ['Controles', '', () => ir('ctrl')], ...(window.ChipaMando ? [['Joystick', ChipaMando.conectado ? 'conectado' : 'USB o Bluetooth', () => ir('joy')]] : []), ['Créditos', '', () => ir('cred')]]],
+        ['Mapa de la ciudad', 'M', () => { cerrar(); C.abrirMapa(); }], ...(PROPONER.activo ? [['Proponer un lugar', 'para sumar al juego', () => ir('prop')]] : []), ...(window.ONLINE && ONLINE.disponible ? [['Jugar con amigos', ONLINE.sala ? 'sala ' + ONLINE.sala : 'pasear juntos', () => ir('online')]] : []), ['Opciones', '', () => ir('opc')], ['Partida', 'guardar / cargar', () => ir('part')], ['Controles', '', () => ir('ctrl')], ...(window.ChipaMando ? [['Joystick', ChipaMando.conectado ? 'conectado' : 'USB o Bluetooth', () => ir('joy')]] : []), ['Créditos', '', () => ir('cred')]]],
       prop: () => ['Proponer un lugar', [['Proponer donde estoy', 'abre el formulario', () => PROPONER.abrir()], ['Volver', '', () => ir('main')]],
         '<p>¿Falta un lugar de Corrientes? Parate ahí, contanos qué es y pasanos fotos para modelarlo.</p><p>Estás ' + (PROPONER.punto().calle ? 'cerca de <b>' + PROPONER.punto().calle + '</b>' : 'en <b>' + PROPONER.punto().ll + '</b>') + '. Si el lugar es otro, lo cambiás en el formulario.</p><p>Se abre en Google Forms: para subir fotos hay que entrar con una cuenta de Google, y su nombre llega junto con las fotos.</p>'],
+      online: () => ONLINE.pagina(() => ir('main'), () => { if (open && page === 'online') dibujar(); }, cerrar),
       mini: () => ['Minijuegos', [...(C.missions && C.missions.active ? [] : MINI.map(([n, d, f]) => [n, d, jugar(f)])), ['Volver', '', () => ir('main')]], C.missions && C.missions.active ? '<p>Terminá la misión primero.</p>' : ''],
       pers: () => ['Con quién jugás', [...GENTE.JUGADORES.map(j => [j.n, j === GENTE.elegido ? '✓ ' + j.d : j.d, () => { GENTE.elegir(j.id); dibujar(); }]), ['Volver', '', () => ir('main')]], '<div class="foto"></div>'],
       opc: () => ['Opciones', [['Sonido', O.sonido ? 'sí' : 'no', () => { O.sonido = !O.sonido; C.sfx.toggle(); saveO(); dibujar(); }],
@@ -80,10 +81,10 @@
       root.innerHTML = '<div class="caja"><h2>' + t + '</h2>' + (extra || '') + its.map((i, k) => '<button data-k="' + k + '"' + (k === sel ? ' class="sel"' : '') + '><span>' + i[0] + '</span><small>' + i[1] + '</small></button>').join('') + '</div>';
       if (page === 'pers') { const j = GENTE.JUGADORES[sel] || GENTE.elegido, f = GENTE.foto(j.o, true, 360), v = root.querySelector('.foto'); if (f) v.appendChild(f); else v.remove(); }
     }
-    function abrir() { if (open) return; C.cerrarMapa(); open = true; C.paused = true; root.style.display = 'flex'; ir('main'); }
+    function abrir(p) { if (open) return; C.cerrarMapa(); open = true; C.paused = true; root.style.display = 'flex'; ir(typeof p === 'string' ? p : 'main'); }
     function cerrar() { if (!open) return; open = false; C.paused = false; root.style.display = 'none'; }
     root.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { sel = +b.dataset.k; items[sel][2](); } else if (e.target === root) cerrar(); });
-    C.hooks.keydown.push(e => {
+    C.hooks.keydown.push(Object.assign(e => {
       if (open) {
         if (e.code === 'Escape' || e.code === 'KeyP') { if (page === 'main') cerrar(); else ir('main'); }
         else if (e.code === 'ArrowDown' || e.code === 'KeyS') { sel = (sel + 1) % items.length; dibujar(); }
@@ -94,7 +95,8 @@
       }
       if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat && !C.modal) { abrir(); return true; }
       return false;
-    });
+    }, { enDuelo: true }));
+    if (window.ONLINE) ONLINE.alCambiar = () => { if (open && page === 'online') dibujar(); };
     for (const t of ['gamepadconnected', 'gamepaddisconnected']) addEventListener(t, () => { if (open && page === 'joy') dibujar(); });
     addEventListener('blur', () => { if (C.state === 'play' && !C.modal && !window.__freeze && document.hidden) abrir(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && C.state === 'play' && !C.modal && !window.__freeze) abrir(); });

@@ -1421,7 +1421,7 @@ window.createRender3D = function (G) {
     if (p.dead && !p.stand) { ent(p.x, p.y, z + 1.3, p.a, true); eDark = 0.8; }
     else ent(p.x, p.y, z, p.a);
     GENTE.dibujar(p, o, gun && !p.dead); // el cuerpo, la ropa y lo que lleva (gente.js)
-    if (gun && !p.dead && !(p === G.player && window.ARMAS && window.ARMAS.mano(part, colOf, barra))) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
+    if (gun && !p.dead && !((p === G.player || p.remoto) && window.ARMAS && window.ARMAS.mano(part, colOf, barra, p))) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
     if (p.canasto) { // sombrilla a gajos, para encontrarla de lejos
       part(-4, 3, 8, 0.6, 0.6, 16, C_WHITE); for (const [q, w, z] of [[0, 15, 15.6], [1, 11.5, 16.5], [0, 7.5, 17.4], [1, 3, 18.2]]) part(-4, 3, z, w, w, 1, q ? C_WHITE : C_TAIL);
     }
@@ -1487,7 +1487,7 @@ window.createRender3D = function (G) {
   function render() {
     frame++; builtBlocks = 0;
     tNow = performance.now() / 1000; medir(tNow * 1000);
-    const cam = G.cam, player = G.player, zoom = cam.zoom, view = G.view;
+    const cam = G.cam, player = G.player, zoom = cam.zoom, view = G.view, otros = window.ONLINE && window.ONLINE.cuadro(tNow * 1000); // los demás de la sala (online.js), o nada
     view.w = iw / zoom; view.h = ih / zoom; view.scale = G.baseScale * zoom;
     const baseZ = (player.car ? player.car.z : player.z) || 0;
     const giro = cam.giro, tilt = cam.tilt, sg = Math.sin(giro), cg = Math.cos(giro);
@@ -1543,7 +1543,7 @@ window.createRender3D = function (G) {
     sprites.reset(); shadows.reset(); casters.reset(); boxK = 0; haloK = 0; nLights = 0; GENTE.cuadro(tNow); FLOTA.reset(); buses.empezar();
     const vis = (x, y) => !lejos && x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
     const flash = (G.frameNo() >> 3) & 1;
-    for (const c of G.cars) {
+    for (const c of otros ? G.cars.concat(otros.autos) : G.cars) {
       if (!vis(c.x, c.y) && !(c.fly && (c === player.car || c.z > 60 && Math.hypot(c.x - cam.x, c.y - cam.y) < view.w || Math.abs(c.x - vcx) < gw / 2 + 200 && Math.abs(c.y - vcy) < gh / 2 + 200))) continue; // en el aire no vale lo que se ve del piso
       const siren = c.cop && !c.wreck && (c.mode === 'cop' || c === player.car);
       drawCar(c, siren && flash, c === player.car);
@@ -1557,7 +1557,7 @@ window.createRender3D = function (G) {
     for (const p of G.peds) {
       if (!vis(p.x, p.y)) continue;
       const o = p.spr && p.spr.o;
-      if (o && !p.mission) { drawPed(p, o, p.cop && !p.dead); continue; }
+      if (o && !p.mission) { drawPed(p, o, (p.cop || p.remoto) && !p.dead); if (p.remoto && p.para) drawParacaidas(p); continue; }
       const img = p.dead ? p.spr.dead : p.spr.frames[Math.floor(p.anim) % 4];
       // objetos de misión (bolsas, íconos, dadores): cartelitos parados mirando a la cámara
       const o2 = sprites.get(sprMat(img)); o2.position.set(p.x, -p.y, (p.z || 0) + img.height * 0.5 * 0.86 + 0.4);
@@ -1565,6 +1565,7 @@ window.createRender3D = function (G) {
     }
     if (!player.car && !player.bus && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para);
     if (player.para) drawParacaidas(player);
+    if (otros) for (const p of otros.gente) if (vis(p.x, p.y)) { drawPed(p, p.spr.o, false); if (p.para) drawParacaidas(p); }
     for (const m of ESTAND) if (m) m.visible = false;
     if (window.CORSOS && window.CORSOS.dibujar && window.ZONAS && window.ZONAS.corso) window.CORSOS.dibujar(COMP(vis, vcx, vcy, Math.max(gw, gh) / 2));
     // columnas: las que se ven, y un margen para que su luz entre en cuadro

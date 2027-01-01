@@ -131,11 +131,11 @@
     C = window.Chipa; css(); fila = document.createElement('div'); fila.id = 'arsenal'; document.body.appendChild(fila); visto = C.player.weapon;
     document.getElementById('weapon').addEventListener('pointerdown', e => { if (C.player.car) return; e.preventDefault(); e.stopPropagation(); abrir(!abierto); });
     fila.addEventListener('pointerdown', e => { const a = e.target.closest('.ar'); e.stopPropagation(); if (!abierto) return; e.preventDefault(); if (a) C.player.weapon = visto = +a.dataset.i; abrir(false); });
-    C.hooks.update.push(dt => {
+    C.hooks.update.push(Object.assign(dt => {
       if (C.player.weapon !== visto) { visto = C.player.weapon; if (!C.player.car) mostrar(); }
       if (abierto && (C.player.car || C.player.bus || C.player.dead)) abrir(false);
       if (tapa > 0 && (tapa -= dt) <= 0) abrir(false);
-    });
+    }, { enDuelo: true }));
   }
   window.ARSENAL = { ARMAS, GRUPOS, MODELOS, ORDEN, cajas, dibujar, boca, icono, elegir, mostrar, abrir, balas, codigo };
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot, { once: true });

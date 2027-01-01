@@ -1801,7 +1801,9 @@ function wallContact(x, y, a, c) {
   let l = Math.hypot(gx, gy); if (l < 0.6) { gx = x - px; gy = y - py; l = Math.hypot(gx, gy) || 1; }
   HITN.x = px; HITN.y = py; HITN.nx = gx / l; HITN.ny = gy / l; return HITN;
 }
+const enDuelo = () => !!(window.DUELO && window.DUELO.on); // duelo entre los de la sala (duelo.js): sin tránsito, gente ni policía
 function damageCar(c, d) {
+  if (c.remoto) return; // lo maneja otro: el daño lo cuenta su pantalla
   if (c.wreck || d <= 0) return;
   c.hp -= d / (c.blindaje || 1);
   if (c.hp <= 0 && c.burn <= 0) {
@@ -1829,6 +1831,7 @@ function ejectDriver(c) {
   return made;
 }
 function explode(c) {
+  const por = c.deQuien; if (c.k !== undefined && enDuelo()) window.DUELO.volar(c);
   c.wreck = true; c.burn = 0; c.hp = 0; c.spr = c.type === 'bus' ? busSprite(c.line, c.ramal, true) : carSprite(c.type, c.color, true, false, c.color2);
   scorch(c.x, c.y);
   for (let i = 0; i < 60; i++) {
@@ -1849,11 +1852,11 @@ function explode(c) {
     if (d2 < 60 * 60) {
       if (o.mode === 'ai') toPhys(o);
       const d = Math.sqrt(d2) || 1; o.vx += (o.x - c.x) / d * 90; o.vy += (o.y - c.y) / d * 90; o.spin += rand(-3, 3);
-      damageCar(o, 65);
+      if (c.k !== undefined) o.deQuien = por; damageCar(o, 65);
     }
   }
-  if (player.car === c || player.bus === c) killPlayer();
-  else if (!player.car && !player.dead && dist2(player.x, player.y, c.x, c.y) < 44 * 44) herir(85 * (1 - Math.sqrt(dist2(player.x, player.y, c.x, c.y)) / 60));
+  if (player.car === c || player.bus === c) killPlayer(por);
+  else if (!player.car && !player.dead && dist2(player.x, player.y, c.x, c.y) < 44 * 44) herir(85 * (1 - Math.sqrt(dist2(player.x, player.y, c.x, c.y)) / 60), por);
   alertPeds(c.x, c.y, 260);
 }
 function carPhysics(c, dt, inp) {
@@ -2354,13 +2357,13 @@ function makePed(x, y, o) {
 function scare(p, x, y, t = 4) { if (p.dead || p.cop) return; p.state = 'flee'; p.flee = t; p.fx = x; p.fy = y; p.t = 0; }
 function alertPeds(x, y, r) { for (const p of peds) if (dist2(p.x, p.y, x, y) < r * r) scare(p, x, y, rand(3, 6)); }
 function killPed(p, byPlayer = false) {
-  if (p.dead) return;
+  if (p.dead || p.remoto) return;
   p.dead = true; splat(p.x, p.y);
   if (byPlayer) { player.score += p.cop ? 30 : 10; crime(p.cop ? 3 : 1, p.cop ? 'policia' : 'homicidio'); }
   sfxAt(p.x, p.y, v => sfx.blip(220, 0.12, 0.12 * v));
 }
 function updatePed(p, dt) {
-  if (p.dead) return;
+  if (p.dead || p.remoto) return;
   p.t -= dt;
   const fleeing = p.state === 'flee';
   if (fleeing) { p.flee -= dt; if (p.flee <= 0) p.state = 'walk'; }
@@ -2426,8 +2429,8 @@ function carHitsPeople(c) {
   const lvl = q => sameLevel(c, q);
   const fx = Math.cos(c.a), fy = Math.sin(c.a);
   const inside = (x, y) => { const dx = x - c.x, dy = y - c.y, lx = dx * fx + dy * fy, ly = -dx * fy + dy * fx; return Math.abs(lx) < c.l / 2 + 2 && Math.abs(ly) < c.w / 2 + 2; };
-  for (const p of peds) if (!p.dead && lvl(p) && dist2(p.x, p.y, c.x, c.y) < 400 && inside(p.x, p.y)) { killPed(p, c === player.car); alertPeds(p.x, p.y, 120); }
-  if (!player.car && !player.bus && !player.dead && lvl(player) && sp > 60 && dist2(player.x, player.y, c.x, c.y) < 400 && inside(player.x, player.y) && simT > (player.golpeT || 0)) { player.golpeT = simT + 1.2; herir(clamp(sp * 0.4, 25, 60)); }
+  for (const p of peds) if (!p.dead && !p.remoto && lvl(p) && dist2(p.x, p.y, c.x, c.y) < 400 && inside(p.x, p.y)) { killPed(p, c === player.car); alertPeds(p.x, p.y, 120); }
+  if (!player.car && !player.bus && !player.dead && lvl(player) && sp > 60 && dist2(player.x, player.y, c.x, c.y) < 400 && inside(player.x, player.y) && simT > (player.golpeT || 0)) { player.golpeT = simT + 1.2; if (enDuelo()) herir(clamp(sp * 0.55, 25, 110), c.remoto && { de: c.remoto, w: 'auto' }); else herir(clamp(sp * 0.4, 25, 60)); }
 }
 
 // ============================================================ ARMAS Y PARTÍCULAS
@@ -2442,6 +2445,7 @@ function fire() {
   if (player.ammo[w.id] !== Infinity && !w.unica) player.ammo[w.id]--;
   const fx = Math.cos(player.a), fy = Math.sin(player.a);
   const ox = player.x + fx * 6 - fy * 2, oy = player.y + fy * 6 + fx * 2;
+  if (enDuelo()) window.DUELO.tiro(w, player.a);
   if (w.tira) {
     window.ARMAS.tirar(w.tira, ox, oy, player.a, aimTarget(player.a)); sfx.burst(...w.snd);
     if (w.tira !== 'granada' && w.tira !== 'dinamita') alertPeds(player.x, player.y, 200);
@@ -2467,8 +2471,8 @@ function aimTarget(a) {
     const off = Math.abs(angDiff(Math.atan2(dy, dx), a)); if (off > (w < 1 ? 1.1 : 0.5)) return;
     const sc = (d + off * 110) * w; if (sc < bs && see(o)) { bs = sc; best = o; }
   };
-  for (const p of peds) if (!p.dead && !p.mission) tryIt(p, p.cop && p.chase ? 0.45 : 1.3);
-  for (const c of cars) if (c.mode === 'cop' && !c.wreck) tryIt(c, 0.7);
+  for (const p of peds) if (!p.dead && !p.mission) tryIt(p, p.remoto || p.cop && p.chase ? 0.45 : 1.3);
+  for (const c of cars) if ((c.mode === 'cop' || c.remoto) && !c.wreck) tryIt(c, 0.7);
   if (POL.heli && !POL.heli.cae && !WEAPONS[player.weapon].tira) tryIt({ x: POL.heli.x, y: POL.heli.y, z: player.z || 0 }, 0.9);
   const t = WEAPONS[player.weapon].tira; if (t === 'misil' && window.ARMAS) best = window.ARMAS.blanco(a, best, bs); // torres y demás cosas rompibles
   return best;
@@ -2480,7 +2484,8 @@ function cycleWeapon(dir) {
   }
 }
 // lastima al jugador a pie; de un solo golpe con la vida llena no se muere
-function herir(d) {
+function herir(d, por) { // por: en un duelo, { de, w } de quién vino
+  if (enDuelo()) return window.DUELO.herido(d, por);
   player.hp -= d; splat(player.x, player.y, 4); shake = Math.max(shake, 0.15);
   if (player.hp <= 0) killPlayer();
 }
@@ -2491,10 +2496,11 @@ function updateBullets(dt) {
     for (let i = 0; i < steps && b.life > 0; i++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
       if (solidPx(b.x, b.y) && !enAlto(b.owner === 'player' ? player : b.owner)) { sparks(b.x - b.vx * 0.005, b.y - b.vy * 0.005, 3); b.life = 0; if (b.owner === 'player' && window.DESTRUCCION) window.DESTRUCCION.bala(b.x, b.y, b.dmg); break; }
-      for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < 25) { if (!POL.frena(p, b)) { killPed(p, b.owner === 'player'); if (b.pasa-- > 0) continue; } b.life = 0; break; }
+      const deOtro = !!b.owner.remoto; // la tiró otro jugador: acá solo se ve, el daño lo cuenta quien la tiró
+      if (!deOtro) for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < 25) { if (!POL.frena(p, b)) { killPed(p, b.owner === 'player'); if (b.pasa-- > 0) continue; } b.life = 0; break; }
       if (b.life > 0 && POL.balaHeli(b)) b.life = 0;
       if (b.life <= 0) break;
-      if (b.owner !== 'player' && !player.car && !player.bus && !player.dead && dist2(player.x, player.y, b.x, b.y) < 25) {
+      if (b.owner !== 'player' && !deOtro && !player.car && !player.bus && !player.dead && dist2(player.x, player.y, b.x, b.y) < 25) {
         b.life = 0; herir(b.dmg);
         break;
       }
@@ -2503,7 +2509,8 @@ function updateBullets(dt) {
         const fx = Math.cos(c.a), fy = Math.sin(c.a), dx = b.x - c.x, dy = b.y - c.y;
         if (Math.abs(dx * fx + dy * fy) < c.l / 2 && Math.abs(-dx * fy + dy * fx) < c.w / 2) {
           if (b.owner === 'player') c.culpa = simT;
-          damageCar(c, b.dmg); sparks(b.x, b.y, 4); b.life = 0;
+          if (deOtro) { if (c.remoto === b.owner.remoto) continue; } else { if (c.k !== undefined && enDuelo()) window.DUELO.alAuto(c, b.dmg); damageCar(c, b.dmg); }
+          sparks(b.x, b.y, 4); b.life = 0;
           if (c.cop && b.owner === 'player') crime(0.4, 'tiroteo');
           sfxAt(b.x, b.y, v => sfx.blip(900, 0.04, 0.06 * v)); break;
         }
@@ -2653,8 +2660,9 @@ function bust() {
 }
 
 // ============================================================ JUGADOR
-function killPlayer() {
+function killPlayer(por) {
   if (player.dead) return;
+  if (enDuelo()) return window.DUELO.herido(999, por);
   player.bus = null; player.dead = true; player.deadT = 3.5;
   if (player.car) { const c = player.car; player.x = c.x; player.y = c.y; player.car = null; }
   splat(player.x, player.y, 26);
@@ -2674,6 +2682,7 @@ function reviveSpots() {
   return REVIVE = { hospital: H2, comisaria: C2 };
 }
 function respawn() {
+  if (enDuelo()) return window.DUELO.renacer();
   const b = player.busted, at = reviveSpots()[b ? 'comisaria' : 'hospital'].reduce((m, q) => !m || dist2(q.x, q.y, player.x, player.y) < dist2(m.x, m.y, player.x, player.y) ? q : m, null);
   player.dead = false; player.hp = 100; player.car = player.bus = null; player.x = at.x; player.y = at.y; player.z = 0; player.para = null; player.onBridge = player.arriba = false; player.a = Math.PI / 2;
   if (b) { player.ammo = ammoCero(); player.weapon = 0; }  // en la comisaría te sacan las armas
@@ -2686,7 +2695,7 @@ function respawn() {
   clearPolice();
 }
 function tryEnterExit() {
-  for (const f of HOOKS.interact) if (f(player.car)) return;
+  if (!enDuelo()) for (const f of HOOKS.interact) if (f(player.car)) return;
   if (player.car) {
     const c = player.car;
     if (c.fly && c.z > 0.5 && window.AVION.saltar(c)) return;
@@ -2705,11 +2714,11 @@ function tryEnterExit() {
   }
   let best = null, bd = 15;
   for (const c of cars) {
-    if (c.wreck || c.burn > 0 || !sameLevel(c, player) || dist2(c.x, c.y, player.x, player.y) > (c.l / 2 + 34) ** 2) continue;
+    if (c.remoto || c.wreck || c.burn > 0 || !sameLevel(c, player) || dist2(c.x, c.y, player.x, player.y) > (c.l / 2 + 34) ** 2) continue;
     const fx = Math.cos(c.a), fy = Math.sin(c.a), dx = player.x - c.x, dy = player.y - c.y;
     const d = Math.hypot(Math.max(0, Math.abs(dx * fx + dy * fy) - c.l / 2), Math.max(0, Math.abs(-dx * fy + dy * fx) - c.w / 2)) - (c.agua ? 14 : 0); if (d < bd) { bd = d; best = c; }
   }
-  if (BUS.viaje.tomar(best)) return; // del lado de la puerta se viaja; del lado del chofer se roba
+  if (!enDuelo() && BUS.viaje.tomar(best)) return; // del lado de la puerta se viaja; del lado del chofer se roba
   if (!best) return;
   if (best.mode === 'ai') toPhys(best);
   if (best.npc) { crime(best.cop ? 3 : 0.5, best.cop ? 'patrullero' : 'robo'); ejectDriver(best); player.score += 5; }
@@ -2784,7 +2793,7 @@ const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'S
 addEventListener('keydown', e => {
   if (MODAL) return; // la escena o minijuego activo maneja sus propias teclas
   if (showBig) { MAPA.tecla(e); return; }
-  if (state === 'play' && HOOKS.keydown.some(f => f(e))) { e.preventDefault(); return; }
+  if (state === 'play' && HOOKS.keydown.some(f => (f.enDuelo || !enDuelo()) && f(e))) { e.preventDefault(); return; }
   if (GAME_KEYS.has(e.code)) e.preventDefault();
   if (!keys[e.code]) pressed[e.code] = true;
   keys[e.code] = true;
@@ -2902,6 +2911,11 @@ function drawMini() {
     let [x, y] = at(m.x, m.y); const k = Math.max(Math.abs(x - S / 2), Math.abs(y - S / 2)) / (S / 2 - 4);
     if (k > 1) { x = S / 2 + (x - S / 2) / k; y = S / 2 + (y - S / 2) / k; }
     g.fillStyle = '#10131c'; g.fillRect(x - 3.2, y - 3.2, 6.4, 6.4); g.fillStyle = blink && k > 1 ? '#fff' : (m.color || '#ffd030'); g.fillRect(x - 2.4, y - 2.4, 4.8, 4.8);
+  }
+  if (enDuelo()) { const D = window.DUELO.zona, p = at(D.x, D.y); g.strokeStyle = '#ff4060'; g.lineWidth = 2; g.beginPath(); g.arc(p[0], p[1], D.r / TS, 0, 7); g.stroke(); }
+  if (window.ONLINE) for (const o of window.ONLINE.lista()) { // los demás de la sala (en el borde si están lejos)
+    let [x, y] = at(o.x, o.y); const k = Math.max(1, Math.max(Math.abs(x - S / 2), Math.abs(y - S / 2)) / (S / 2 - 4)); x = S / 2 + (x - S / 2) / k; y = S / 2 + (y - S / 2) / k;
+    g.fillStyle = '#10131c'; g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill(); g.fillStyle = o.color; g.beginPath(); g.arc(x, y, 2.7, 0, 7); g.fill();
   }
   const a = (player.car ? player.car.a : player.a) - cam.giro; // flecha del jugador
   g.save(); g.translate(S / 2, S / 2); g.rotate(a); g.fillStyle = '#10131c'; g.beginPath(); g.moveTo(5.4, 0); g.lineTo(-4, 4); g.lineTo(-2, 0); g.lineTo(-4, -4); g.fill();
@@ -3043,13 +3057,14 @@ const AI_TARGET = 34, PED_TARGET = 70;
 function update(dt) {
   simT += dt;
   NEARC = cars.filter(c => dist2(c.x, c.y, cam.x, cam.y) < 1500 * 1500);
-  for (const f of HOOKS.update) f(dt);
+  for (const f of HOOKS.update) if (f.enDuelo || !enDuelo()) f(dt); // en un duelo, misiones, vendedores y demás quedan quietos
+  if (enDuelo()) window.DUELO.paso(dt);
   updatePlayer(dt);
   if (!player.car && !player.bus && !player.para) updateZ(player);
-  for (const p of peds) updateZ(p);
+  for (const p of peds) if (!p.remoto) updateZ(p);
   for (const c of cars) {
     const near = dist2(c.x, c.y, cam.x, cam.y) < 1400 * 1400;
-    if (near && !c.fly && !c.agua) updateZ(c); // las lanchas pasan por abajo del puente
+    if (near && !c.fly && !c.agua && !c.remoto) updateZ(c); // las lanchas pasan por abajo del puente
     if (c.mode === 'ai') { if (c.isBus && c.route && !near && !c.mission) busLejos(c, dt); else updateAI(c, dt); }
     else if (c.mode === 'cop') POL.autoPaso(c, dt);
     else if (c.mode === 'phys' && near) {
@@ -3078,7 +3093,7 @@ function update(dt) {
     carHitsPeople(a);
   }
   POL.antes();
-  for (const p of peds) { if (p.cop && p.chase && !p.dead) POL.piePaso(p, dt); else updatePed(p, dt); if (!p.dead) pushOutOfCars(p, 3); }
+  for (const p of peds) { if (p.cop && p.chase && !p.dead) POL.piePaso(p, dt); else updatePed(p, dt); if (!p.dead && !p.remoto) pushOutOfCars(p, 3); }
   POL.paso(dt);
   updatePoles(dt);
   updateBullets(dt);
@@ -3095,7 +3110,7 @@ function update(dt) {
   cam.zoom += (zt - cam.zoom) * Math.min(1, dt * (zt < cam.zoom ? 1.2 : 0.7));
   if (shake > 0) shake -= dt;
   manageT -= dt;
-  if (manageT <= 0) {
+  if (manageT <= 0 && !enDuelo()) {
     manageT = 0.4;
     for (let i = cars.length - 1; i >= 0; i--) {
       const c = cars[i];
@@ -3119,6 +3134,7 @@ function update(dt) {
 }
 const SAVE = 'chipacity.partida.v1'; let savedKey = '', saveT = 5;
 function savePlayer() {
+  if (enDuelo()) return; // las armas y la plata del duelo son prestadas
   const k = JSON.stringify({ plata: player.score, ...Object.fromEntries(WEAPONS.slice(1).map(w => [w.id, player.ammo[w.id]])) }); if (k === savedKey) return;
   savedKey = k; try { localStorage.setItem(SAVE, k); } catch (e) { /* sin guardado */ }
 }
@@ -3223,7 +3239,8 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     // abre una pantalla a pantalla completa (escena 3D, minijuego) y pausa el mundo; close() lo devuelve
     openModal(owner) { MODAL = owner || {}; sfx.engine(false, 0, false); [screen, $('screen3d')].forEach(c => c.style.visibility = 'hidden'); },
     closeModal() { MODAL = null; [screen, $('screen3d')].forEach(c => c.style.visibility = ''); last = performance.now(); acc = 0; },
-    abrirMapa, cerrarMapa, mapa: MAPA,
+    spawnPx: SPAWN,
+    abrirMapa, cerrarMapa, mapa: MAPA, get mapaAbierto() { return showBig; },
     get state() { return state; }, get paused() { return PAUSED; }, set paused(v) { PAUSED = !!v; if (v) { sfx.engine(false, 0, false); sfx.siren(0); } for (const k in keys) keys[k] = false; }, icons: ICONS, savePlayer, reviveSpots,
     // arregla y pinta un auto (el taller)
     fixCar(c, color) { c.hp = 100; c.burn = 0; c.smoke = 0; if (color && !c.custom && !c.cop && c.type !== 'police') { c.color = color; c.spr = carSprite(c.type, color, false, false, c.color2); } },
@@ -3234,7 +3251,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     get evade() { return POL.baja; }, ventaja: POL.ventaja, buscar: POL.buscar, poli: POL,
     get gps() { return GPS; }, set gps(l) { GPS = l; }, // camino al objetivo en el minimapa: [[x, y], …] en px, o null
     // para armas.js y destruccion.js
-    motor: { toPhys, herir, sfxAt, scorch, parts, balas: bullets, pickups, PICK_TYPES, solidDisco, solidClear, polesNear, visible, sameLevel,
+    motor: { toPhys, herir, atropellar: carHitsPeople, sfxAt, scorch, parts, balas: bullets, pickups, PICK_TYPES, solidDisco, solidClear, polesNear, visible, sameLevel,
       voltear(p, a) { if (p.down) return; p.down = true; p.fall = 0; p.fa = a; p.t = 45; DOWN.push(p); },
       temblor(v) { shake = Math.max(shake, v); }, get simT() { return simT; }, get sacudon() { return shake; } },
     enAlto, ponerBus, makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,

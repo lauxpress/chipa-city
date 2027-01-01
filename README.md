@@ -355,6 +355,8 @@ arrimarse a la costa. Otras salen solas de los muelles, dan una vuelta por el r�
 - `game/policia.js`: delitos, testigos, estrellas, unidades por nivel, controles y helicóptero.
 - `game/vehiculos_policia.js`: modelos de la moto, camioneta, interceptor, furgón, camioneta de Gendarmería, blindado y helicóptero.
 - `game/camara.js`: girar e inclinar la cámara.
+- `game/online.js`: pasear juntos en salas de hasta 8 (ESC → Jugar con amigos). El servidor y cómo publicarlo: `servidor/README.md`.
+- `game/duelo.js`: duelo entre los de una sala, todos contra todos en la zona de la plaza 25 de Mayo.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
 Mapa © OpenStreetMap contributors (ODbL). Edificios © Microsoft, Global ML Building Footprints (ODbL).
