@@ -21,7 +21,22 @@
   // el genérico USB de dos palancas: △ ○ ✕ □ son 1 2 3 4 y la cruz es un solo eje (el 9) con ocho posiciones
   const generico = p => Object.assign({}, ESTANDAR, { A: b(2), X: b(3), Y: b(0) }, p.axes.length > 9 ? { UP: { h: 9, k: [7, 0, 1] }, RIGHT: { h: 9, k: [1, 2, 3] }, DOWN: { h: 9, k: [3, 4, 5] }, LEFT: { h: 9, k: [5, 6, 7] } } : {},
     p.axes.length > 5 ? { RX: eje(2, 1), RY: eje(5, 1) } : {});
-  const mapaDe = p => G.mapas[p.id] || (p.mapping === 'standard' ? ESTANDAR : generico(p));
+  // en los genéricos la palanca derecha cae en los ejes 2-5, 2-3 o 3-4 según el aparato y el sistema, mezclada con gatillos (que descansan en una punta).
+  // Se descubre mirando cuáles se mueven; también vale si al configurarlo esa palanca quedó salteada
+  const vistosEjes = {};
+  function palancaDer(p, m) {
+    const t = performance.now(), o = vistosEjes[p.id] || (vistosEjes[p.id] = p.axes.map(v => ({ r: v, gat: Math.abs(v) > 0.9, vivo: false, punta: t, medio: t })));
+    const usado = i => Object.entries(m).some(([n, q]) => q && n !== 'RX' && n !== 'RY' && (q.a === i || q.h === i));
+    p.axes.forEach((v, i) => { const q = o[i]; if (!q) return; if (Math.abs(v) < 0.97) q.punta = t; if (Math.abs(v) > 0.2) q.medio = t; if (t - q.punta > 4000) q.gat = true; else if (t - q.medio > 400) q.gat = false; if (Math.abs(v - q.r) > 0.4) q.vivo = true; });
+    const l = []; for (let i = 2; i < Math.min(o.length, 9); i++) if (o[i].vivo && !o[i].gat && !usado(i) && Math.abs(p.axes[i]) <= 1.05) l.push(i);
+    if (l.length > 1) return { RX: eje(l[0], 1), RY: eje(l[1], 1) };
+    if (l.length) return l[0] === 2 || l[0] === 3 && (o[2].gat || usado(2)) ? { RX: eje(l[0], 1), RY: null } : { RX: null, RY: eje(l[0], 1) };
+    return null;
+  }
+  function mapaDe(p) {
+    const g = G.mapas[p.id]; if (g ? g.RX && g.RY : p.mapping === 'standard') return g || ESTANDAR;
+    const m = g || generico(p), d = palancaDer(p, m); return d ? Object.assign({}, m, d) : g ? m : Object.assign({}, m, { RX: null, RY: null });
+  }
   const boton = (p, i) => { const q = p.buttons[i]; return q ? Math.max(q.value || 0, q.pressed ? 1 : 0) : 0; };
   function valor(p, m) { // cuánto está apretado (0 a 1), o cuánto se movió la palanca (-1 a 1)
     if (!m) return 0;
@@ -121,7 +136,7 @@
   }
 
   // ---------------------------------------------------------------- cada cuadro
-  let ctx = 'nada', cual = null, activo = false, antes = {}, E = null, rep = null, selT = 0, giroListo = true, prev = performance.now(), temblo = 0, mia = false, sonidoAviso = false;
+  let ctx = 'nada', cual = null, activo = false, antes = {}, E = null, rep = null, selT = 0, giroListo = true, apunta = false, prev = performance.now(), temblo = 0, mia = false, sonidoAviso = false;
   const APRETADO = 0.4;
   function elegir() { // el último joystick que se tocó
     const l = [...navigator.getGamepads()].filter(p => p && p.connected && p.buttons.length > 3 && p.axes.length > 1); if (!l.length) return null;
@@ -139,7 +154,7 @@
     if (asis) { asis.paso(p, now); return; }
     const C = window.Chipa, e = E = leer(p), c = contexto();
     if (c !== ctx) { soltarTodo(); ctx = c; rep = null; selT = 0; leyenda(); }
-    if (!activo && (BOT.some(n => e[n] > APRETADO) || Math.hypot(e.LX, e.LY) > 0.5 || Math.hypot(e.RX, e.RY) > 0.5)) prender(true);
+    if (!activo && (BOT.some(n => e[n] > APRETADO) || Math.hypot(e.LX, e.LY) > 0.5 || Math.hypot(e.RX, e.RY) > 0.25)) prender(true);
     if (!activo) return;
     const t = tabla(), mesa = botones();
     // botones
@@ -163,7 +178,11 @@
       const x = e.RIGHT - e.LEFT || e.LX, y = e.DOWN - e.UP || e.LY, zm = e.RT - e.LT; if (x || y) C.mapa.mover(x * 1100 * dt, y * 1100 * dt); if (Math.abs(zm) > 0.06) C.mapa.zoom(Math.exp(zm * 2.6 * dt), undefined, undefined, true);
     }
     if (!anda && !maneja && ctx !== 'mapa') flechas(e, now); else for (const n of ['fx', 'fy']) poner(n, null);
-    if ((anda || maneja) && C.camara && (e.RX || e.RY)) C.camara.girar(e.RX * 2.4 * dt, -e.RY * (C.primera && C.primera.activa ? 1.7 : 0.8) * dt);
+    const fp = C && C.primera && C.primera.activa;
+    if ((anda || maneja) && fp) { // en primera persona es la mira: suave cerca del centro para afinar, rápida a fondo, y más lenta con el acercamiento
+      const d = Math.hypot(e.RX, e.RY), k = d && d ** 0.8 * C.primera.F.fov / 64 * C.primera.sens * dt; if (d) C.primera.mirar(e.RX * k * 3, -e.RY * k * 2);
+    } else if ((anda || maneja) && C.camara && (e.RX || e.RY)) C.camara.girar(e.RX * 2.4 * dt, -e.RY * 0.8 * dt);
+    const ap = !!fp && anda && e.LT > APRETADO; if (ap !== apunta) { apunta = ap; if (C.primera) C.primera.F.apunta = ap; }
     if (ctx === 'escena') { if (Math.abs(e.RX) < 0.3) giroListo = true; else if (giroListo && t.gira && !mesa.length && Math.abs(e.RX) > 0.6) { giroListo = false; toque(e.RX < 0 ? 'KeyQ' : 'KeyE'); } }
     // vibra con los choques y las explosiones
     const tb = C && C.motor ? C.motor.sacudon : 0; if (tb > temblo + 0.08 && !C.modal) vibrar(p, clamp(tb * 1.8, 0.2, 1), 120 + tb * 400); temblo = tb;
@@ -285,7 +304,7 @@
     get vibra() { return G.vibra; }, set vibra(v) { G.vibra = !!v; guardar(); const p = elegir(); if (v && p) vibrar(p, 0.7, 200); },
     // para el menú: qué hace cada botón, con los nombres de este joystick
     ayuda() { const N = nombres(elegir()), n = k => '<b>' + N[k] + '</b>';
-      return '<p><b>Palanca izquierda</b> caminar (a fondo, corre) · doblar</p><p><b>Palanca derecha</b> girar la cámara; apretada, cambia a primera persona</p>' +
+      return '<p><b>Palanca izquierda</b> caminar (a fondo, corre) · doblar</p><p><b>Palanca derecha</b> girar la cámara; apretada, cambia a primera persona, y ahí mueve la mira. LT / L2 acerca</p>' +
         '<p>A pie: ' + n('A') + ' subir, hablar, entrar · ' + n('RT') + ' o ' + n('X') + ' tirar · ' + n('LB') + ' ' + n('RB') + ' cambiar arma</p>' +
         '<p>Manejando: ' + n('RT') + ' acelera · ' + n('LT') + ' frena · ' + n('A') + ' freno de mano · ' + n('B') + ' bocina · ' + n('Y') + ' bajarse</p>' +
         '<p>En avión: ' + n('A') + ' subir · ' + n('X') + ' bajar</p>' +

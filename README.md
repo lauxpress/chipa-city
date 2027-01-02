@@ -50,7 +50,8 @@ también para arriba y para abajo: no hay puntería automática. No está para c
 | B / ○ | correr · volver (en menús) | bocina |
 | X / □ | tirar | freno de mano · bajar (en avión) |
 | Y / △ | igual que A | bajarse |
-| RT / R2 · LT / L2 | tirar · – | acelerar · frenar, los dos de a poco |
+| Palanca derecha | girar la cámara · en primera persona, mover la mira | mirar alrededor |
+| RT / R2 · LT / L2 | tirar · acercar la vista (en primera persona) | acelerar · frenar, los dos de a poco |
 | LB / L1 · RB / R1 | cambiar arma | – · freno de mano |
 | R3 (apretar la palanca derecha) | primera persona | lo mismo |
 | Cruz | ↑ cuaderno · ← misiones · → changa | lo mismo, y ↓ radio (no en avión ni colectivo) |
