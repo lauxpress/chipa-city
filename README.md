@@ -31,11 +31,16 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | N | sonido on/off |
 | Shift | correr |
 | Arrastrar con el mouse, o X / C | girar la cámara; arrastrando para arriba o para abajo se inclina |
-| V | volver a la vista normal |
+| V | primera persona (a pie, en auto, moto, camión o colectivo); otra vez V, vuelve a la vista normal |
 | B | bocina |
 | R | radio del auto: cambiar de tema o apagarla |
 | ESC / P | menú: minijuegos, opciones, guardar y cargar la partida |
 | H | ayuda |
+
+**En primera persona (V):** el mouse mira y apunta, el clic tira, el clic derecho acerca la vista, la ruedita cambia de arma y WASD camina hacia donde mirás.
+Al manejar, el mouse mira alrededor y la vista vuelve sola al frente. ESC suelta el mouse y abre el menú, donde están *Vista* y *Velocidad del mouse*.
+En avión, lancha, de pasajero, en diálogos y en escenas se usa la cámara normal, y al terminar vuelve sola. Los tiros van exactamente adonde apunta la mira,
+también para arriba y para abajo: no hay puntería automática. No está para celular.
 
 **Con joystick (USB o Bluetooth):** enchufalo y apretá cualquier botón. La palanca izquierda camina y dobla; la derecha gira la cámara.
 
@@ -47,6 +52,7 @@ Juego en **3D de bloques** sobre el **mapa real de Corrientes** (del Puente Gene
 | Y / △ | igual que A | bajarse |
 | RT / R2 · LT / L2 | tirar · – | acelerar · frenar, los dos de a poco |
 | LB / L1 · RB / R1 | cambiar arma | – · freno de mano |
+| R3 (apretar la palanca derecha) | primera persona | lo mismo |
 | Cruz | ↑ cuaderno · ← misiones · → changa | lo mismo, y ↓ radio (no en avión ni colectivo) |
 | START · SELECT | menú · mapa (mantenido, abandona la misión) | lo mismo |
 
@@ -365,7 +371,7 @@ arrimarse a la costa. Otras salen solas de los muelles, dan una vuelta por el r�
 - `game/distrito.js`: el boulevard detrás del Marriott, su estacionamiento y las canchitas de Costa Sur (el partido está en `game/futbol.js`, opción `canchita`).
 - `game/policia.js`: delitos, testigos, estrellas, unidades por nivel, controles y helicóptero.
 - `game/vehiculos_policia.js`: modelos de la moto, camioneta, interceptor, furgón, camioneta de Gendarmería, blindado y helicóptero.
-- `game/camara.js`: girar e inclinar la cámara.
+- `game/camara.js`: girar e inclinar la cámara. `game/primera.js`: la cámara en primera persona, el arma en la mano y las cabinas.
 - `game/game.js`: lógica del juego (canvas): render por chunks, física arcade de autos con derrape, IA de tráfico, peatones, armas, explosiones y sonido sintetizado.
 
 Mapa © OpenStreetMap contributors (ODbL). Edificios © Microsoft, Global ML Building Footprints (ODbL).
