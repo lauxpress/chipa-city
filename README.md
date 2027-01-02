@@ -60,7 +60,9 @@ también para arriba y para abajo: no hay puntería automática. No está para c
 En el mapa, la palanca izquierda lo recorre, RT / R2 acerca, LT / L2 aleja, A vuelve a donde estás y B cierra.
 
 En pantalla aparece qué hace cada botón en cada lugar, también en las escenas y los minijuegos. Los joysticks genéricos que no coincidan se
-configuran en el menú (ESC), *Joystick* → *Configurar los botones*, y queda guardado. El código está en `game/mando.js`: cada botón "aprieta" una
+configuran en el menú (ESC), *Joystick* → *Configurar los botones*, y queda guardado.
+Ahí también están *Configurar la palanca derecha* y *Probar el joystick*, que muestra qué manda el aparato. Si la palanca derecha aprieta botones, falta prender ANALOG o MODE en el joystick.
+Si no lo tiene, *Mi joystick no tiene ANALOG* hace que en primera persona los cuatro botones muevan la mira y L1 haga de ENTER. El código está en `game/mando.js`: cada botón "aprieta" una
 tecla según la tabla `T`, y las escenas usan lo que declaran en `touch`. Un minijuego nuevo que no sea escena necesita su renglón en `T`.
 
 **Con quién jugás:** en el menú (ESC), *Personaje* deja elegir entre diez. Cambia el aspecto, no las reglas, y queda guardado.

@@ -24,18 +24,29 @@
   // en los genéricos la palanca derecha cae en los ejes 2-5, 2-3 o 3-4 según el aparato y el sistema, mezclada con gatillos (que descansan en una punta).
   // Se descubre mirando cuáles se mueven; también vale si al configurarlo esa palanca quedó salteada
   const vistosEjes = {};
-  function palancaDer(p, m) {
-    const t = performance.now(), o = vistosEjes[p.id] || (vistosEjes[p.id] = p.axes.map(v => ({ r: v, gat: Math.abs(v) > 0.9, vivo: false, punta: t, medio: t })));
+  function observar(p) {
+    const t = performance.now(), o = vistosEjes[p.id] || (vistosEjes[p.id] = p.axes.map(v => ({ r: v, gat: Math.abs(v) > 0.9, vivo: false, punta: t, medio: t, mas: false, menos: false })));
+    p.axes.forEach((v, i) => { const q = o[i]; if (!q) return; if (Math.abs(v) < 0.97) q.punta = t; if (Math.abs(v) > 0.2) q.medio = t; if (t - q.punta > 4000) q.gat = true; else if (t - q.medio > 400) q.gat = false; if (Math.abs(v - q.r) > 0.4) q.vivo = true;
+      if (Math.abs(q.r) < 0.3 && Math.abs(v) <= 1.05) { if (v > 0.4) q.mas = true; if (v < -0.4) q.menos = true; } });
+    return o;
+  }
+  // un botón configurado con la palanca derecha: el eje descansa en el medio y va para los dos lados. Se suelta ese botón, que la palanca es para mirar.
+  // Si dos botones comparten el eje son los gatillos de algunos mandos viejos, y quedan como están
+  function despejar(m, o) {
+    let cambio = false; for (const n of BOT) { const q = m[n]; if (!q || q.a === undefined || q.de !== undefined || q.a < 2 || !o[q.a] || !o[q.a].mas || !o[q.a].menos) continue;
+      if (BOT.some(k => k !== n && m[k] && m[k].a === q.a)) continue; delete m[n]; cambio = true; }
+    return cambio;
+  }
+  function palancaDer(p, m, o) {
     const usado = i => Object.entries(m).some(([n, q]) => q && n !== 'RX' && n !== 'RY' && (q.a === i || q.h === i));
-    p.axes.forEach((v, i) => { const q = o[i]; if (!q) return; if (Math.abs(v) < 0.97) q.punta = t; if (Math.abs(v) > 0.2) q.medio = t; if (t - q.punta > 4000) q.gat = true; else if (t - q.medio > 400) q.gat = false; if (Math.abs(v - q.r) > 0.4) q.vivo = true; });
     const l = []; for (let i = 2; i < Math.min(o.length, 9); i++) if (o[i].vivo && !o[i].gat && !usado(i) && Math.abs(p.axes[i]) <= 1.05) l.push(i);
     if (l.length > 1) return { RX: eje(l[0], 1), RY: eje(l[1], 1) };
     if (l.length) return l[0] === 2 || l[0] === 3 && (o[2].gat || usado(2)) ? { RX: eje(l[0], 1), RY: null } : { RX: null, RY: eje(l[0], 1) };
     return null;
   }
   function mapaDe(p) {
-    const g = G.mapas[p.id]; if (g ? g.RX && g.RY : p.mapping === 'standard') return g || ESTANDAR;
-    const m = g || generico(p), d = palancaDer(p, m); return d ? Object.assign({}, m, d) : g ? m : Object.assign({}, m, { RX: null, RY: null });
+    const o = observar(p), g = G.mapas[p.id]; if (g && despejar(g, o)) guardar(); if (g ? g.RX && g.RY : p.mapping === 'standard') return g || ESTANDAR;
+    const m = g || generico(p), d = palancaDer(p, m, o); return d ? Object.assign({}, m, d) : g ? m : Object.assign({}, m, { RX: null, RY: null });
   }
   const boton = (p, i) => { const q = p.buttons[i]; return q ? Math.max(q.value || 0, q.pressed ? 1 : 0) : 0; };
   function valor(p, m) { // cuánto está apretado (0 a 1), o cuánto se movió la palanca (-1 a 1)
@@ -136,7 +147,7 @@
   }
 
   // ---------------------------------------------------------------- cada cuadro
-  let ctx = 'nada', cual = null, activo = false, antes = {}, E = null, rep = null, selT = 0, giroListo = true, apunta = false, prev = performance.now(), temblo = 0, mia = false, sonidoAviso = false;
+  let ctx = 'nada', cual = null, activo = false, antes = {}, E = null, rep = null, selT = 0, giroListo = true, apunta = false, eraSin = false, rampa = 0.2, prev = performance.now(), temblo = 0, mia = false, sonidoAviso = false;
   const APRETADO = 0.4;
   function elegir() { // el último joystick que se tocó
     const l = [...navigator.getGamepads()].filter(p => p && p.connected && p.buttons.length > 3 && p.axes.length > 1); if (!l.length) return null;
@@ -154,9 +165,13 @@
     if (asis) { asis.paso(p, now); return; }
     const C = window.Chipa, e = E = leer(p), c = contexto();
     if (c !== ctx) { soltarTodo(); ctx = c; rep = null; selT = 0; leyenda(); }
+    // joysticks sin ANALOG: en primera persona los cuatro botones son la palanca derecha (arranca suave y acelera), y LB / L1 hace de ENTER
+    const sinAn = G.sinAnalog && G.sinAnalog[p.id] && (c === 'pie' || c === 'auto') && C.primera && C.primera.activa;
+    if (sinAn !== eraSin) { eraSin = sinAn; soltarTodo(); for (const n of BOT) antes[n] = true; }
+    if (sinAn) { const x = (e.B > 0.5) - (e.X > 0.5), y = (e.A > 0.5) - (e.Y > 0.5), h = Math.hypot(x, y); rampa = h ? Math.min(0.85, rampa + dt * 1.1) : 0.2; if (h) { e.RX = x / h * rampa; e.RY = y / h * rampa; } e.A = e.B = e.X = e.Y = 0; }
     if (!activo && (BOT.some(n => e[n] > APRETADO) || Math.hypot(e.LX, e.LY) > 0.5 || Math.hypot(e.RX, e.RY) > 0.25)) prender(true);
     if (!activo) return;
-    const t = tabla(), mesa = botones();
+    const t = tabla(), mesa = botones(); if (enCiudad()) digital(p, now);
     // botones
     for (const n of BOT) {
       const on = e[n] > (antes[n] ? APRETADO - 0.12 : APRETADO); if (on === !!antes[n]) continue; antes[n] = on;
@@ -164,7 +179,7 @@
       if (n === 'SEL' && enCiudad()) { selT = now; continue; }
       if (n === 'R3' && C.camara && enCiudad()) { toque('KeyV'); continue; }
       if (mesa.length && enMesa(n, mesa)) continue;
-      if (t[n] && t[n][0]) poner(n, t[n][0]);
+      const q = sinAn && n === 'LB' ? 'Enter' : t[n] && t[n][0]; if (q) poner(n, q);
     }
     if (selT && now - selT > 700 && enCiudad()) { selT = 0; if (C.missions && C.missions.active) toque('Escape'); } // SELECT mantenido: abandonar la misión (pregunta antes)
     marcar(mesa);
@@ -187,6 +202,12 @@
     // vibra con los choques y las explosiones
     const tb = C && C.motor ? C.motor.sacudon : 0; if (tb > temblo + 0.08 && !C.modal) vibrar(p, clamp(tb * 1.8, 0.2, 1), 120 + tb * 400); temblo = tb;
     traducir();
+  }
+  // los genéricos con ANALOG apagado mandan la palanca derecha como los botones 0 a 3; en diagonal aprieta dos vecinos juntos, y así se reconoce
+  let avisoT = -1e9;
+  function digital(p, now) {
+    if (p.mapping === 'standard' || now - avisoT < 25000 || G.sinAnalog && G.sinAnalog[p.id] || (vistosEjes[p.id] || []).some((q, i) => i > 1 && i < 9 && q.vivo && !q.gat)) return;
+    if ([0, 1, 2, 3].some(i => boton(p, i) > 0.5 && boton(p, (i + 1) % 4) > 0.5)) { avisoT = now; decir('PARA MIRAR CON LA PALANCA DERECHA, APRETÁ ANALOG O MODE EN EL JOYSTICK (SI NO TIENE: MENÚ → JOYSTICK)', 8); }
   }
   const enCiudad = () => ctx === 'pie' || ctx === 'auto' || ctx === 'avion' || ctx === 'bus';
   function vibrar(p, f, ms) { if (G.vibra && p.vibrationActuator && p.vibrationActuator.playEffect) try { p.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: f, weakMagnitude: f * 0.7 }).catch(() => {}); } catch (e) { /* no vibra */ } }
@@ -255,32 +276,55 @@
     ['LX', 'Llevá la palanca izquierda a la <b class="q">DERECHA</b>'], ['LY', 'La palanca izquierda para <b class="q">ABAJO</b>'], ['RX', 'La palanca derecha a la <b class="q">DERECHA</b>'], ['RY', 'La palanca derecha para <b class="q">ABAJO</b>'],
     ['UP', 'La cruz para <b class="q">ARRIBA</b>'], ['RIGHT', 'La cruz a la <b class="q">DERECHA</b>'], ['DOWN', 'La cruz para <b class="q">ABAJO</b>'], ['LEFT', 'La cruz a la <b class="q">IZQUIERDA</b>']];
   let asis = null;
-  function configurar(alTerminar) {
-    const p0 = elegir(); if (!p0 || asis) return false; quieto(); const id = p0.id;
+  const ANALOG = 'Tu joystick está mandando la palanca como si fueran botones. Apretá el botón <b class="q">ANALOG</b> o <b class="q">MODE</b> del joystick (suele prender una luz) y probá de nuevo.';
+  // solo: configurar nada más que esas palancas, dejando el resto como está
+  function configurar(alTerminar, solo) {
+    const p0 = elegir(); if (!p0 || asis) return false; const id = p0.id, actual = Object.assign({}, mapaDe(p0)); quieto();
     const el = document.createElement('div'); el.id = 'mando-asis'; document.body.appendChild(el);
-    let i = 0, m = {}, base = null, soltar = true, ult = null, quietoT = 0;
+    let i = 0, m = solo ? actual : {}, base = null, soltar = true, ult = null, quietoT = 0, aviso = false; const pasos = solo ? PASOS.filter(q => solo.includes(q[0])) : PASOS; if (solo) for (const n of solo) delete m[n];
     const cerrar = ok => { if (ok) { G.mapas[id] = m; guardar(); } el.remove(); removeEventListener('keydown', tecla, true); asis = null; antes = {}; for (const n of BOT) antes[n] = true; if (alTerminar) alTerminar(ok); };
-    const sigue = () => { i++; soltar = true; quietoT = 0; if (i >= PASOS.length) cerrar(true); else dibujar(); };
-    const saltar = () => { delete m[PASOS[i][0]]; sigue(); };
+    const sigue = () => { i++; soltar = true; aviso = false; quietoT = 0; if (i >= pasos.length) cerrar(true); else dibujar(); };
+    const saltar = () => { delete m[pasos[i][0]]; sigue(); };
     const tecla = e => { if (!e.isTrusted) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (e.code === 'Escape') cerrar(false); else if (e.code === 'Space') saltar(); };
-    const dibujar = () => { el.innerHTML = '<div class="caja"><h2>Configurar el joystick</h2><div class="barra"><i style="width:' + i / PASOS.length * 100 + '%"></i></div><div class="que"><div>' + PASOS[i][1] + '</div></div><p>Si tu joystick no lo tiene, saltealo.</p><button data-q="s">Saltear (ESPACIO)</button><button data-q="c">Cancelar (ESC)</button></div>'; };
+    const dibujar = () => { el.innerHTML = '<div class="caja"><h2>Configurar el joystick</h2><div class="barra"><i style="width:' + i / pasos.length * 100 + '%"></i></div><div class="que"><div>' + pasos[i][1] + '</div></div><p>' + (aviso ? ANALOG : 'Si tu joystick no lo tiene, saltealo.') + '</p><button data-q="s">Saltear (ESPACIO)</button><button data-q="c">Cancelar (ESC)</button></div>'; };
     el.addEventListener('click', e => { const q = e.target.closest('button'); if (q) q.dataset.q === 's' ? saltar() : cerrar(false); });
     addEventListener('keydown', tecla, true);
     const usado = q => Object.values(m).some(o => o.b !== undefined ? o.b === q.b : q.b === undefined && o.a === q.a && o.d === q.d && o.h === q.h && String(o.k) === String(q.k));
     asis = { paso(p, now) {
-      if (p.id !== id) return; el.classList.toggle('listo', !soltar); const ej = [...p.axes], apr = p.buttons.findIndex((q, k) => boton(p, k) > 0.6), pal = /^[LR][XY]$/.test(PASOS[i][0]);
+      if (p.id !== id) return; el.classList.toggle('listo', !soltar); const ej = [...p.axes], apr = p.buttons.findIndex((q, k) => boton(p, k) > 0.6), pal = /^[LR][XY]$/.test(pasos[i][0]);
       // se espera a que esté todo suelto y quieto, y eso es el reposo de cada eje
       if (soltar) { if (!ult || apr >= 0 || ej.some((v, k) => Math.abs(v - ult[k]) > 0.08)) { ult = ej; quietoT = now; } else if (now - quietoT > (base ? 140 : 350) && (!base || ej.every((v, k) => Math.abs(v - base[k]) < 0.35))) { if (!base) base = ej; soltar = false; } return; }
+      if (pal && apr >= 0) { if (!aviso && /^R/.test(pasos[i][0])) { aviso = true; dibujar(); } return; }
       let q = null; if (!pal && apr >= 0) q = b(apr);
       else { let k = -1, d = 0; ej.forEach((v, j) => { const w = Math.abs(v - base[j]); if (w > d && w > (Math.abs(base[j]) > 1.05 ? 0.2 : 0.6)) { d = w; k = j; } }); // la cruz de un solo eje descansa fuera de -1 a 1
         if (k >= 0) { const v = ej[k], hat = Math.abs(base[k]) > 1.05;
-          if (hat) { const o = Math.round((v + 1) * 3.5); if (!pal && /^(UP|DOWN|LEFT|RIGHT)$/.test(PASOS[i][0]) && o % 2 === 0) q = { h: k, k: [(o + 7) % 8, o, (o + 1) % 8] }; }
+          if (hat) { const o = Math.round((v + 1) * 3.5); if (!pal && /^(UP|DOWN|LEFT|RIGHT)$/.test(pasos[i][0]) && o % 2 === 0) q = { h: k, k: [(o + 7) % 8, o, (o + 1) % 8] }; }
           else if (pal || Math.abs(base[k]) < 0.5) q = eje(k, Math.sign(v - base[k]));
           else q = { a: k, de: base[k], a1: base[k] < 0 ? 1 : -1 }; } }
       if (!q) return; if (!pal && q.d && [m.LX, m.LY].some(o => o && o.a === q.a)) { saltar(); return; } // la cruz es la misma palanca: joysticks sin analógico
-      if (usado(q)) { soltar = true; return; } m[PASOS[i][0]] = q; sigue();
+      if (pal && /^R/.test(pasos[i][0])) for (const n of BOT) if (m[n] && m[n].a === q.a) delete m[n]; // la palanca le gana al botón que la estaba usando
+      if (usado(q)) { soltar = true; return; } m[pasos[i][0]] = q; sigue();
     } };
     dibujar(); return true;
+  }
+
+  // ---------------------------------------------------------------- probar: lo que manda el joystick y lo que entiende el juego
+  function probar(alTerminar) {
+    const p0 = elegir(); if (!p0 || asis) return false; quieto(); const el = document.createElement('div'); el.id = 'mando-asis'; el.className = 'listo'; document.body.appendChild(el);
+    el.innerHTML = '<div class="caja"><h2>Probar el joystick</h2><p class="id"></p><p class="ejes"></p><p class="bots"></p><div class="que"><div></div></div><p>Mové la palanca derecha: tiene que decir MIRA.</p><p class="av"></p><button>Cerrar (ESC)</button></div>';
+    const $$ = c => el.querySelector(c), HACE = { A: 'A / ✕', B: 'B / ○', X: 'X / □ · tira', Y: 'Y / △', RT: 'RT / R2 · tira', LT: 'LT / L2 · acerca', LB: 'LB / L1', RB: 'RB / R1', SEL: 'SELECT', START: 'START', L3: 'L3', R3: 'R3', UP: 'cruz ↑', DOWN: 'cruz ↓', LEFT: 'cruz ←', RIGHT: 'cruz →' };
+    const cerrar = () => { el.remove(); removeEventListener('keydown', tecla, true); asis = null; for (const n of BOT) antes[n] = true; if (alTerminar) alTerminar(); };
+    const tecla = e => { if (!e.isTrusted) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.code === 'Escape') cerrar(); };
+    $$('button').addEventListener('click', cerrar); addEventListener('keydown', tecla, true);
+    asis = { paso(p) {
+      const e = leer(p), ap = p.buttons.map((q, i) => boton(p, i) > 0.4 ? i : -1).filter(i => i >= 0), l = [];
+      if (e.LX || e.LY) l.push('CAMINAR'); if (e.RX || e.RY) l.push('MIRA ' + (Math.abs(e.RX) > Math.abs(e.RY) ? e.RX > 0 ? '→' : '←' : e.RY > 0 ? '↓' : '↑')); for (const n of BOT) if (e[n] > APRETADO) l.push(HACE[n]);
+      $$('.id').textContent = p.id + ' · ' + (G.mapas[p.id] ? 'a tu medida' : p.mapping || 'genérico');
+      $$('.ejes').textContent = 'Ejes: ' + p.axes.map((v, i) => i + ': ' + v.toFixed(1)).join(' · '); $$('.bots').textContent = 'Botones: ' + (ap.join(', ') || 'ninguno');
+      $$('.que div').textContent = l.join(' + ') || '—';
+      const palanca = p.mapping !== 'standard' && !p.axes.slice(2).some((v, i) => vistosEjes[p.id] && vistosEjes[p.id][i + 2] && vistosEjes[p.id][i + 2].vivo); $$('.av').innerHTML = palanca ? 'Si al mover la palanca derecha se prenden botones, apretá <b class="q">ANALOG</b> o <b class="q">MODE</b> en el joystick.' : '';
+    } };
+    return true;
   }
 
   // ---------------------------------------------------------------- quién está jugando: el joystick o el teclado
@@ -296,11 +340,12 @@
   setInterval(() => { const C = window.Chipa; if (activo && !sonidoAviso && C && C.state === 'play' && navigator.userActivation && !navigator.userActivation.hasBeenActive) { sonidoAviso = true; setTimeout(() => { if (!navigator.userActivation.hasBeenActive) decir('TOCÁ UNA TECLA O HACÉ CLIC PARA PRENDER EL SONIDO', 5); }, 6000); } }, 1000);
 
   window.ChipaMando = {
-    get activo() { return activo; }, get contexto() { return ctx; }, configurar,
+    get activo() { return activo; }, get contexto() { return ctx; }, configurar, probar,
     // la palanca izquierda para las escenas y el fútbol: { x→derecha, y→abajo }, o null si no se está usando
     eje() { if (!activo || !E || ctx !== 'escena' && ctx !== 'futbol') return null; const x = E.RIGHT - E.LEFT || E.LX, y = E.DOWN - E.UP || E.LY; return Math.hypot(x, y) > 0.05 ? { x, y } : null; },
     get conectado() { const p = elegir(); return p ? { nombre: corto(p), propio: !!G.mapas[p.id], generico: p.mapping !== 'standard' } : null; },
     deFabrica() { const p = elegir(); if (p) { delete G.mapas[p.id]; guardar(); } },
+    get sinAnalog() { const p = elegir(); return !!(p && G.sinAnalog && G.sinAnalog[p.id]); }, set sinAnalog(v) { const p = elegir(); if (p) { (G.sinAnalog || (G.sinAnalog = {}))[p.id] = !!v; guardar(); } },
     get vibra() { return G.vibra; }, set vibra(v) { G.vibra = !!v; guardar(); const p = elegir(); if (v && p) vibrar(p, 0.7, 200); },
     // para el menú: qué hace cada botón, con los nombres de este joystick
     ayuda() { const N = nombres(elegir()), n = k => '<b>' + N[k] + '</b>';
