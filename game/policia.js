@@ -215,7 +215,7 @@
       }
     }
     function tirar(quien, a, dmg, vida) {
-      bullets.push({ x: quien.x + Math.cos(a) * 6, y: quien.y + Math.sin(a) * 6, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, life: vida, dmg, owner: quien });
+      bullets.push({ x: quien.x + Math.cos(a) * 6, y: quien.y + Math.sin(a) * 6, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, life: vida, dmg, owner: quien, caño: quien.rol && window.ARMAS ? window.ARMAS.punta(quien, 5.3, 7.4) : null });
       sfxAt(quien.x, quien.y, v => sfx.burst(0.1, 0.22 * v, 2800));
     }
     function frena(p, b) { // el chaleco para la bala

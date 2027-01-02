@@ -34,7 +34,7 @@ window.createRender3D = function (G) {
   sun.castShadow = true;
   let SHADOW_RES = 3072;
   sun.shadow.mapSize.set(SHADOW_RES, SHADOW_RES);
-  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5;
+  sun.shadow.normalBias = 0; // el bias lo pone aimSun. Por normal no: muchos techos la tienen hacia abajo y quedarían en sombra
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 6000;
   scene.add(sun); scene.add(sun.target);
   const FIJOS = [], fijo = m => { scene.add(m); FIJOS.push(m); return m; }; let fijosVer = true; // lo que siempre está puesto (monumentos, plazas); arriba de las nubes se esconde
@@ -60,6 +60,9 @@ window.createRender3D = function (G) {
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, sx = Math.round(mx / tx) * tx, sy = Math.round(my / ty) * ty;
     sc.left = sx - hw; sc.right = sx + hw; sc.bottom = sy - hh; sc.top = sy + hh;
     sc.updateProjectionMatrix();
+    // cuánto se separa la sombra para que las superficies no se rayen solas: lo justo para el tamaño del texel. Con un valor fijo
+    // grande (eran 3,6 px) las ruedas y los pies no tiraban sombra y todo parecía flotar
+    sun.shadow.bias = -Math.min(3.6, Math.max(0.6, 2 * Math.max(tx, ty))) / (sc.far - sc.near);
   }
 
   // ------------------------------------------------------------ post-proceso propio (sin EffectComposer)
@@ -1462,6 +1465,7 @@ window.createRender3D = function (G) {
     const pg = CL.lluvia > 0.1 && p !== G.player && !p.canasto && !p.stand ? window.CLIMA.paraguas(p) : null;
     if (pg) { const c = colOf(pg); part(2.2, 1.6, 9.5, 0.45, 0.45, 9, C_DARK); part(1.4, 0.8, 13.2, 9.6, 5.4, 0.8, c, 0.92); part(1.4, 0.8, 13.2, 5.4, 9.6, 0.8, c, 0.92); part(1.4, 0.8, 13.9, 6.8, 6.8, 0.8, c); part(1.4, 0.8, 14.6, 3.2, 3.2, 0.8, c, 1.1); }
     GENTE.dibujar(p, o, gun && !p.dead); // el cuerpo, la ropa y lo que lleva (gente.js)
+    if (gun && !p.dead) mE.copy(GENTE.cuerpo);
     if (gun && !p.dead && !(p === G.player && window.ARMAS && window.ARMAS.mano(part, colOf, barra))) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
     if (p.canasto) { // sombrilla a gajos, para encontrarla de lejos
       part(-4, 3, 8, 0.6, 0.6, 16, C_WHITE); for (const [q, w, z] of [[0, 15, 15.6], [1, 11.5, 16.5], [0, 7.5, 17.4], [1, 3, 18.2]]) part(-4, 3, z, w, w, 1, q ? C_WHITE : C_TAIL);
