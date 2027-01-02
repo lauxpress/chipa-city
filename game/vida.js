@@ -60,7 +60,7 @@
       const mm = Math.floor(S.hora * 6); // refresco cada 10 minutos de juego
       if (mm !== lastMin) {
         lastMin = mm; const h = Math.floor(S.hora), m = Math.floor((S.hora - h) * 6) * 10, t = tramo(S.hora);
-        clockEl.innerHTML = '<b>' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + '</b><i>' + t + ' · 🥯 ' + Object.keys(S.chipas).length + '/' + CHIPAS.length + '</i>';
+        clockEl.innerHTML = '<b>' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + '</b> <span>' + (C.clima && C.clima.activo ? C.clima.cartel() : '') + '</span><i>' + t + ' · 🥯 ' + Object.keys(S.chipas).length + '/' + CHIPAS.length + '</i>';
         if (t !== lastTramo) {
           if (lastTramo && t === 'siesta' && !C.motor.vacio) card('LA HORA', 'Siesta', 'De una a cuatro y media no anda nadie. Solo vos… y el Yasy Yateré.', 5);
           if (lastTramo && t === 'noche' && !C.motor.vacio) card('LA HORA', 'Noche', 'Se prenden los faroles. En la Costanera recién empieza la vuelta.', 5);
@@ -70,9 +70,10 @@
     }
     // en la siesta y de madrugada la calle queda casi vacía. El juego repone vecinos hasta 70 (PED_TARGET) apareciendo
     // a 420-820 px de la cámara, así que se sacan los que están lejos del centro de la pantalla: nunca llegan a verse.
+    // Con lluvia también se guardan: quedan menos cuanto más fuerte cae.
     function despoblar() {
-      const t = tramo(S.hora); if (t !== 'siesta' && t !== 'madrugada') return;
-      const cam = C.cam, piso = t === 'siesta' ? 8 : 5, R2 = 300 * 300;
+      const t = tramo(S.hora), llueve = window.CLIMA.V.lluvia > 0.1; if (t !== 'siesta' && t !== 'madrugada' && !llueve) return;
+      const cam = C.cam, piso = t === 'siesta' ? 8 : t === 'madrugada' ? 5 : Math.round(70 * window.CLIMA.gente), R2 = 300 * 300;
       let n = 0; for (const p of C.peds) if (!p.dead && !p.cop && !p.mission && !p.monstruo) n++;
       for (let i = C.peds.length - 1; i >= 0 && n > piso; i--) {
         const p = C.peds[i];
@@ -232,7 +233,7 @@
       const cerca = C.peds.filter(p => !p.dead && !p.cop && !p.mission && !p.monstruo && d2(p.x, p.y, o.x, o.y) < 170 * 170);
       if (!cerca.length) return;
       const p = pick(cerca);
-      say(p, pick(p.state === 'flee' ? FRASES.susto : FRASES[tramo(S.hora)]), 3);
+      say(p, p.state === 'flee' ? pick(FRASES.susto) : window.CLIMA.frase() || pick(FRASES[tramo(S.hora)]), 3);
     }
 
     // ------------------------------------------------------------ changas libres
@@ -461,7 +462,7 @@
       requestAnimationFrame(raf);
     })(last);
     { const r = R3(); if (r && r.setDay) r.setDay(S.hora); }
-    C.vida = { save, card, sprite, nearWalk, bldXY, placeXY, poiXY, cobrar, libre: () => !busy() && !job && !race && !C.wantedLevel(), get marker() { return marker; }, TALLERES, PICADAS, get race() { return race; }, S, LUGARES, CHIPAS, VENDEDORAS, setHora: h => { S.hora = h; lastMin = -1; }, say, get job() { return job; }, startJob };
+    C.vida = { save, card, sprite, nearWalk, bldXY, placeXY, poiXY, cobrar, libre: () => !busy() && !job && !race && !C.wantedLevel(), get marker() { return marker; }, TALLERES, PICADAS, get race() { return race; }, S, LUGARES, CHIPAS, VENDEDORAS, setHora: h => { S.hora = h; lastMin = -1; }, refrescar() { lastMin = -1; }, say, get job() { return job; }, startJob };
   }
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot);
 })();

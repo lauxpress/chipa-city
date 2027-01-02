@@ -2,7 +2,7 @@
 // La lógica del juego vive en game.js (todo en 2D); este archivo solo dibuja.
 'use strict';
 window.createRender3D = function (G) {
-  const T = window.THREE, CAL = window.CALIDAD;
+  const T = window.THREE, CAL = window.CALIDAD, CL = window.CLIMA.V, C3 = window.CLIMA3D; // el clima: los números (clima.js) y lo que se dibuja (clima3d.js)
   if (!T) return null;
   let renderer;
   try {
@@ -81,8 +81,9 @@ window.createRender3D = function (G) {
     const f = nearestF ? T.NearestFilter : T.LinearFilter;
     return new T.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { minFilter: f, magFilter: f, type: RT_TYPE, depthBuffer: false, stencilBuffer: false });
   }
-  let rtScene = null, rtLight = null, rtVol = null, rtAO = [], rtB = [], devW = 1, devH = 1, inW = 1, inH = 1, pixK = 1;
+  let rtScene = null, rtLight = null, rtVol = null, rtMoj = null, rtAO = [], rtB = [], devW = 1, devH = 1, inW = 1, inH = 1, pixK = 1;
   function makeTargets() {
+    if (rtMoj) { rtMoj.dispose(); rtMoj = null; } // se arma recién cuando llueve
     for (const r of [rtScene, rtLight, rtVol, ...rtAO, ...rtB]) if (r) r.dispose();
     rtLight = rt(Math.ceil(inW * 0.6), Math.ceil(inH * 0.6));
     rtScene = new T.WebGLRenderTarget(inW, inH, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, type: RT_TYPE, stencilBuffer: false, samples: GL2 ? POST.msaa : 0 });
@@ -166,8 +167,10 @@ window.createRender3D = function (G) {
     }`, { tSrc: { value: null }, uDir: { value: new T.Vector2() } });
   const aoMat = fsMat(`varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS} ${CAL.AO}`, { ...shadowUniforms(), ...camUniforms(), uPaso: { value: new T.Vector2() }, uN: { value: 9 }, uRadio: { value: 20 } });
   const aoBlurMat = fsMat(CAL.AO_BLUR, { tSrc: { value: null }, uDir: { value: new T.Vector2() } });
+  const NUBE_D = new T.Vector2(); // cuánto corrieron las nubes con el viento
+  const mojMat = fsMat(`varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS} ${C3.MOJADO}`, { ...shadowUniforms(), ...camUniforms(), tScene: { value: null }, uCieloA: CAL.U.uCieloA, uCieloB: CAL.U.uCieloB, uSuelo: { value: 0 }, uCharco: { value: 0 }, uLluvia: { value: 0 }, uPasos: { value: 12 }, uNoche: { value: 0 }, uIn: { value: new T.Vector2(1, 1) } });
   const finalMat = fsMat(`
-    varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS} ${CAL.AO_LEER} uniform float uFilo;
+    varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS} ${CAL.AO_LEER} ${C3.FINAL} uniform float uFilo;
     uniform sampler2D tScene, tVol, tB1, tB2, tLight; uniform float uLit; uniform vec2 uIn; uniform float uPix;
     uniform vec3 uFogCol; uniform float uFogMax, uFogH, uBloom, uClouds, uVig, uExp, uVolOn, uApo;
     void main() {
@@ -179,17 +182,19 @@ window.createRender3D = function (G) {
         col = clamp(col + (col - (a + b + c + d) * 0.25) * uFilo, max(mn * 0.94, 0.0), min(mx * 1.06, 64.0)); }
       float vz; vec3 wp = worldAt(uv, vz);
       if (uAO > 0.0) col *= mix(vec3(1.0), mix(vec3(0.30, 0.32, 0.44), vec3(1.0), leerAO(uv, vz)), uAO * (1.0 - smoothstep(0.9, 1.3, max(col.r, col.g)))); // lo que brilla no se oscurece
+      ${C3.PISO}
       if (uLit > 0.0) col += (col * 0.92 + 0.012) * texture2D(tLight, uv).rgb * uLit;
       float h = clamp(wp.z, 0.0, 2000.0);
       // sombras de nubes que pasan (solo donde pega el sol)
       if (uClouds > 0.0) {
-        vec2 cp = (wp.xy + uSunDir.xy / uSunDir.z * (900.0 - h)) * 0.0011 + vec2(uTime * 0.012, uTime * 0.005);
-        float cl = smoothstep(0.5, 0.78, fbm(cp));
+        vec2 cp = (wp.xy + uSunDir.xy / uSunDir.z * (900.0 - h)) * 0.0011 - uNubD;
+        float cl = smoothstep(0.5, 0.78, fbm(cp) + uCob);
         col *= 1.0 - uClouds * cl * sunVis(wp);
       }
       // neblina de altura: el suelo queda un poco velado, las terrazas altas se despegan
       float fog = uFogMax * exp(-h / uFogH);
       col = mix(col, uFogCol * (0.75 + 0.25 * col), fog);
+      ${C3.NIEBLA}
       col += texture2D(tVol, uv).rgb * uVolOn;
       col += (texture2D(tB1, vUv).rgb * 0.7 + texture2D(tB2, vUv).rgb * 0.9) * uBloom;
       // gradación: hombro suave, cálido en las luces y apenas verde-azulado en las sombras
@@ -207,7 +212,8 @@ window.createRender3D = function (G) {
     }`, { ...shadowUniforms(), ...camUniforms(), tScene: { value: null }, tLight: { value: null }, uLit: { value: 0 }, tVol: { value: null }, tB1: { value: null }, tB2: { value: null },
     uIn: { value: new T.Vector2(1, 1) }, uPix: { value: 1 }, uFogCol: { value: LIGHT.fog }, uFogMax: { value: LIGHT.fogMax }, uFogH: { value: LIGHT.fogH },
     uBloom: { value: POST.bloom }, uClouds: { value: POST.clouds }, uVig: { value: POST.vignette }, uExp: { value: POST.exposure }, uVolOn: { value: 1 }, uApo: { value: 0 },
-    tAO: { value: null }, uAO: { value: 0 }, uAOt: { value: new T.Vector2() }, uFilo: { value: 0 } });
+    tAO: { value: null }, uAO: { value: 0 }, uAOt: { value: new T.Vector2() }, uFilo: { value: 0 },
+    tMoj: { value: null }, uMoj: { value: 0 }, uSuelo: { value: 0 }, uNiebla: { value: 0 }, uVelo: { value: 0 }, uRayo: { value: 0 }, uCob: { value: 0 }, uNubD: { value: NUBE_D }, uJug: { value: new T.Vector2() } });
   // ------------------------------------------------------------ alumbrado: faroles y faros de los autos
   // Pasada aparte sobre la imagen ya dibujada: con la profundidad se sabe dónde está cada punto (piso, pared, auto) y cada
   // luz lo ilumina según su distancia. Las luces se mezclan con MAX: donde se pisan dos gana la más fuerte, nunca se queman.
@@ -226,7 +232,7 @@ window.createRender3D = function (G) {
           vec4 p = viewMatrix * vec4(aA.xy, aA.z + aC.w * 0.5, 1.0); float R = length(vec2(aA.w, aC.w * 0.5)) * 1.1, D = max(1.0, -p.z); R *= D / max(D - R, D * 0.35);
           gl_Position = projectionMatrix * vec4(p.xy + position.xy * R, p.z, 1.0); } }`,
     fragmentShader: `#include <packing>
-      ${GLSL_WPOS} uniform vec2 uRes; varying vec4 vA, vB, vC;
+      ${GLSL_WPOS} uniform vec2 uRes; uniform float uMojL; varying vec4 vA, vB, vC;
       void main() {
         float vz; vec3 w = worldAt(gl_FragCoord.xy / uRes, vz); vec2 d = w.xy - vA.xy; float f;
         if (vB.w > 0.5) { // haz de los faros: arranca angosto y se abre
@@ -238,12 +244,13 @@ window.createRender3D = function (G) {
           float r = clamp(1.0 - length(q) / vA.w, 0.0, 1.0); f = r * r * (3.0 - 2.0 * r); f = f * 0.75 + r * r * r * 0.25;
           f *= 1.0 - smoothstep(vC.w - 7.0, vC.w + 3.0, w.z - vA.z); // por encima del farol no alumbra
           if (w.z - vA.z < 1.5 && w.z - vA.z > -2.0 && vC.w < 60.0) { // el asfalto (y el agua) devuelve un reflejo del farol, estirado hacia la cámara
-            vec3 R = reflect(normalize(w - uCamPos), vec3(0.0, 0.0, 1.0)), L = normalize(vec3(-d, vC.w * 1.0)); f += pow(max(dot(normalize(R + vec3(0.0, 0.0, 0.35)), L), 0.0), 40.0) * r * 0.9; }
+            vec3 R = reflect(normalize(w - uCamPos), vec3(0.0, 0.0, 1.0)), L = normalize(vec3(-d, vC.w * 1.0)); f += pow(max(dot(normalize(R + vec3(0.0, 0.0, 0.35)), L), 0.0), 40.0) * r * 0.9;
+            if (uMojL > 0.0) f += pow(max(dot(normalize(R + vec3(0.0, 0.0, 0.2)), L), 0.0), 11.0) * r * 1.1 * uMojL; } // mojado, la mancha de luz se estira
           f *= smoothstep(-26.0, -9.0, w.z - vA.z); // ni atraviesa el tablero hacia lo que pasa por abajo
         }
         gl_FragColor = vec4(vB.rgb * f, 1.0);
       }`,
-    uniforms: { ...camUniforms(), uRes: { value: new T.Vector2(1, 1) } }, depthTest: false, depthWrite: false, transparent: true,
+    uniforms: { ...camUniforms(), uRes: { value: new T.Vector2(1, 1) }, uMojL: { value: 0 } }, depthTest: false, depthWrite: false, transparent: true,
     blending: T.CustomBlending, blendEquation: GL2 ? T.MaxEquation : T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, side: T.DoubleSide });
   const lightMesh = new T.Mesh(lightGeo, lightMat); lightMesh.frustumCulled = false;
   const lightScene = new T.Scene(); lightScene.add(lightMesh);
@@ -254,7 +261,7 @@ window.createRender3D = function (G) {
     lA[k] = x; lA[k + 1] = -y; lA[k + 2] = z; lA[k + 3] = reach; lB[k] = r; lB[k + 1] = g2; lB[k + 2] = b; lB[k + 3] = kind;
     lC[k] = dx; lC[k + 1] = -dy; lC[k + 2] = wide; lC[k + 3] = h;
   }
-  const SHADOW_USERS = [volMat, finalMat];
+  const SHADOW_USERS = [volMat, mojMat, finalMat];
   let tNow = 0;
   const { TS, CPX, FLOOR } = G, TT = G.T;
   const KEY = (cx, cy) => cy * 4096 + cx;
@@ -1023,22 +1030,27 @@ window.createRender3D = function (G) {
   const _c = new T.Color(); let water = null;
   let apoK = 0; // apocalipsis(1): atardecer enfermo, sin luz eléctrica y con niebla (lo prende zombies.js)
   const APO = { sun: new T.Color(0.95, 0.62, 0.36), sky: new T.Color(0.5, 0.54, 0.4), fog: new T.Color(0.42, 0.42, 0.26) };
+  const sinLuz = () => apoK || CL.corte > 0; // un rayo puede cortar la luz del barrio (clima.js)
+  const gris = (c, k, q) => { if (q > 0) { const l = (c.r * 0.3 + c.g * 0.59 + c.b * 0.11) * k / 0.72; c.lerp(_c.setRGB(l * 0.95, l * 0.99, l * 1.06), q * 0.85); } };
   function setDay(h) { // h: hora, 0 a 24
     if (apoK) h = 19.45;
-    const d = sst(5.5, 7.5, h) * (1 - sst(18.3, 20.3, h)), w = Math.max(0, 1 - Math.abs(h - 6.6) / 1.3, 1 - Math.abs(h - 19.2) / 1.5);
+    // cubierto: el sol se apaga, la luz viene pareja de un cielo gris; con tormenta oscurece tanto que se prenden los faroles
+    const nub = apoK ? 0 : sst(0.45, 1, CL.nubes), neg = nub * (0.07 + 0.2 * CL.lluvia + 0.2 * CL.elec * CL.lluvia), d0 = sst(5.5, 7.5, h) * (1 - sst(18.3, 20.3, h));
+    const d = d0 * (1 - neg), w = Math.max(0, 1 - Math.abs(h - 6.6) / 1.3, 1 - Math.abs(h - 19.2) / 1.5) * (1 - 0.85 * nub);
     sun.color.copy(NIGHT.sun).lerp(DAY.sun, d).lerp(WARM, w * 0.55); sun.intensity = 0.72 + (LIGHT.sunI - 0.72) * d;
-    LIGHT.sun.copy(sun.color).multiplyScalar(0.3 + 0.7 * d);
-    hemi.color.copy(NIGHT.sky).lerp(DAY.sky, d); hemi.intensity = 0.8 + (LIGHT.hemiI - 0.8) * d;
+    sun.intensity *= 1 - 0.74 * nub; LIGHT.sun.copy(sun.color).multiplyScalar((0.3 + 0.7 * d) * (1 - 0.85 * nub));
+    hemi.color.copy(NIGHT.sky).lerp(DAY.sky, d); hemi.intensity = (0.8 + (LIGHT.hemiI - 0.8) * d) * (1 + 0.16 * nub * d);
     LIGHT.fog.copy(NIGHT.fog).lerp(DAY.fog, d).lerp(WARM, w * 0.3);
-    finalMat.uniforms.uFogMax.value = LIGHT.fogMax + 0.05 * (1 - d);
-    const el = (d > 0.03 ? 22 + 26 * Math.sin(Math.PI * sst(5.5, 20.3, h)) : 44) * Math.PI / 180;
+    gris(LIGHT.fog, 0.74, nub); gris(hemi.color, 0.8, nub * 0.7); if (!apoK) gris(LIGHT.fog, 0.66, CL.niebla); if (CL.polvo > 0.01 && !apoK) LIGHT.fog.lerp(_c.setRGB(0.9 * d + 0.1, 0.78 * d + 0.1, 0.58 * d + 0.16), CL.polvo * 0.6);
+    finalMat.uniforms.uFogMax.value = LIGHT.fogMax + 0.05 * (1 - d) + (apoK ? 0 : 0.06 * CL.polvo + 0.05 * CL.lluvia);
+    const el = (d0 > 0.03 ? 22 + 26 * Math.sin(Math.PI * sst(5.5, 20.3, h)) : 44) * Math.PI / 180;
     SUNDIR.set(Math.cos(el) * Math.cos(LIGHT.az), Math.cos(el) * Math.sin(LIGHT.az), Math.sin(el)).normalize();
-    const Q = CAL.U; Q.uSolDir.value.copy(SUNDIR); Q.uSolCol.value.copy(sun.color).multiplyScalar(0.12 + 0.88 * d);
-    Q.uCieloA.value.setRGB(0.07, 0.1, 0.22).lerp(_c.setRGB(0.42, 0.64, 0.95), d); Q.uCieloB.value.setRGB(0.16, 0.19, 0.34).lerp(_c.setRGB(0.92, 0.95, 0.98), d).lerp(WARM, w * 0.6);
-    if (water) { const a = water.mat.uniforms; a.uSky.value.setRGB(0.12, 0.18, 0.38).lerp(_c.setRGB(0.52, 0.66, 0.9), d).lerp(_c.setRGB(1.0, 0.56, 0.42), w * 0.45); a.uHor.value.setRGB(0.14, 0.17, 0.32).lerp(_c.setRGB(1.0, 0.84, 0.66), d).lerp(_c.setRGB(1.0, 0.5, 0.28), w * 0.7); a.uDia.value = Math.min(1, 0.48 + 0.52 * d + 0.25 * w); a.uOcaso.value = w; }
+    const Q = CAL.U; Q.uSolDir.value.copy(SUNDIR); Q.uSolCol.value.copy(sun.color).multiplyScalar((0.12 + 0.88 * d) * (1 - 0.88 * nub));
+    Q.uCieloA.value.setRGB(0.07, 0.1, 0.22).lerp(_c.setRGB(0.42, 0.64, 0.95), d); Q.uCieloB.value.setRGB(0.16, 0.19, 0.34).lerp(_c.setRGB(0.92, 0.95, 0.98), d).lerp(WARM, w * 0.6); gris(Q.uCieloA.value, 0.62, nub); gris(Q.uCieloB.value, 0.8, nub);
+    if (water) { const a = water.mat.uniforms; a.uSky.value.setRGB(0.12, 0.18, 0.38).lerp(_c.setRGB(0.52, 0.66, 0.9), d).lerp(_c.setRGB(1.0, 0.56, 0.42), w * 0.45); a.uHor.value.setRGB(0.14, 0.17, 0.32).lerp(_c.setRGB(1.0, 0.84, 0.66), d).lerp(_c.setRGB(1.0, 0.5, 0.28), w * 0.7); a.uDia.value = Math.min(1, 0.48 + 0.52 * d + 0.25 * w) * (1 - 0.12 * nub); a.uOcaso.value = w; gris(a.uSky.value, 0.62, nub); gris(a.uHor.value, 0.74, nub); a.uLluvia.value = CL.lluvia; a.uOla.value = apoK ? 1 : 0.85 + 0.75 * sst(0.3, 1, CL.viento); }
     if (apoK) { sun.color.lerp(APO.sun, 0.75); LIGHT.sun.copy(sun.color).multiplyScalar(0.55); hemi.color.lerp(APO.sky, 0.75); LIGHT.fog.copy(APO.fog); finalMat.uniforms.uFogMax.value = 0.36; if (water) { const a = water.mat.uniforms; a.uSky.value.setRGB(0.3, 0.27, 0.12); a.uHor.value.setRGB(0.5, 0.36, 0.14); } }
     finalMat.uniforms.uApo.value = apoK;
-    nightK = 1 - d; for (const m of NIGHTMATS) m.emissiveIntensity = apoK ? 0 : nightK * 1.25;
+    nightK = 1 - d; for (const m of NIGHTMATS) m.emissiveIntensity = sinLuz() ? 0 : nightK * 1.25;
     if (PB) PB.ambiente(nightK);
   }
   function buildBlock(cx, cy) {
@@ -1323,11 +1335,11 @@ window.createRender3D = function (G) {
     qE.setFromAxisAngle(AX_Z, -Math.atan2(p.uy, p.ux));
     if (p.down) { const e = 1 - (1 - p.fall) * (1 - p.fall); qF.setFromAxisAngle(axF.set(Math.sin(p.fa), Math.cos(p.fa), 0), Math.min(1, e) * 1.5); qE.premultiply(qF); }
     mE.compose(vP.set(p.x, -p.y, 0), qE, ONE); eDark = 1;
-    const on = nightK > 0.12 && !p.down && !apoK, K = apoK ? 0 : nightK;
+    const on = nightK > 0.12 && !p.down && !sinLuz(), K = sinLuz() ? 0 : nightK;
     if (p.kind === 'parada') { UTIL_PARADA.noche = K; window.COLECTIVOS.dibujarParada(p, UTIL_PARADA); return; }
     if (p.kind === 'semaforo') {
       const A = p.arm; part(0, 0, 13.5, 1.5, 1.5, 27, C_YEL); part(A / 2, 0, 26.4, A, 1.1, 1.1, C_YEL, 0.92);
-      const st = p.down || apoK ? -1 : G.lightState(p.L, p.axis);
+      const st = p.down || sinLuz() ? -1 : G.lightState(p.L, p.axis);
       // la cabeza mira al que viene (y local: adelante o atrás según el sentido de la calle)
       const fr = (p.fx * -p.uy + p.fy * p.ux) > 0 ? 1 : -1; // hacia dónde avanza el tránsito, en y local
       for (const [hx, hz] of [[A, 22.2], [0, 15.5]]) {
@@ -1447,6 +1459,8 @@ window.createRender3D = function (G) {
     const z = p.z || 0;
     if (p.dead && !p.stand) { ent(p.x, p.y, z + 1.3, p.a, true); eDark = 0.8; }
     else ent(p.x, p.y, z, p.a);
+    const pg = CL.lluvia > 0.1 && p !== G.player && !p.canasto && !p.stand ? window.CLIMA.paraguas(p) : null;
+    if (pg) { const c = colOf(pg); part(2.2, 1.6, 9.5, 0.45, 0.45, 9, C_DARK); part(1.4, 0.8, 13.2, 9.6, 5.4, 0.8, c, 0.92); part(1.4, 0.8, 13.2, 5.4, 9.6, 0.8, c, 0.92); part(1.4, 0.8, 13.9, 6.8, 6.8, 0.8, c); part(1.4, 0.8, 14.6, 3.2, 3.2, 0.8, c, 1.1); }
     GENTE.dibujar(p, o, gun && !p.dead); // el cuerpo, la ropa y lo que lleva (gente.js)
     if (gun && !p.dead && !(p === G.player && window.ARMAS && window.ARMAS.mano(part, colOf, barra))) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
     if (p.canasto) { // sombrilla a gajos, para encontrarla de lejos
@@ -1509,6 +1523,8 @@ window.createRender3D = function (G) {
     }
     return true;
   }
+  const U_TIME = { value: 0 }, U_PLY = { value: new T.Vector3() }, U_VTO = { value: new T.Vector2(0.8, -0.6) }; // U_VTO: hacia dónde y cuánto dobla el viento las copas
+  const clima = C3.crear(T, scene, { tiempo: U_TIME, celular: matchMedia('(pointer: coarse)').matches }); let enLoAlto = false, antesT = 0;
   const altura = window.ALTURA && window.ALTURA.crear(T, scene, G);
   const CAR_H = 1.5 * FLOOR / 3, PED_H = 1.7 * FLOOR / 3, PLY_O = { shirt: '#30c0e8', pants: '#2a3a6a', skin: '#d8a878', hair: '#1a1a1a' };
   function render() {
@@ -1596,12 +1612,13 @@ window.createRender3D = function (G) {
     if (window.CORSOS && window.CORSOS.dibujar && window.ZONAS && window.ZONAS.corso) window.CORSOS.dibujar(COMP(vis, vcx, vcy, Math.max(gw, gh) / 2));
     // columnas: las que se ven, y un margen para que su luz entre en cuadro
     if (!lejos) G.polesNear(vcx, vcy, Math.hypot(gw, gh) / 2 + 130, p => { if (p.x > gx0 - 130 && p.x < gx0 + gw + 130 && p.y > gy0 - 130 && p.y < gy0 + gh + 130) drawPole(p); });
-    const XF = { halo, addLight, K: apoK ? 0 : nightK, warm: C_SODIO, led: C_LED, red: SEMA[2], neon: colOf('#ff3a78'), vis: (x, y) => !lejos && x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 };
+    const XF = { halo, addLight, K: sinLuz() ? 0 : nightK, warm: C_SODIO, led: C_LED, red: SEMA[2], neon: colOf('#ff3a78'), vis: (x, y) => !lejos && x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 };
     if (window.LUGARES3D) window.LUGARES3D.frame(XF);
     if (window.PUENTE3D) window.PUENTE3D.frame(XF);
     if (window.ZONAS) window.ZONAS.frame(XF);
     if (window.ARMAS) window.ARMAS.frame(XF);
     if (window.ZOMBIES) window.ZOMBIES.frame(XF);
+    clima.luz(addLight);
     if (window.LANCHAS) window.LANCHAS.escena(DB, vis);
     if (window.VEHICULOS.escena) for (const f of window.VEHICULOS.escena) f(DB, vis); // lo que otros archivos dibujan con modelo()
     FLOTA.finish(); ESTELA.finish();
@@ -1620,6 +1637,7 @@ window.createRender3D = function (G) {
     fxTex.offset.set(0, 1 - bh / G.fxCanvas.height);
     fxMesh.position.set(ox + bw / 2, -(oy + bh / 2), baseZ + 6.5); fxMesh.scale.set(bw, bh, 1);
     updateWorld(vcx, vcy, gw, gh, camH);
+    enLoAlto = lejos || apoK; clima.cuadro(CL, camera, vcx, vcy, gw, gh, camH, baseZ, enLoAlto, nightK, POST.ao ? 1 : POST.mp > 1 ? 0.65 : 0.4);
     // sombras: la cámara del sol cubre lo visible (con margen por los edificios altos)
     const alto = Math.min(Math.max(160, baseZ + 50), camH * 0.8), vol = [];
     for (const [q, z] of [[piso, 0], [esquinas(alto), alto]]) for (const [x, y] of q) for (const d of [-40, 40]) vol.push([x + d, -y, z], [x, -y + d, z]);
@@ -1633,7 +1651,7 @@ window.createRender3D = function (G) {
   function post(camH) {
     const sm = sun.shadow.map ? sun.shadow.map.texture : null;
     for (const m of SHADOW_USERS) { const u = m.uniforms; u.uShadowMap.value = sm; u.uHasShadow.value = sm ? 1 : 0; u.uTime.value = tNow; }
-    for (const m of [volMat, aoMat, finalMat, lightMat]) {
+    for (const m of [volMat, aoMat, mojMat, finalMat, lightMat]) {
       const u = m.uniforms; u.tDepth.value = rtScene.depthTexture; u.uNear.value = camera.near; u.uFar.value = camera.far;
       u.uAspect.value = camera.aspect; u.uCamPos.value.copy(camera.position);
     }
@@ -1641,7 +1659,7 @@ window.createRender3D = function (G) {
     finalMat.uniforms.uLit.value = nLights ? nightK : 0; finalMat.uniforms.tLight.value = rtLight.texture;
     if (nLights && nightK > 0.02) {
       lightGeo.instanceCount = nLights; aLA.needsUpdate = aLB.needsUpdate = aLC.needsUpdate = true;
-      lightMat.uniforms.uRes.value.set(rtLight.width, rtLight.height);
+      lightMat.uniforms.uMojL.value = enLoAlto ? 0 : CL.suelo; lightMat.uniforms.uRes.value.set(rtLight.width, rtLight.height);
       renderer.setRenderTarget(rtLight); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(lightScene, camera); renderer.setClearColor(0x2a5aa8, 1);
     }
     if (rtAO.length) {
@@ -1666,9 +1684,15 @@ window.createRender3D = function (G) {
     pass(copyMat, rtB[3]);
     blurMat.uniforms.tSrc.value = rtB[3].texture; blurMat.uniforms.uDir.value.set(1 / rtB[3].width, 0); pass(blurMat, rtB[4]);
     blurMat.uniforms.tSrc.value = rtB[4].texture; blurMat.uniforms.uDir.value.set(0, 1 / rtB[3].height); pass(blurMat, rtB[3]);
-    const u = finalMat.uniforms;
+    const u = finalMat.uniforms, moja = enLoAlto ? 0 : CL.suelo, jug = G.player.car || G.player;
+    if (moja > 0.02 && POST.mp > 1) { // la calle mojada (en calidad Baja, solo más oscura)
+      if (!rtMoj) rtMoj = rt(inW >> 1, inH >> 1); const q = mojMat.uniforms; q.tScene.value = rtScene.texture; q.uIn.value.set(inW, inH); q.uSuelo.value = moja; q.uCharco.value = CL.charcos; q.uLluvia.value = CL.lluvia; q.uNoche.value = nightK; q.uPasos.value = POST.ao ? 14 : 8;
+      pass(mojMat, rtMoj); u.tMoj.value = rtMoj.texture; u.uMoj.value = 1;
+    } else u.uMoj.value = 0;
+    const dt = Math.min(0.1, tNow - antesT); antesT = tNow; NUBE_D.x += Math.cos(CL.dir) * (0.006 + 0.026 * CL.viento) * dt; NUBE_D.y -= Math.sin(CL.dir) * (0.006 + 0.026 * CL.viento) * dt;
+    u.uSuelo.value = moja; u.uNiebla.value = enLoAlto || CL.niebla < 0.01 ? 0 : CL.niebla; u.uVelo.value = enLoAlto ? 0 : CL.lluvia; u.uRayo.value = enLoAlto ? 0 : CL.rayo; u.uCob.value = (CL.nubes - 0.3) * 0.28; u.uJug.value.set(jug.x, -jug.y);
     u.tScene.value = rtScene.texture; u.tVol.value = rtVol.texture; u.tB1.value = rtB[1].texture; u.tB2.value = rtB[3].texture;
-    u.uIn.value.set(inW, inH); u.uPix.value = pixK; u.uBloom.value = POST.bloom; u.uClouds.value = POST.clouds; u.uVig.value = POST.vignette;
+    u.uIn.value.set(inW, inH); u.uPix.value = pixK; u.uBloom.value = POST.bloom; u.uClouds.value = POST.clouds * (1 + 1.1 * Math.min(1, CL.nubes * 2)) * (1 - sst(0.45, 0.9, CL.nubes)); u.uVig.value = POST.vignette;
     u.uExp.value = POST.exposure; u.uVolOn.value = POST.vol > 0 ? 1 : 0;
     pass(finalMat, null);
   }
@@ -1683,15 +1707,14 @@ window.createRender3D = function (G) {
   // ------------------------------------------------------------ vegetación en volumen, con viento
   // Copas low-poly facetadas (cada cara con su tono, como hojas), mecidas por ráfagas que cruzan la ciudad.
   // Encima del jugador las copas se calan con un tramado para que no lo tapen.
-  const U_TIME = { value: 0 }, U_PLY = { value: new T.Vector3() };
   const makeVegMat = (fadeR, fadeZ) => { const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); m.onBeforeCompile = sh => {
-    sh.uniforms.uWT = U_TIME; sh.uniforms.uPly = U_PLY;
-    sh.vertexShader = 'attribute float aWind;\nuniform float uWT;\nvarying vec3 vVegW;\n' + sh.vertexShader
+    sh.uniforms.uWT = U_TIME; sh.uniforms.uPly = U_PLY; sh.uniforms.uVto = U_VTO;
+    sh.vertexShader = 'attribute float aWind;\nuniform float uWT; uniform vec2 uVto;\nvarying vec3 vVegW;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         { vec2 wp = position.xy;
           float gust = 0.5 + 0.5 * sin(uWT * 0.55 - dot(wp, vec2(0.0035, 0.0026)));
           float s = sin(uWT * 1.7 + wp.x * 0.043 + wp.y * 0.029) * 0.65 + sin(uWT * 3.3 + wp.y * 0.081 - wp.x * 0.05) * 0.35;
-          transformed.xy += vec2(0.8, -0.6) * aWind * (0.35 + gust) * (s + 0.7); }`)
+          transformed.xy += uVto * aWind * (0.35 + gust) * (s + 0.7); }`)
       .replace('#include <project_vertex>', '#include <project_vertex>\n vVegW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = 'uniform vec3 uPly;\nvarying vec3 vVegW;\n' + sh.fragmentShader.replace('void main() {', `void main() {
       { float dp = length(vVegW.xy - uPly.xy);
@@ -1880,10 +1903,10 @@ window.createRender3D = function (G) {
     const mat = new T.ShaderMaterial({
       uniforms: { ...shadowUniforms(), tMask: { value: mask }, uMapN: { value: new T.Vector2(W, H) }, uOrg: { value: org }, uTS: { value: TS },
         uSunCol: { value: LIGHT.sun }, uDeep: { value: new T.Color(0.13, 0.25, 0.3) }, uShallow: { value: new T.Color(0.36, 0.38, 0.26) },
-        uSky: { value: new T.Color(0.52, 0.66, 0.9) }, uHor: { value: new T.Color(1.0, 0.84, 0.66) }, uDia: { value: 1 }, uOcaso: { value: 0 } },
+        uSky: { value: new T.Color(0.52, 0.66, 0.9) }, uHor: { value: new T.Color(1.0, 0.84, 0.66) }, uDia: { value: 1 }, uOcaso: { value: 0 }, uLluvia: { value: 0 }, uOla: { value: 1 } },
       vertexShader: 'varying vec3 vWp; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `varying vec3 vWp; ${GLSL_COMMON}
-        uniform sampler2D tMask; uniform vec2 uMapN, uOrg; uniform float uTS; uniform vec3 uSunCol, uDeep, uShallow, uSky, uHor; uniform float uDia, uOcaso;
+        uniform sampler2D tMask; uniform vec2 uMapN, uOrg; uniform float uTS; uniform vec3 uSunCol, uDeep, uShallow, uSky, uHor; uniform float uDia, uOcaso, uLluvia, uOla;
         float hgt(vec2 p) {
           float t = uTime;
           return sin(dot(p, vec2(0.021, 0.034)) + t * 1.1) * 0.45 + sin(dot(p, vec2(-0.043, 0.017)) + t * 1.7) * 0.3
@@ -1906,7 +1929,10 @@ window.createRender3D = function (G) {
           vec2 p = vWp.xy;
           float h0 = hgt(p), hx = hgt(p + vec2(1.2, 0.0)), hy = hgt(p + vec2(0.0, 1.2));
           float calm = 0.55 + 0.45 * smoothstep(0.0, 3.0, sd);
-          vec3 N = normalize(vec3((h0 - hx) * 0.75 * calm, (h0 - hy) * 0.75 * calm, 1.0));
+          vec2 inc = vec2(h0 - hx, h0 - hy) * 0.75 * calm * uOla;
+          float pic = 0.0; if (uLluvia > 0.0) { vec2 g = mat2(0.86, 0.5, -0.5, 0.86) * p / 7.5, gi = mod(floor(g), 1021.0); float gt = uTime * 1.9 + hash12(gi) * 6.0, gn = floor(gt), gf = gt - gn, gr = length(fract(g) - 0.14 - 0.72 * vec2(hash12(gi + gn), hash12(gi.yx + gn + 4.0))); // las gotas pican el agua
+            pic = (1.0 - smoothstep(0.03, 0.1, abs(gr - gf * 0.3))) * (1.0 - gf) * step(hash12(gi + gn * 0.7), uLluvia * 0.7); }
+          vec3 N = normalize(vec3(inc, 1.0));
           vec3 V = normalize(cameraPosition - vWp);
           float vis = softVis(vWp);
           float ndv = max(dot(N, V), 0.0), F = 0.12 + 0.88 * pow(1.0 - ndv, 4.0);
@@ -1922,6 +1948,8 @@ window.createRender3D = function (G) {
           col += vec3(1.0, 0.5, 0.2) * uOcaso * vis * (pow(rl, 6.0) * 0.5 + pow(rl, 26.0) * 0.45); // al amanecer y al atardecer el río se enciende del lado del sol
           float gl = smoothstep(0.9, 0.99, vnoise(p * 0.3 + vec2(uTime * 0.9, -uTime * 0.7))) * smoothstep(0.93, 0.99, rl);
           col += uSunCol * vec3(1.0, 0.86, 0.6) * vis * (sp * 0.75 + gl * 0.8);
+          col += pic * 0.22 * (0.4 + 0.6 * uDia); if (uOla > 1.15) { vec2 cr = mat2(0.8, 0.6, -0.6, 0.8) * p * vec2(0.022, 0.07) + vec2(uTime * 0.1, -uTime * 0.55); float lin = 1.0 - abs(2.0 * vnoise(cr) - 1.0);
+            col = mix(col, vec3(0.8, 0.84, 0.86) * uDia, smoothstep(1.15, 1.5, uOla) * smoothstep(0.9, 0.99, lin) * smoothstep(0.55, 0.8, vnoise(cr * 0.9 + 23.0)) * (0.35 + 0.65 * vnoise(p * 0.05 + 7.0)) * 0.6); } // crestas blancas con viento fuerte
           // espuma en la costa: borde fijo más líneas que llegan
           float fn = vnoise(p * 0.11 + vec2(uTime * 0.25, uTime * 0.1));
           float edge = 1.0 - smoothstep(0.0, 0.3 + fn * 0.35, sd);
@@ -2017,9 +2045,10 @@ window.createRender3D = function (G) {
     let k = 0; for (const f of flocks) for (let i = 0; i < f.n; i++) for (let v = 0; v < 6; v++) { const c = f.gull ? (v % 3 === 2 ? 0.75 : 0.95) : (v % 3 === 2 ? 0.32 : 0.48); col[k++] = c; col[k++] = c; col[k++] = c * (f.gull ? 1 : 1.08); }
     const m = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
     m.castShadow = true; m.frustumCulled = false; scene.add(m);
-    return { flocks, pos, geo, rnd: Array.from({ length: NB }, (_, i) => [G.hash(i, 1, 5), G.hash(i, 2, 5), G.hash(i, 3, 5)]) };
+    return { malla: m, flocks, pos, geo, rnd: Array.from({ length: NB }, (_, i) => [G.hash(i, 1, 5), G.hash(i, 2, 5), G.hash(i, 3, 5)]) };
   })();
   function updateBirds() {
+    birds.malla.visible = CL.lluvia < 0.15; if (!birds.malla.visible) return; // con lluvia se guardan
     const { flocks, pos, rnd } = birds; let b = 0, o = 0;
     for (const f of flocks) {
       const ang = tNow * 0.16 * (f.gull ? 0.8 : 1) + f.ph;
@@ -2187,7 +2216,8 @@ window.createRender3D = function (G) {
   })();
 
   function updateWorld(cx, cy) {
-    U_TIME.value = tNow;
+    U_TIME.value = tNow; { const k = 0.7 + 2.3 * sst(0.25, 1, CL.viento); U_VTO.value.set(Math.cos(CL.dir) * k, -Math.sin(CL.dir) * k); }
+    dust.uniforms.uCol.value.setRGB(1.0, 0.82, 0.55).multiplyScalar(Math.max(0, 1 - 1.6 * CL.nubes) * (1 + 1.5 * CL.polvo)); dust.uniforms.uSize.value = 2 + 1.5 * CL.polvo;
     for (const f of ANIM) f(tNow);
     dust.uniforms.uCam.value.set(cx, -cy, 0);
     updateBirds();
