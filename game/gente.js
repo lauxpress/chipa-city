@@ -189,11 +189,12 @@
   // p: quien camina (x, y, z, a, anim…) · gun: brazo estirado para tirar
   G.dibujar = (p, o0, gun) => {
     const o = p.boxer ? (p._ob = p._ob || Object.assign({}, G.normal(o0), { arriba: 'nada', abajo: 'boxer', boxer: p.boxer, cuerpo: 'medio', extras: ['barba'], pelo: 'corto', zapatos: '#e8e8e8' })) : G.normal(o0), m = armar(o), caido = p.dead && !p.stand;
-    const anda = p._la !== undefined && p._la !== p.anim; p._la = p.anim;
+    // el juego avanza 60 veces por segundo y la pantalla puede dibujar más seguido: un cuadro sin paso nuevo no quiere decir que esté parado
+    if (p._la !== undefined && p._la !== p.anim) p._andaT = reloj; p._la = p.anim; const anda = reloj - p._andaT < 0.1;
     const f = p.anim * Math.PI / 2, corre = !p.dead && (Math.hypot(p.vx || 0, p.vy || 0) > 70 || p.state === 'flee' || (o.paso || 1) > 1.6), mueve = anda && !(p.dead && !p.camina), am = mueve ? (corre ? 1.05 : 0.62) : 0, sw = Math.sin(f) * am, k = caido ? 0.8 : 1;
     const nino = 2.2 + ((p.x * 7 + p.y * 13) % 5 + 5) % 5 * 0.2, bob = mueve ? Math.abs(Math.cos(f)) * (corre ? 0.7 : 0.3) : caido ? 0 : Math.sin(reloj * nino) * 0.06;
     qa.setFromAxisAngle(EZ, -p.a); if (caido) qa.multiply(qb.setFromAxisAngle(EY, -Math.PI / 2)); else if (corre && mueve) qa.multiply(qb.setFromAxisAngle(EY, 0.14));
-    if (p.inclina && !caido) qa.multiply(qb.setFromAxisAngle(EY, p.inclina)); const alto = m.alto * (p.escala || 1);
+    if (p.inclina && !caido) qa.multiply(qb.setFromAxisAngle(EY, p.inclina)); const alto = p._alto = m.alto * (p.escala || 1);
     E.compose(va.set(p.x, -p.y, (p.z || 0) + (p.salto || 0) + (caido ? 1.6 : bob)), qa, vs.set(alto, alto, alto)); H[0].copy(E);
     const P = m.pose, dobla = v => mueve ? Math.max(0, v) * (corre ? 1.5 : 0.8) : 0, c = Math.cos(f), estira = caido ? 0.35 : 0;
     hueso(PIE1, E, 0, 1.12, 3.95, sw, estira * 0.5); hueso(PIE2, E, 0, -1.12, 3.95, -sw, -estira * 0.5);
@@ -206,6 +207,7 @@
     for (const t of m.P) { W2.multiplyMatrices(H[t.hueso], t.M); poner(t.forma, W2, t.col, k); }
     if (p.aro) aro(p, m.alto);
   };
+  G.cuerpo = E; // dónde quedó el último dibujado, con su inclinación y su tamaño: el arma se apoya ahí para no soltarse de la mano
   // quien da una misión: aro que gira en el piso y un signo de admiración que flota
   function aro(p, alto) {
     const c = col(p.aro), viva = p.aro !== '#9aa0a8';

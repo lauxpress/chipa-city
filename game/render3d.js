@@ -1462,6 +1462,7 @@ window.createRender3D = function (G) {
     const pg = CL.lluvia > 0.1 && p !== G.player && !p.canasto && !p.stand ? window.CLIMA.paraguas(p) : null;
     if (pg) { const c = colOf(pg); part(2.2, 1.6, 9.5, 0.45, 0.45, 9, C_DARK); part(1.4, 0.8, 13.2, 9.6, 5.4, 0.8, c, 0.92); part(1.4, 0.8, 13.2, 5.4, 9.6, 0.8, c, 0.92); part(1.4, 0.8, 13.9, 6.8, 6.8, 0.8, c); part(1.4, 0.8, 14.6, 3.2, 3.2, 0.8, c, 1.1); }
     GENTE.dibujar(p, o, gun && !p.dead); // el cuerpo, la ropa y lo que lleva (gente.js)
+    if (gun && !p.dead) mE.copy(GENTE.cuerpo);
     if (gun && !p.dead && !(p === G.player && window.ARMAS && window.ARMAS.mano(part, colOf, barra))) part(4.2, 3.05, 7.4, 2.2, 0.7, 0.9, C_GUN);
     if (p.canasto) { // sombrilla a gajos, para encontrarla de lejos
       part(-4, 3, 8, 0.6, 0.6, 16, C_WHITE); for (const [q, w, z] of [[0, 15, 15.6], [1, 11.5, 16.5], [0, 7.5, 17.4], [1, 3, 18.2]]) part(-4, 3, z, w, w, 1, q ? C_WHITE : C_TAIL);

@@ -2458,7 +2458,7 @@ function fire() {
   player.cool = w.rate;
   if (player.ammo[w.id] !== Infinity && !w.unica) player.ammo[w.id]--;
   const fx = Math.cos(player.a), fy = Math.sin(player.a);
-  const ox = player.x + fx * 6 - fy * 2, oy = player.y + fy * 6 + fx * 2;
+  const ox = player.x + fx * 6, oy = player.y + fy * 6, caño = window.ARMAS ? window.ARMAS.caño(w) : null; // la bala corre por el medio, que es adonde se apunta; lo que se ve sale del caño
   if (w.tira) {
     window.ARMAS.tirar(w.tira, ox, oy, player.a, aimTarget(player.a)); sfx.burst(...w.snd);
     if (w.tira !== 'granada' && w.tira !== 'dinamita') alertPeds(player.x, player.y, 200);
@@ -2467,9 +2467,9 @@ function fire() {
   }
   for (let i = 0; i < w.pellets; i++) {
     const a = player.a + rand(-w.spread, w.spread);
-    bullets.push({ x: ox, y: oy, vx: Math.cos(a) * (w.vel || 560), vy: Math.sin(a) * (w.vel || 560), life: w.vida || 0.55, dmg: w.dmg, owner: 'player', pasa: w.pasa || 0, traza: w.traza || 1 });
+    bullets.push({ x: ox, y: oy, vx: Math.cos(a) * (w.vel || 560), vy: Math.sin(a) * (w.vel || 560), life: w.vida || 0.55, dmg: w.dmg, owner: 'player', pasa: w.pasa || 0, traza: w.traza || 1, caño });
   }
-  parts.push({ x: ox + fx * 3, y: oy + fy * 3, vx: 0, vy: 0, life: 0.05, max: 0.05, kind: 'flash', size: 3 });
+  if (!R3) parts.push({ x: ox + fx * 3, y: oy + fy * 3, vx: 0, vy: 0, life: 0.05, max: 0.05, kind: 'flash', size: 3 }); // en 3D lo pone fogonazo()
   sfx.burst(...w.snd); if (w.snd2) sfx.burst(...w.snd2);
   if (window.ARMAS) window.ARMAS.fogonazo(w, player.a);
   alertPeds(player.x, player.y, 200);

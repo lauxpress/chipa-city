@@ -66,16 +66,17 @@
     return best;
   }
   function tirar(tipo, x, y, a, b) {
-    const P = C.player, ux = Math.cos(a), uy = Math.sin(a), z = (P.z || 0) + 8;
+    const P = C.player, ux = Math.cos(a), uy = Math.sin(a); let z = (P.z || 0) + 8;
     if (tipo === 'llama') return llama(a); if (tipo === 'filo') return filo(a);
+    const [bx, by, bz] = caño(C.WEAPONS[P.weapon]), lx = x + ux * 6, ly = y + uy * 6; if (C.enAlto(P) || !C.solidPx(bx, by)) { x = bx; y = by; z = bz; } // pegado a una pared, sale del cuerpo
     if (tipo === 'misil') {
       tiros.push({ tipo, x, y, z, a, inc: 0, vel: 130, vida: 3.2, blanco: b || null, humo: 0 });
-      for (let i = 0; i < 7; i++) p3('humo', x - ux * 14, y - uy * 14, z, -ux * rnd(20, 70), -uy * rnd(20, 70), rnd(-3, 9), rnd(0.4, 0.9), rnd(2, 4), '#d8d4cc');
+      for (let i = 0; i < 7; i++) p3('humo', x - ux * 17, y - uy * 17, z, -ux * rnd(20, 70), -uy * rnd(20, 70), rnd(-3, 9), rnd(0.4, 0.9), rnd(2, 4), '#d8d4cc');
     } else { // en arco: cae cerca del blanco, o del auto que haya adelante, o a unos 25 metros
       if (!b) for (const c of C.cars) { const d = dist(c, P); if (!c.wreck && d > 24 && d < 200 && (!b || d < dist(b, P)) && Math.abs(angDif(Math.atan2(c.y - P.y, c.x - P.x), a)) < 0.12 + 9 / d) b = c; }
       const cae = tipo === 'cuarenta', d = b ? clamp(dist(b, P), 30, cae ? 230 : tipo === 'dinamita' ? 130 : 190) : cae ? 190 : tipo === 'dinamita' ? 80 : 125, t = cae ? 0.22 + d / 420 : 0.45 + d / 260, g = 150;
       if (cae) for (let i = 0; i < 5; i++) p3('humo', x + ux * 8, y + uy * 8, z, ux * rnd(10, 50), uy * rnd(10, 50), rnd(0, 9), rnd(0.3, 0.7), rnd(1.4, 2.8), '#c8c4bc');
-      tiros.push({ tipo, x, y, z, vx: ux * d / t, vy: uy * d / t, vz: g * t / 2 - 8 / t, g, vida: tipo === 'granada' ? t + 0.75 : tipo === 'dinamita' ? 2.6 : 4, giro: 0 });
+      tiros.push({ tipo, x, y, z, vx: (lx + ux * (d - 6) - x) / t, vy: (ly + uy * (d - 6) - y) / t, vz: g * t / 2 - (z - (P.z || 0)) / t, g, vida: tipo === 'granada' ? t + 0.75 : tipo === 'dinamita' ? 2.6 : 4, giro: 0 });
     }
   }
   const techo = (x, y) => D() ? D().techo(x, y) : C.solidPx(x, y) ? 20 : 0;
@@ -113,12 +114,14 @@
     } else if (m.vida - dt <= 0) { m.vida = 0; boom(m.x, m.y, m.z + 1, { r: 44, dano: 80, mio: true }); }
   }
   // ---------------------------------------------------------------- fogonazo y vaina de las armas de bala
-  const caño = w => { const P = C.player, [l, h] = window.ARSENAL.boca(w.id), u = Math.cos(P.a), v = Math.sin(P.a), d = 4 + l; return [P.x + u * d - v * 3.05, P.y + v * d + u * 3.05, (P.z || 0) + 7.4 + h + (w.id === 'minigun' ? -1.6 : 0), u, v]; };
+  // un punto adelante de la mano que tira, igual que en el modelo: d hacia adelante, 3,05 al costado, h de alto (con y hacia abajo, el costado es +sen, -cos)
+  const punta = (p, d, h) => { const u = Math.cos(p.a), v = Math.sin(p.a), e = p._alto || 1; return [p.x + (u * d + v * 3.05) * e, p.y + (v * d - u * 3.05) * e, (p.z || 0) + h * e, u, v]; };
+  const caño = w => { const [l, h] = window.ARSENAL.boca(w.id); return punta(C.player, 4 + l, 7.4 + h + (w.id === 'minigun' ? -1.6 : 0)); };
   function fogonazo(w, a) {
     if (w.retro) X.temblor(w.retro); if (!scene) return; const [x, y, z, u, v] = caño(w), b = w.boca || 1, n = MOVIL ? 2 : 4;
-    for (let i = 0; i < n; i++) { const q = rnd(20, 90) * b, d = rnd(-0.35, 0.35); p3('fuego', x, y, z, Math.cos(a + d) * q, Math.sin(a + d) * q, rnd(-8, 12), rnd(0.05, 0.11), rnd(1, 2) * b); }
+    for (let i = 0; i < n; i++) { const q = rnd(20, 90) * b, d = rnd(-0.35, 0.35); p3('fuego', x, y, z, Math.cos(a + d) * q + (C.player.vx || 0), Math.sin(a + d) * q + (C.player.vy || 0), rnd(-8, 12), rnd(0.05, 0.11), rnd(1, 2) * b); }
     if (b > 1.1 && Math.random() < 0.6) p3('humo', x + u * 3, y + v * 3, z, u * 18, v * 18, rnd(3, 9), rnd(0.3, 0.6), rnd(1, 1.8) * b, '#b8b4ac');
-    if (!w.sinVaina && (!MOVIL || Math.random() < 0.4)) p3('cascote', C.player.x + u * 5 - v * 3.4, C.player.y + v * 5 + u * 3.4, z, -v * rnd(18, 38) - u * 8, u * rnd(18, 38) - v * 8, rnd(25, 45), rnd(0.8, 1.6), w.pellets > 1 ? 0.75 : 0.5, w.pellets > 1 ? '#c8402e' : '#d8b24a');
+    if (!w.sinVaina && (!MOVIL || Math.random() < 0.4)) p3('cascote', C.player.x + u * 5 + v * 3.4, C.player.y + v * 5 - u * 3.4, z, v * rnd(18, 38) - u * 8, -u * rnd(18, 38) - v * 8, rnd(25, 45), rnd(0.8, 1.6), w.pellets > 1 ? 0.75 : 0.5, w.pellets > 1 ? '#c8402e' : '#d8b24a');
     const l = luces.find(l => l.boca); if (l) { l.x = x; l.y = y; l.z = z; l.t = l.max; l.b = b; } else luces.push({ x, y, z, t: 0.05, max: 0.05, r: 90, boca: true, b });
   }
   // la minigun: los caños toman velocidad mientras se aprieta y la van perdiendo al soltar
@@ -202,10 +205,20 @@
     }
     for (const [m, n] of [[opaca, a], [brilla, b], [cubos, c]]) { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
     // la estela de cada bala
-    let nt = 0; for (const b of X.balas) { if (nt >= 160) break; const v = Math.hypot(b.vx, b.vy) || 1, g = b.traza || 1, l = 5 + v * 0.012 * g, z = ((b.owner === 'player' ? C.player.z : b.owner && b.owner.z) || 0) + 7.8; vA.set(b.vx / v, -b.vy / v, 0); qT.setFromUnitVectors(vB.set(1, 0, 0), vA); mT.compose(vA.set(b.x - b.vx / v * l / 2, -(b.y - b.vy / v * l / 2), z), qT, vB.set(l, 0.35 * Math.sqrt(g), 0.35 * Math.sqrt(g))); trazas.setMatrixAt(nt, mT); trazas.setColorAt(nt++, color(b.owner === 'player' ? '#fff0a8' : '#ffb090')); }
+    let nt = 0; for (const b of X.balas) {
+      if (nt >= 160) break; const v = Math.hypot(b.vx, b.vy) || 1, g = b.traza || 1, ux = b.vx / v, uy = b.vy / v, l = 5 + v * 0.012 * g, M = b.caño;
+      let x1 = b.x, y1 = b.y, z1 = ((b.owner === 'player' ? C.player.z : b.owner && b.owner.z) || 0) + 7.8, x0 = x1 - ux * l, y0 = y1 - uy * l;
+      if (M) { // sale de la punta del caño y a los 90 px ya va por donde corre la bala; nunca se dibuja por detrás de la punta
+        if (!b.sale) { const d = (b.x - M[0]) * ux + (b.y - M[1]) * uy; b.sale = [b.x - ux * d, b.y - uy * d]; } // el punto de su recorrido que queda a la altura del caño
+        const S = b.sale, d = (b.x - S[0]) * ux + (b.y - S[1]) * uy; if (d <= 0.5) continue;
+        const en = q => { const k = Math.max(0, 1 - q / 90); return [S[0] + ux * q + (M[0] - S[0]) * k, S[1] + uy * q + (M[1] - S[1]) * k]; }; [x1, y1] = en(d); [x0, y0] = en(Math.max(0, d - l)); z1 = M[2];
+      }
+      vA.set(x1 - x0, y0 - y1, 0); const L = vA.length(); qT.setFromUnitVectors(vB.set(1, 0, 0), vA.multiplyScalar(1 / L)); mT.compose(vA.set((x0 + x1) / 2, -(y0 + y1) / 2, z1), qT, vB.set(L, 0.35 * Math.sqrt(g), 0.35 * Math.sqrt(g))); trazas.setMatrixAt(nt, mT); trazas.setColorAt(nt++, color(b.owner === 'player' ? '#fff0a8' : '#ffb090'));
+    }
     trazas.count = nt; trazas.visible = nt > 0; if (nt) { trazas.instanceMatrix.needsUpdate = true; trazas.instanceColor.needsUpdate = true; }
     for (const l of luces) { const k = l.t / l.max;
-      if (l.boca) { XF.addLight(l.x, l.y, 0, l.r, 1.5 * k, 1 * k, 0.45 * k, 0, 1, 0, 1, 62); XF.halo(l.x, l.y, l.z, 7 * l.b, color('#ffd890'), 0.8 * k); continue; }
+      if (l.boca) { const w = C.WEAPONS[C.player.weapon]; if (!w.tira) [l.x, l.y, l.z] = caño(w); // va con el arma aunque camine
+        XF.addLight(l.x, l.y, 0, l.r, 1.5 * k, 1 * k, 0.45 * k, 0, 1, 0, 1, 62); XF.halo(l.x, l.y, l.z, 7 * l.b, color('#ffd890'), 0.8 * k); continue; }
       if (l.llama) { XF.addLight(l.x, l.y, 0, l.r, 2.4 * k, 1.2 * k, 0.4 * k, 0, 1, 0, 1, 62); continue; }
       XF.addLight(l.x, l.y, 0, l.r, 3.4 * k, 2.1 * k, 0.9 * k, 0, 1, 0, 1, Math.max(62, l.z)) /* más de 60: ver lightMat, así no se corta en línea recta */; const h = l.r * 0.27; XF.halo(l.x, l.y, Math.max(l.z, h * 0.8), h, color('#ffc070'), k); /* que el piso no corte el halo */ }
     for (const f of fuegos) { const k = Math.min(1, f.t / 2) * (0.85 + Math.random() * 0.25); XF.addLight(f.x, f.y, f.z, f.chico ? 60 : 110, 2.2 * k, 1.1 * k, 0.35 * k, 0, 1, 0, 1, 12); }
@@ -276,6 +289,6 @@
       if (m) { o.caja = m; X.pickups.push({ x: m[0], y: m[1], type: tipo, respawn: 0 }); }
     }
   }
-  window.ARMAS = { build3d, frame, mano, tirar, blanco, fogonazo, arrancar, boom, estallido, polvo, gota, papel, trozo, prender, tiros, get particulas() { return PS.length; } };
+  window.ARMAS = { caño, punta, build3d, frame, mano, tirar, blanco, fogonazo, arrancar, boom, estallido, polvo, gota, papel, trozo, prender, tiros, get particulas() { return PS.length; } };
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot, { once: true });
 })();
