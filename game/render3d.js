@@ -34,7 +34,7 @@ window.createRender3D = function (G) {
   sun.castShadow = true;
   let SHADOW_RES = 3072;
   sun.shadow.mapSize.set(SHADOW_RES, SHADOW_RES);
-  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5;
+  sun.shadow.normalBias = 0; // el bias lo pone aimSun. Por normal no: muchos techos la tienen hacia abajo y quedarían en sombra
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 6000;
   scene.add(sun); scene.add(sun.target);
   const FIJOS = [], fijo = m => { scene.add(m); FIJOS.push(m); return m; }; let fijosVer = true; // lo que siempre está puesto (monumentos, plazas); arriba de las nubes se esconde
@@ -60,6 +60,9 @@ window.createRender3D = function (G) {
     const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, sx = Math.round(mx / tx) * tx, sy = Math.round(my / ty) * ty;
     sc.left = sx - hw; sc.right = sx + hw; sc.bottom = sy - hh; sc.top = sy + hh;
     sc.updateProjectionMatrix();
+    // cuánto se separa la sombra para que las superficies no se rayen solas: lo justo para el tamaño del texel. Con un valor fijo
+    // grande (eran 3,6 px) las ruedas y los pies no tiraban sombra y todo parecía flotar
+    sun.shadow.bias = -Math.min(3.6, Math.max(0.6, 2 * Math.max(tx, ty))) / (sc.far - sc.near);
   }
 
   // ------------------------------------------------------------ post-proceso propio (sin EffectComposer)
