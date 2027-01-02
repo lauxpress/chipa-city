@@ -16,7 +16,7 @@
   'use strict';
   const T = window.THREE, TAU = Math.PI * 2;
   const pick = a => a[Math.floor(Math.random() * a.length)], prob = p => Math.random() < p;
-  const G = window.GENTE = {};
+  const G = window.GENTE = { talla: 1 };
   const cols = new Map();
   const col = (hex, k = 1) => { const id = hex + k; let c = cols.get(id); if (!c) { c = new T.Color(hex).multiplyScalar(k); cols.set(id, c); } return c; };
 
@@ -194,7 +194,7 @@
     const f = p.anim * Math.PI / 2, corre = !p.dead && (Math.hypot(p.vx || 0, p.vy || 0) > 70 || p.state === 'flee' || (o.paso || 1) > 1.6), mueve = anda && !(p.dead && !p.camina), am = mueve ? (corre ? 1.05 : 0.62) : 0, sw = Math.sin(f) * am, k = caido ? 0.8 : 1;
     const nino = 2.2 + ((p.x * 7 + p.y * 13) % 5 + 5) % 5 * 0.2, bob = mueve ? Math.abs(Math.cos(f)) * (corre ? 0.7 : 0.3) : caido ? 0 : Math.sin(reloj * nino) * 0.06;
     qa.setFromAxisAngle(EZ, -p.a); if (caido) qa.multiply(qb.setFromAxisAngle(EY, -Math.PI / 2)); else if (corre && mueve) qa.multiply(qb.setFromAxisAngle(EY, 0.14));
-    if (p.inclina && !caido) qa.multiply(qb.setFromAxisAngle(EY, p.inclina)); const alto = p._alto = m.alto * (p.escala || 1);
+    if (p.inclina && !caido) qa.multiply(qb.setFromAxisAngle(EY, p.inclina)); const alto = p._alto = m.alto * (p.escala || 1) * G.talla; // talla: en primera persona la gente va a escala de las puertas
     E.compose(va.set(p.x, -p.y, (p.z || 0) + (p.salto || 0) + (caido ? 1.6 : bob)), qa, vs.set(alto, alto, alto)); H[0].copy(E);
     const P = m.pose, dobla = v => mueve ? Math.max(0, v) * (corre ? 1.5 : 0.8) : 0, c = Math.cos(f), estira = caido ? 0.35 : 0;
     hueso(PIE1, E, 0, 1.12, 3.95, sw, estira * 0.5); hueso(PIE2, E, 0, -1.12, 3.95, -sw, -estira * 0.5);

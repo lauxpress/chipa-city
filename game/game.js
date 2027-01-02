@@ -2448,8 +2448,8 @@ function carHitsPeople(c) {
 }
 
 // ============================================================ ARMAS Y PARTÍCULAS
-function sparks(x, y, n) {
-  for (let i = 0; i < n; i++) { const a = rand(Math.PI * 2), s = rand(30, 120); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.1, 0.3), max: 0.3, kind: 'spark', size: 1 }); }
+function sparks(x, y, n, z) { // z: a qué altura (solo se usa en primera persona)
+  for (let i = 0; i < n; i++) { const a = rand(Math.PI * 2), s = rand(30, 120); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.1, 0.3), max: 0.3, kind: 'spark', size: 1, z }); }
 }
 function fire() {
   const w = WEAPONS[player.weapon];
@@ -2460,13 +2460,16 @@ function fire() {
   const fx = Math.cos(player.a), fy = Math.sin(player.a);
   const ox = player.x + fx * 6, oy = player.y + fy * 6, caño = window.ARMAS ? window.ARMAS.caño(w) : null; // la bala corre por el medio, que es adonde se apunta; lo que se ve sale del caño
   if (w.tira) {
-    window.ARMAS.tirar(w.tira, ox, oy, player.a, aimTarget(player.a)); sfx.burst(...w.snd);
+    window.ARMAS.tirar(w.tira, ox, oy, player.a, cam.fp ? null : aimTarget(player.a)); sfx.burst(...w.snd);
     if (w.tira !== 'granada' && w.tira !== 'dinamita') alertPeds(player.x, player.y, 200);
     if (player.ammo[w.id] <= 0) cycleWeapon(1);
     return;
   }
   for (let i = 0; i < w.pellets; i++) {
-    const a = player.a + rand(-w.spread, w.spread);
+    const a = player.a + rand(-w.spread, w.spread), F = cam.fp, v = w.vel || 560;
+    if (F) { // en primera persona la bala sale de los ojos y va adonde está la mira, también para arriba o para abajo
+      const p = F.pitch + rand(-w.spread, w.spread) * 0.6, h = Math.cos(p); bullets.push({ x: player.x, y: player.y, z: F.ojo + (player.z || 0), vx: Math.cos(a) * v * h, vy: Math.sin(a) * v * h, vz: Math.sin(p) * v, life: w.vida || 0.55, dmg: w.dmg, owner: 'player', pasa: w.pasa || 0, traza: w.traza || 1, caño }); continue;
+    }
     bullets.push({ x: ox, y: oy, vx: Math.cos(a) * (w.vel || 560), vy: Math.sin(a) * (w.vel || 560), life: w.vida || 0.55, dmg: w.dmg, owner: 'player', pasa: w.pasa || 0, traza: w.traza || 1, caño });
   }
   if (!R3) parts.push({ x: ox + fx * 3, y: oy + fy * 3, vx: 0, vy: 0, life: 0.05, max: 0.05, kind: 'flash', size: 3 }); // en 3D lo pone fogonazo()
@@ -2507,20 +2510,22 @@ function updateBullets(dt) {
     const steps = Math.ceil(Math.hypot(b.vx, b.vy) * dt / 4);
     for (let i = 0; i < steps && b.life > 0; i++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
-      if (solidPx(b.x, b.y) && !enAlto(b.owner === 'player' ? player : b.owner)) { sparks(b.x - b.vx * 0.005, b.y - b.vy * 0.005, 3); b.life = 0; if (b.owner === 'player' && window.DESTRUCCION) window.DESTRUCCION.bala(b.x, b.y, b.dmg); break; }
-      for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < (p.radio || 5) ** 2) { if (!POL.frena(p, b)) { killPed(p, b.owner === 'player'); if (b.pasa-- > 0) continue; } b.life = 0; break; }
-      if (b.life > 0 && POL.balaHeli(b)) b.life = 0;
+      const H = b.vz !== undefined, alto = enAlto(b.owner === 'player' ? player : b.owner);
+      if (H && (b.z += b.vz * dt / steps) < (alto ? Math.min(0, player.z) : 0)) { sparks(b.x, b.y, 3, 1); b.life = 0; break; } // pegó en el piso
+      if (solidPx(b.x, b.y) && !alto && !(H && b.z > ((window.DESTRUCCION && window.DESTRUCCION.techo(b.x, b.y)) || 24))) { sparks(b.x - b.vx * 0.005, b.y - b.vy * 0.005, 3, b.z); b.life = 0; if (b.owner === 'player' && window.DESTRUCCION) window.DESTRUCCION.bala(b.x, b.y, b.dmg); break; }
+      for (const p of peds) if (!p.dead && p !== b.owner && dist2(p.x, p.y, b.x, b.y) < (p.radio || 5) ** 2 && (!H || b.z > (p.z || 0) - 1 && b.z < (p.z || 0) + 10.5 * (p.escala || 1))) { if (!POL.frena(p, b)) { killPed(p, b.owner === 'player'); if (b.pasa-- > 0) continue; } b.life = 0; break; }
+      if (b.life > 0 && (!H || POL.heli && Math.abs(POL.heli.z + 6 - b.z) < 13) && POL.balaHeli(b)) b.life = 0;
       if (b.life <= 0) break;
       if (b.owner !== 'player' && !player.car && !player.bus && !player.dead && dist2(player.x, player.y, b.x, b.y) < 25) {
         b.life = 0; herir(b.dmg);
         break;
       }
       for (const c of cars) {
-        if (dist2(c.x, c.y, b.x, b.y) > 196) continue;
+        if (dist2(c.x, c.y, b.x, b.y) > (H ? (c.l / 2 + 2) ** 2 : 196) || H && (c === player.car || b.z < (c.z || 0) || b.z > (c.z || 0) + (c.l > 28 ? 14 : 9))) continue;
         const fx = Math.cos(c.a), fy = Math.sin(c.a), dx = b.x - c.x, dy = b.y - c.y;
         if (Math.abs(dx * fx + dy * fy) < c.l / 2 && Math.abs(-dx * fy + dy * fx) < c.w / 2) {
           if (b.owner === 'player') c.culpa = simT;
-          damageCar(c, b.dmg); sparks(b.x, b.y, 4); b.life = 0;
+          damageCar(c, b.dmg); sparks(b.x, b.y, 4, b.z); b.life = 0;
           if (c.cop && b.owner === 'player') crime(0.4, 'tiroteo');
           sfxAt(b.x, b.y, v => sfx.blip(900, 0.04, 0.06 * v)); break;
         }
@@ -2764,13 +2769,14 @@ function updatePlayer(dt) {
   if (hit('KeyE')) cycleWeapon(1);
   for (let g = 0; g < window.ARSENAL.GRUPOS.length; g++) if (hit('Digit' + (g + 1))) window.ARSENAL.elegir(g);
   player.cool -= dt;
-  if (down('Space', 'KeyJ', 'KeyZ')) fire();
+  const F = cam.fp; if (F) player.a = Math.atan2(F.fy, F.fx); // primera persona: se mira adonde apunta el mouse
+  if (down('Space', 'KeyJ', 'KeyZ') || F && F.tira) fire();
   let mxv = S ? S.x : (R ? 1 : 0) - (L ? 1 : 0), myv = S ? S.y : (D ? 1 : 0) - (U ? 1 : 0); const ml = Math.hypot(mxv, myv);
-  const run = down('ShiftLeft', 'ShiftRight') || S && ml > 0.92, aiming = down('Space', 'KeyJ', 'KeyZ');
+  const run = down('ShiftLeft', 'ShiftRight') || S && ml > 0.92, aiming = down('Space', 'KeyJ', 'KeyZ') || F && (F.tira || F.apunta);
   if (ml > 0) [mxv, myv] = alMundo(mxv / ml, myv / ml); // se camina hacia donde se ve en la pantalla
   const spd = ml > 0 ? (run && !aiming ? 86 : 52) * (WEAPONS[player.weapon].peso || 1) * (S ? Math.min(1, ml) : 1) : 0;
-  const tgt = aiming ? aimTarget(ml > 0 ? Math.atan2(myv, mxv) : player.a) : null;
-  const wantA = tgt ? Math.atan2(tgt.y - player.y, tgt.x - player.x) : ml > 0 ? Math.atan2(myv, mxv) : player.a;
+  const tgt = aiming && !F ? aimTarget(ml > 0 ? Math.atan2(myv, mxv) : player.a) : null;
+  const wantA = tgt ? Math.atan2(tgt.y - player.y, tgt.x - player.x) : ml > 0 && !F ? Math.atan2(myv, mxv) : player.a;
   player.a += clamp(angDiff(wantA, player.a), -14 * dt, 14 * dt);
   const fx = mxv, fy = myv;
   const r = 3, free = (x, y) => enAlto(player) || !solidPx(x - r, y - r) && !solidPx(x + r, y - r) && !solidPx(x - r, y + r) && !solidPx(x + r, y + r);
@@ -3254,7 +3260,7 @@ window.__game = { player, cars, peds, cam, tileAt, MD, crime, wantedLevel, build
     // para armas.js y destruccion.js
     motor: { toPhys, herir, sfxAt, scorch, parts, balas: bullets, pickups, PICK_TYPES, solidDisco, solidClear, polesNear, visible, sameLevel,
       voltear(p, a) { if (p.down) return; p.down = true; p.fall = 0; p.fa = a; p.t = 45; DOWN.push(p); },
-      temblor(v) { shake = Math.max(shake, v); }, get vacio() { return VACIO; }, set vacio(v) { VACIO = !!v; }, get simT() { return simT; }, get sacudon() { return shake; } },
+      temblor(v) { shake = Math.max(shake, v); }, get vacio() { return VACIO; }, set vacio(v) { VACIO = !!v; }, get simT() { return simT; }, get sacudon() { return shake; }, get resto() { return Math.min(1, acc / STEP); } }, // resto: cuánto falta para el próximo paso (para dibujar sin saltos)
     enAlto, ponerBus, makeCar, makePed, killPed, explode, damageCar, crime, wantedLevel, clearPolice, showMsg, sfx, respawn,
     carSprite, busSprite, pedSprites, randomOutfit,
     nearestDriveEdge, nearestNode, findPath, streetName, lanePoint, laneInfo,

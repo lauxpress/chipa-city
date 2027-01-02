@@ -15,6 +15,7 @@ window.createRender3D = function (G) {
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene();
   const FOV = 32, TAN = Math.tan(FOV / 2 * Math.PI / 180);
+  const U_TANY = { value: TAN }, U_FP = { value: 0 }; // U_FP: 1 en primera persona (primera.js)
   const camera = new T.PerspectiveCamera(FOV, 1, 4, 9000);
   camera.up.set(0, 1, 0);
   const GL2 = renderer.capabilities.isWebGL2; if (!GL2) CAL.activa = false;
@@ -121,9 +122,9 @@ window.createRender3D = function (G) {
     }`;
   const shadowUniforms = () => ({ uShadowMap: { value: null }, uShadowMatrix: { value: sun.shadow.matrix }, uHasShadow: { value: 0 }, uSunDir: { value: SUNDIR }, uTime: { value: 0 } });
   const CAM_R = new T.Vector3(1, 0, 0), CAM_U = new T.Vector3(0, 1, 0), CAM_F = new T.Vector3(0, 0, -1);
-  const camUniforms = () => ({ tDepth: { value: null }, uNear: { value: 4 }, uFar: { value: 9000 }, uTanY: { value: TAN }, uAspect: { value: 1 }, uCamPos: { value: new T.Vector3() }, uCamR: { value: CAM_R }, uCamU: { value: CAM_U }, uCamF: { value: CAM_F } });
+  const camUniforms = () => ({ tDepth: { value: null }, uNear: { value: 4 }, uFar: { value: 9000 }, uTanY: U_TANY, uFp: U_FP, uAspect: { value: 1 }, uCamPos: { value: new T.Vector3() }, uCamR: { value: CAM_R }, uCamU: { value: CAM_U }, uCamF: { value: CAM_F } });
   const GLSL_WPOS = `
-    uniform sampler2D tDepth; uniform float uNear, uFar, uTanY, uAspect; uniform vec3 uCamPos, uCamR, uCamU, uCamF;
+    uniform sampler2D tDepth; uniform float uNear, uFar, uTanY, uAspect, uFp; uniform vec3 uCamPos, uCamR, uCamU, uCamF;
     vec3 worldAt(vec2 uv, out float vz) {
       float d = texture2D(tDepth, uv).x;
       vz = -perspectiveDepthToViewZ(d, uNear, uFar);
@@ -176,6 +177,18 @@ window.createRender3D = function (G) {
     varying vec2 vUv; ${GLSL_COMMON} ${GLSL_WPOS} ${CAL.AO_LEER} ${C3.FINAL} uniform float uFilo;
     uniform sampler2D tScene, tVol, tB1, tB2, tLight; uniform float uLit; uniform vec2 uIn; uniform float uPix;
     uniform vec3 uFogCol; uniform float uFogMax, uFogH, uBloom, uClouds, uVig, uExp, uVolOn, uApo;
+    uniform vec3 uCieloA, uCieloB, uSolCol; uniform float uNocheC;
+    // el cielo que se ve en primera persona: horizonte claro, nubes que corren con el viento, sol (o luna) y estrellas
+    vec3 bruma() { return mix(uCieloB * 0.86, uFogCol * 0.9, max(uApo, 0.35)); }
+    vec3 cielo(vec3 r) {
+      float z = max(r.z, 0.0); vec3 c = mix(bruma(), uCieloA * 0.82, smoothstep(0.0, 0.62, z));
+      float s = max(dot(r, uSunDir), 0.0), lim = 1.0 - smoothstep(0.1, 0.45, uCob);
+      if (uNocheC > 0.3) { vec3 g = floor(r * 170.0); float e = hash12(g.xy + g.z * 37.0); vec3 f = fract(r * 170.0) - 0.5; c += step(0.9965, e) * smoothstep(0.45, 0.05, length(f)) * (0.35 + 0.65 * fract(e * 971.0)) * smoothstep(0.05, 0.3, z) * (uNocheC - 0.3) * lim; }
+      c += uSolCol * (pow(s, 24.0) * 0.16 + smoothstep(0.9992, 0.9996, s) * mix(1.6, 5.0, uNocheC)) * lim;
+      if (r.z > 0.015) { vec2 p = r.xy / (r.z + 0.09) * 1.25 - uNubD * 2.0; float n = fbm(p) * 0.75 + fbm(p * 2.7 + 9.0) * 0.25, k = smoothstep(0.5, 0.78, n + uCob * 0.9) * smoothstep(0.015, 0.16, r.z);
+        c = mix(c, mix(uCieloB, vec3(dot(uCieloB, vec3(0.333))), 0.4) * (1.06 - 0.38 * smoothstep(0.6, 1.0, n + uCob * 0.5)), k * 0.85); }
+      return c;
+    }
     void main() {
       vec2 ip = floor(gl_FragCoord.xy / uPix) + 0.5, uv = ip / uIn;
       vec3 col = min(max(texture2D(tScene, uv).rgb, 0.0), 64.0);
@@ -184,8 +197,9 @@ window.createRender3D = function (G) {
         vec3 mn = min(col, min(min(a, b), min(c, d))), mx = max(col, max(max(a, b), max(c, d)));
         col = clamp(col + (col - (a + b + c + d) * 0.25) * uFilo, max(mn * 0.94, 0.0), min(mx * 1.06, 64.0)); }
       float vz; vec3 wp = worldAt(uv, vz);
+      if (uFp > 0.5 && vz > uFar * 0.95) { col = cielo(normalize(wp - uCamPos)) * (1.0 + uRayo * 0.9); } else {
       if (uAO > 0.0) col *= mix(vec3(1.0), mix(vec3(0.30, 0.32, 0.44), vec3(1.0), leerAO(uv, vz)), uAO * (1.0 - smoothstep(0.9, 1.3, max(col.r, col.g)))); // lo que brilla no se oscurece
-      ${C3.PISO}
+      if (uFp < 0.5 || vz > 9.0) { ${C3.PISO} } // el arma y la cabina no se mojan
       if (uLit > 0.0) col += (col * 0.92 + 0.012) * texture2D(tLight, uv).rgb * uLit;
       float h = clamp(wp.z, 0.0, 2000.0);
       // sombras de nubes que pasan (solo donde pega el sol)
@@ -197,7 +211,9 @@ window.createRender3D = function (G) {
       // neblina de altura: el suelo queda un poco velado, las terrazas altas se despegan
       float fog = uFogMax * exp(-h / uFogH);
       col = mix(col, uFogCol * (0.75 + 0.25 * col), fog);
+      if (uFp > 0.5) { float q = vz / 1750.0; col = mix(col, bruma(), (1.0 - exp(-q * q * (1.0 + 2.5 * uCob))) * 0.97); } // de lejos se funde con el horizonte
       ${C3.NIEBLA}
+      }
       col += texture2D(tVol, uv).rgb * uVolOn;
       col += (texture2D(tB1, vUv).rgb * 0.7 + texture2D(tB2, vUv).rgb * 0.9) * uBloom;
       // gradación: hombro suave, cálido en las luces y apenas verde-azulado en las sombras
@@ -216,6 +232,7 @@ window.createRender3D = function (G) {
     uIn: { value: new T.Vector2(1, 1) }, uPix: { value: 1 }, uFogCol: { value: LIGHT.fog }, uFogMax: { value: LIGHT.fogMax }, uFogH: { value: LIGHT.fogH },
     uBloom: { value: POST.bloom }, uClouds: { value: POST.clouds }, uVig: { value: POST.vignette }, uExp: { value: POST.exposure }, uVolOn: { value: 1 }, uApo: { value: 0 },
     tAO: { value: null }, uAO: { value: 0 }, uAOt: { value: new T.Vector2() }, uFilo: { value: 0 },
+    uCieloA: CAL.U.uCieloA, uCieloB: CAL.U.uCieloB, uSolCol: CAL.U.uSolCol, uNocheC: { value: 0 },
     tMoj: { value: null }, uMoj: { value: 0 }, uSuelo: { value: 0 }, uNiebla: { value: 0 }, uVelo: { value: 0 }, uRayo: { value: 0 }, uCob: { value: 0 }, uNubD: { value: NUBE_D }, uJug: { value: new T.Vector2() } });
   // ------------------------------------------------------------ alumbrado: faroles y faros de los autos
   // Pasada aparte sobre la imagen ya dibujada: con la profundidad se sabe dónde está cada punto (piso, pared, auto) y cada
@@ -228,12 +245,16 @@ window.createRender3D = function (G) {
   lightGeo.setAttribute('aA', aLA); lightGeo.setAttribute('aB', aLB); lightGeo.setAttribute('aC', aLC);
   const lightMat = new T.ShaderMaterial({
     // aA: posición y alcance · aB: color e intensidad ya multiplicados, y tipo (0 farol, 1 faro de auto) · aC: dirección, ancho relativo y altura
-    vertexShader: `attribute vec4 aA, aB, aC; varying vec4 vA, vB, vC;
+    vertexShader: `attribute vec4 aA, aB, aC; varying vec4 vA, vB, vC; uniform float uFp;
       void main() { vA = aA; vB = aB; vC = aC; vec2 c = aA.xy + (aB.w > 0.5 ? aC.xy * aA.w * 0.5 : vec2(0.0));
         gl_Position = projectionMatrix * viewMatrix * vec4(c + position.xy * aA.w * (aB.w > 0.5 ? 0.75 : 1.12) + vec2(0.0, 10.0), aA.z + 6.0, 1.0);
         if (aB.w < 0.5 && aC.w > 60.0) { // luz alta (pilonas): el cuadro mira a la cámara y abarca toda la columna; acostado en el piso cortaba la luz con un borde recto
           vec4 p = viewMatrix * vec4(aA.xy, aA.z + aC.w * 0.5, 1.0); float R = length(vec2(aA.w, aC.w * 0.5)) * 1.1, D = max(1.0, -p.z); R *= D / max(D - R, D * 0.35);
-          gl_Position = projectionMatrix * vec4(p.xy + position.xy * R, p.z, 1.0); } }`,
+          gl_Position = projectionMatrix * vec4(p.xy + position.xy * R, p.z, 1.0); }
+        if (uFp > 0.5) { // desde la calle el cuadro acostado no cubre las paredes: va de cara a la cámara, y si la cámara está adentro de la luz ocupa toda la pantalla
+          vec4 p = viewMatrix * vec4(c, aA.z + 6.0, 1.0); float R = aA.w * (aB.w > 0.5 ? 0.62 : 1.0), D = length(p.xyz);
+          if (p.z > R) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); else if (-p.z < R * 1.3) gl_Position = vec4(position.xy, 0.0, 1.0);
+          else { R *= 1.05 * -p.z / (-p.z - R); gl_Position = projectionMatrix * vec4(p.xy + position.xy * R, p.z, 1.0); } } }`,
     fragmentShader: `#include <packing>
       ${GLSL_WPOS} uniform vec2 uRes; uniform float uMojL; varying vec4 vA, vB, vC;
       void main() {
@@ -259,6 +280,7 @@ window.createRender3D = function (G) {
   const lightScene = new T.Scene(); lightScene.add(lightMesh);
   let nLights = 0;
   function addLight(x, y, z, reach, r, g2, b, kind, dx, dy, wide, h) { // x, y del mapa (la y se invierte acá)
+    const F = G.cam.fp; if (F && ((x - F.x) * F.fx + (y - F.y) * F.fy < -reach || Math.hypot(x - F.x, y - F.y) > 1000)) return;
     if (PB && PZ.activo && nightK > 0.05) PB.luces.push([x, y, z + (kind ? 5 : h), reach, r, g2, b]);
     if (nLights >= NL) return; const k = nLights++ * 4;
     lA[k] = x; lA[k + 1] = -y; lA[k + 2] = z; lA[k + 3] = reach; lB[k] = r; lB[k + 1] = g2; lB[k + 2] = b; lB[k + 3] = kind;
@@ -1527,6 +1549,12 @@ window.createRender3D = function (G) {
     }
     return true;
   }
+  // lo que entra en la vista en primera persona, hasta R px: un trapecio que arranca un poco atrás de los ojos
+  const FP_CASAS = 1750, FP_CALLES = 1100, EJES_FP = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3(0, 0, -1), new T.Vector3(-1, 0, 0), new T.Vector3(0, 1, 0))); // de cámara a x adelante, y izquierda, z arriba
+  function abanico(F, R, atras = 130) {
+    const t = Math.min(3, Math.tan(F.fov * Math.PI / 360) * camera.aspect / Math.max(0.2, Math.cos(F.pitch))) * 1.05, w1 = atras + (R + atras) * t, x0 = F.x - F.fx * atras, y0 = F.y - F.fy * atras, x1 = F.x + F.fx * R, y1 = F.y + F.fy * R;
+    return [[x0 + F.fy * atras, y0 - F.fx * atras], [x0 - F.fy * atras, y0 + F.fx * atras], [x1 - F.fy * w1, y1 + F.fx * w1], [x1 + F.fy * w1, y1 - F.fx * w1]];
+  }
   const U_TIME = { value: 0 }, U_PLY = { value: new T.Vector3() }, U_VTO = { value: new T.Vector2(0.8, -0.6) }; // U_VTO: hacia dónde y cuánto dobla el viento las copas
   const clima = C3.crear(T, scene, { tiempo: U_TIME, celular: matchMedia('(pointer: coarse)').matches }); let enLoAlto = false, antesT = 0;
   const altura = window.ALTURA && window.ALTURA.crear(T, scene, G);
@@ -1538,32 +1566,44 @@ window.createRender3D = function (G) {
     view.w = iw / zoom; view.h = ih / zoom; view.scale = G.baseScale * zoom;
     const baseZ = (player.car ? player.car.z : player.z) || 0;
     const giro = cam.giro, tilt = cam.tilt, sg = Math.sin(giro), cg = Math.cos(giro);
-    const camD = view.h / 2 / TAN, camH = camD * Math.cos(tilt) + baseZ;
-    orientar(giro, tilt);
+    const fp = cam.fp, camD = view.h / 2 / TAN, camH = fp ? fp.z : camD * Math.cos(tilt) + baseZ;
+    if (!fp) orientar(giro, tilt); else orientar(fp.giro, Math.PI / 2 + fp.pitch);
+    U_FP.value = fp ? 1 : 0; GENTE.talla = fp ? fp.talla : 1;
     const sh = G.shake() > 0 ? G.shake() * 8 : 0;
     const cx = cam.x + (sh ? (Math.random() * 2 - 1) * sh : 0), cy = cam.y + (sh ? (Math.random() * 2 - 1) * sh : 0);
-    camera.position.set(cx - camD * Math.sin(tilt) * sg, -cy - camD * Math.sin(tilt) * cg, camH); camera.up.set(sg, cg, 0); camera.lookAt(cx, -cy, baseZ);
-    camera.near = baseZ > 620 ? 160 : 8; camera.far = camD * 3 + 400 + baseZ * 2.5; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+    if (fp) { // primera persona: la cámara en los ojos
+      camera.position.set(fp.x, -fp.y, fp.z); if (sh) camera.position.add(_v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(Math.min(0.9, sh * 0.2)));
+      camera.quaternion.copy(qCam); camera.fov = fp.fov; camera.near = 1; camera.far = 7000;
+    } else {
+    camera.fov = FOV; camera.position.set(cx - camD * Math.sin(tilt) * sg, -cy - camD * Math.sin(tilt) * cg, camH); camera.up.set(sg, cg, 0); camera.lookAt(cx, -cy, baseZ);
+    camera.near = baseZ > 620 ? 160 : 8; camera.far = camD * 3 + 400 + baseZ * 2.5; }
+    U_TANY.value = Math.tan(camera.fov * Math.PI / 360); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
     CAM_R.setFromMatrixColumn(camera.matrixWorld, 0); CAM_U.setFromMatrixColumn(camera.matrixWorld, 1); CAM_F.setFromMatrixColumn(camera.matrixWorld, 2).negate();
     // zona visible a nivel del suelo: se proyectan las 4 esquinas de la pantalla sobre el piso (trapecio) y se toma su rectángulo
     let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
-    const piso = esquinas(0);
+    const piso = fp ? abanico(fp, FP_CASAS) : esquinas(0), pisoC = fp ? abanico(fp, FP_CALLES) : piso;
     for (const [px, py] of piso) {
       gx0 = Math.min(gx0, px); gx1 = Math.max(gx1, px); gy0 = Math.min(gy0, py); gy1 = Math.max(gy1, py);
     }
     // lo alto que asoma por abajo de la pantalla (del lado de la cámara)
-    if (sg > 0) gx0 -= 60 * sg; else gx1 -= 60 * sg;
-    if (cg > 0) gy1 += 60 * cg; else gy0 += 60 * cg;
+    if (!fp) { if (sg > 0) gx0 -= 60 * sg; else gx1 -= 60 * sg;
+    if (cg > 0) gy1 += 60 * cg; else gy0 += 60 * cg; }
     const gw = gx1 - gx0, gh = gy1 - gy0, vcx = gx0 + gw / 2, vcy = gy0 + gh / 2;
     view.cx = vcx; view.cy = vcy; view.gw = gw; view.gh = gh;
-    water.follow(vcx, vcy);
+    // para el juego (dónde puede aparecer gente sin que se note) cuenta solo lo cercano: si no, las veredas de adelante quedan vacías
+    if (fp) { const l = abanico(fp, 760), X = l.map(p => p[0]), Y = l.map(p => p[1]), a = Math.min(...X), b = Math.max(...X), c = Math.min(...Y), d = Math.max(...Y); view.cx = (a + b) / 2; view.cy = (c + d) / 2; view.gw = b - a; view.gh = d - c; }
+    water.follow(fp ? fp.x : vcx, fp ? fp.y : vcy);
     const lejos = altura && altura.activo(baseZ); // arriba de las nubes: el piso de altura.js, sin cuadras ni gente
     if (fijosVer === !!lejos) { fijosVer = !lejos; for (const m of FIJOS) m.visible = fijosVer; }
-    if (altura) { if (lejos) altura.piso(gx0, gy0, gw, gh, vcx, vcy); else altura.soltar(); }
+    if (altura) { if (lejos) altura.piso(gx0, gy0, gw, gh, vcx, vcy); else if (fp) { const q = abanico(fp, 3000), x = Math.min(...q.map(p => p[0])), y = Math.min(...q.map(p => p[1])); altura.piso(x, y, Math.max(...q.map(p => p[0])) - x, Math.max(...q.map(p => p[1])) - y, fp.x, fp.y); } else altura.soltar(); }
     for (const c of G.chunks.values()) { if (c.mesh) c.mesh.visible = false; if (c.veg) c.veg.visible = false; }
     const c0x = Math.floor((gx0 - 32) / CPX), c1x = Math.floor((gx0 + gw + 32) / CPX), c0y = Math.floor((gy0 - 32) / CPX), c1y = Math.floor((gy0 + gh + 32) / CPX);
-    for (let y = c0y; y <= c1y; y++) for (let x = c0x; x <= c1x; x++) {
-      if (lejos) break; if (!G.inMap(x, y) || !toca(piso, x * CPX, y * CPX, (x + 1) * CPX, (y + 1) * CPX, 90)) continue;
+    const cuadras = []; for (let y = c0y; y <= c1y; y++) for (let x = c0x; x <= c1x; x++) cuadras.push([x, y]);
+    // en primera persona se ve mucho más lejos: de las cuadras que faltan se arma una por cuadro, de la más cercana a la más lejana (abajo está el piso de altura.js)
+    let arma = 1; if (fp) { const d = q => (q[0] * CPX + CPX / 2 - fp.x) ** 2 + (q[1] * CPX + CPX / 2 - fp.y) ** 2; cuadras.sort((a, b) => d(a) - d(b)); }
+    for (const [x, y] of cuadras) {
+      if (lejos) break; if (!G.inMap(x, y) || !toca(pisoC, x * CPX, y * CPX, (x + 1) * CPX, (y + 1) * CPX, 90)) continue;
+      if (fp && !G.chunks.has(y * 4096 + x) && Math.hypot(x * CPX + CPX / 2 - fp.x, y * CPX + CPX / 2 - fp.y) > CPX * 0.75 && --arma < 0) continue;
       const c = G.getChunk(x, y);
       if (!c.mesh) {
         c.tex = groundTex(c.cv);
@@ -1577,26 +1617,26 @@ window.createRender3D = function (G) {
       c.mesh.visible = true; c.seen = frame;
       if (c.veg) c.veg.visible = true;
     }
-    if (!lejos) G.prefetch(gx0, gy0, gw, gh);
+    if (fp) G.prefetch(fp.x - 300, fp.y - 300, 600, 600); else if (!lejos) G.prefetch(gx0, gy0, gw, gh);
     for (const b of blocks.values()) b.group.visible = false;
-    const m = lejos ? 0 : Math.max(gw, gh) * 0.35;
+    const m = lejos ? 0 : fp ? 150 : Math.max(gw, gh) * 0.35;
     const b0x = Math.floor((gx0 - m) / CPX), b1x = Math.floor((gx0 + gw + m) / CPX), b0y = Math.floor((gy0 - m) / CPX), b1y = Math.floor((gy0 + gh + m) / CPX);
     // primero las manzanas del centro, después las de los bordes
     const order = [];
-    for (let y = b0y; y <= b1y; y++) for (let x = b0x; x <= b1x; x++) if (!lejos && G.inMap(x, y) && toca(piso, x * CPX, y * CPX, (x + 1) * CPX, (y + 1) * CPX, m)) order.push([x, y, (x * CPX + CPX / 2 - vcx) ** 2 + (y * CPX + CPX / 2 - vcy) ** 2]);
+    for (let y = b0y; y <= b1y; y++) for (let x = b0x; x <= b1x; x++) if (!lejos && G.inMap(x, y) && toca(piso, x * CPX, y * CPX, (x + 1) * CPX, (y + 1) * CPX, m)) order.push([x, y, (x * CPX + CPX / 2 - (fp ? fp.x : vcx)) ** 2 + (y * CPX + CPX / 2 - (fp ? fp.y : vcy)) ** 2]);
     order.sort((a, b) => a[2] - b[2]);
     for (const [x, y] of order) getBlock(x, y);
     // autos y peatones
     sprites.reset(); shadows.reset(); casters.reset(); boxK = 0; haloK = 0; nLights = 0; GENTE.cuadro(tNow); FLOTA.reset(); buses.empezar();
-    const vis = (x, y) => !lejos && x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
+    const vis = fp ? (x, y) => { const dx = x - fp.x, dy = y - fp.y; return dx * fp.fx + dy * fp.fy > -90 && dx * dx + dy * dy < 1e6; } : (x, y) => !lejos && x > gx0 - 40 && y > gy0 - 40 && x < gx0 + gw + 40 && y < gy0 + gh + 40;
     const flash = (G.frameNo() >> 3) & 1;
     for (const c of G.cars) {
       if (!vis(c.x, c.y) && !(c.fly && (c === player.car || c.z > 60 && Math.hypot(c.x - cam.x, c.y - cam.y) < view.w || Math.abs(c.x - vcx) < gw / 2 + 200 && Math.abs(c.y - vcy) < gh / 2 + 200))) continue; // en el aire no vale lo que se ve del piso
       const siren = c.cop && !c.wreck && (c.mode === 'cop' || c === player.car);
-      drawCar(c, siren && flash, c === player.car);
+      if (!fp || c !== player.car) drawCar(c, siren && flash, c === player.car);
       if (nightK > 0.05 && !c.wreck && !(c.burn > 0) && (c.mode === 'ai' || c.mode === 'cop' || c === player.car) && !(c.z > 60 && c.fly)) {
         const f = c.l / 2, ca = Math.cos(c.a), sa = Math.sin(c.a), mine = c === player.car;
-        addLight(c.x + ca * f, c.y + sa * f, c.z || 0, mine ? 150 : 96, mine ? 1.9 : 1.25, mine ? 1.75 : 1.12, mine ? 1.35 : 0.85, 1, ca, sa, 1, 12);
+        addLight(c.x + ca * f, c.y + sa * f, c.z || 0, mine ? fp ? 260 : 150 : 96, mine ? 1.9 : 1.25, mine ? 1.75 : 1.12, mine ? 1.35 : 0.85, 1, ca, sa, 1, 12);
         const ff = VEH.FICHAS[c.type] || {}, w = ff.moto || ff.agua ? 0 : c.w * 0.31;
         for (const sg of w ? [1, -1] : [1]) { halo(c.x + ca * (f + 0.6) - sa * w * sg, c.y + sa * (f + 0.6) + ca * w * sg, (c.z || 0) + 3.4, 4, C_HEAD, 0.5 * nightK); halo(c.x - ca * (f + 0.6) - sa * w * sg, c.y - sa * (f + 0.6) + ca * w * sg, (c.z || 0) + 3.4, 3.4, C_RED, (c.brake ? 0.75 : 0.3) * nightK); }
       }
@@ -1610,13 +1650,15 @@ window.createRender3D = function (G) {
       const o2 = sprites.get(sprMat(img)); o2.position.set(p.x, -p.y, (p.z || 0) + img.height * 0.5 * 0.86 + 0.4);
       o2.quaternion.copy(qParado); o2.scale.set(img.width, img.height, 1);
     }
-    if (!player.car && !player.bus && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para);
+    if (fp) window.PRIMERA.dibujar({ marco(x, y, z, a, cab, ban) { qE.setFromAxisAngle(AX_Z, -a); if (cab) qE.multiply(qB.setFromAxisAngle(AX_Y, -cab)); if (ban) qE.multiply(qB.setFromAxisAngle(AX_X, ban)); mE.compose(vP.set(x, -y, z), qE, ONE); eDark = 1; return mE; }, camara(s) { qE.copy(qCam).multiply(EJES_FP); mE.compose(camera.position, qE, vS.set(s, s, s)); eDark = 1; return mE; }, mE, part, barra, colOf, halo, scene, modelo, get K() { return nightK; } });
+    else if (!player.car && !player.bus && !player.baile) drawPed(player, player.spr.o || PLY_O, !player.dead && !player.para);
     if (player.para) drawParacaidas(player);
     for (const m of ESTAND) if (m) m.visible = false;
     if (window.CORSOS && window.CORSOS.dibujar && window.ZONAS && window.ZONAS.corso) window.CORSOS.dibujar(COMP(vis, vcx, vcy, Math.max(gw, gh) / 2));
     // columnas: las que se ven, y un margen para que su luz entre en cuadro
-    if (!lejos) G.polesNear(vcx, vcy, Math.hypot(gw, gh) / 2 + 130, p => { if (p.x > gx0 - 130 && p.x < gx0 + gw + 130 && p.y > gy0 - 130 && p.y < gy0 + gh + 130) drawPole(p); });
-    const XF = { halo, addLight, K: sinLuz() ? 0 : nightK, warm: C_SODIO, led: C_LED, red: SEMA[2], neon: colOf('#ff3a78'), vis: (x, y) => !lejos && x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 };
+    if (fp) G.polesNear(fp.x, fp.y, 950, p => { if (vis(p.x, p.y)) drawPole(p); });
+    else if (!lejos) G.polesNear(vcx, vcy, Math.hypot(gw, gh) / 2 + 130, p => { if (p.x > gx0 - 130 && p.x < gx0 + gw + 130 && p.y > gy0 - 130 && p.y < gy0 + gh + 130) drawPole(p); });
+    const XF = { halo, addLight, K: sinLuz() ? 0 : nightK, warm: C_SODIO, led: C_LED, red: SEMA[2], neon: colOf('#ff3a78'), vis: fp ? vis : (x, y) => !lejos && x > gx0 - 130 && x < gx0 + gw + 130 && y > gy0 - 130 && y < gy0 + gh + 130 };
     if (window.LUGARES3D) window.LUGARES3D.frame(XF);
     if (window.PUENTE3D) window.PUENTE3D.frame(XF);
     if (window.ZONAS) window.ZONAS.frame(XF);
@@ -1630,27 +1672,29 @@ window.createRender3D = function (G) {
     GENTE.fin();
     boxMesh.count = boxK; boxMesh.instanceMatrix.needsUpdate = true; boxMesh.instanceColor.needsUpdate = true;
     sprites.finish(); shadows.finish(); casters.finish();
-    // efectos (balas, partículas, pickups) en una capa 2D a la altura del jugador
+    // efectos (balas, partículas, pickups) en una capa 2D a la altura del jugador; en primera persona los dibuja primera.js, en volumen
+    fxMesh.visible = !fp;
     const bw = Math.min(G.fxCanvas.width, Math.ceil(gw) + 1), bh = Math.min(G.fxCanvas.height, Math.ceil(gh) + 1);
     // si no entra todo lo que se ve, que el jugador quede adentro y sobre más hacia el fondo que hacia la cámara
     const ox = Math.round(bw >= gw ? gx0 : cx - bw * (0.5 - 0.12 * sg));
     const oy = Math.round(bh >= gh ? gy0 : cy - bh * (0.5 + 0.12 * cg));
-    G.drawFX(ox, oy, bw, bh, true);
-    fxTex.needsUpdate = true;
+    if (!fp) { G.drawFX(ox, oy, bw, bh, true); fxTex.needsUpdate = true; }
     fxTex.repeat.set(bw / G.fxCanvas.width, bh / G.fxCanvas.height);
     fxTex.offset.set(0, 1 - bh / G.fxCanvas.height);
     fxMesh.position.set(ox + bw / 2, -(oy + bh / 2), baseZ + 6.5); fxMesh.scale.set(bw, bh, 1);
-    updateWorld(vcx, vcy, gw, gh, camH);
-    enLoAlto = lejos || apoK; clima.cuadro(CL, camera, vcx, vcy, gw, gh, camH, baseZ, enLoAlto, nightK, POST.ao ? 1 : POST.mp > 1 ? 0.65 : 0.4);
+    updateWorld(fp ? fp.x : vcx, fp ? fp.y : vcy, gw, gh, camH); if (fp) U_PLY.value.z = 1e6; // nada se cala: el jugador es la cámara
+    enLoAlto = lejos || apoK; clima.cuadro(CL, camera, fp ? fp.x + fp.fx * 230 : vcx, fp ? fp.y + fp.fy * 230 : vcy, fp ? 620 : gw, fp ? 620 : gh, camH, baseZ, enLoAlto, nightK, POST.ao ? 1 : POST.mp > 1 ? 0.65 : 0.4);
     // sombras: la cámara del sol cubre lo visible (con margen por los edificios altos)
     const alto = Math.min(Math.max(160, baseZ + 50), camH * 0.8), vol = [];
-    for (const [q, z] of [[piso, 0], [esquinas(alto), alto]]) for (const [x, y] of q) for (const d of [-40, 40]) vol.push([x + d, -y, z], [x, -y + d, z]);
+    if (fp) for (const p of abanico(fp, 620, 70)) for (const z of [0, baseZ + 60]) vol.push([p[0], -p[1], z]);
+    else for (const [q, z] of [[piso, 0], [esquinas(alto), alto]]) for (const [x, y] of q) for (const d of [-40, 40]) vol.push([x + d, -y, z], [x, -y + d, z]);
     aimSun(vcx, -vcy, vol);
     if (altura) altura.nubes(baseZ, finalMat.uniforms, vcx, vcy, Math.max(gw, gh) * 1.3, tNow, 1 - nightK * 0.72);
     if (!POST.enabled) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
     if (PB && PZ.activo) PB.cuadro(cx, cy, nightK);
-    renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
-    post(camH);
+    if (fp) renderer.setClearColor(_c.copy(CAL.U.uCieloB.value).multiplyScalar(0.8), 1);
+    renderer.setRenderTarget(rtScene); renderer.render(scene, camera); renderer.setClearColor(0x2a5aa8, 1);
+    finalMat.uniforms.uNocheC.value = nightK; post(camH);
   }
   function post(camH) {
     const sm = sun.shadow.map ? sun.shadow.map.texture : null;
@@ -1704,7 +1748,7 @@ window.createRender3D = function (G) {
   function groundTex(cv) {
     const t = new T.CanvasTexture(cv);
     t.magFilter = T.LinearFilter;
-    if (GL2) { t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); }
+    if (GL2) { t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(G.cam.fp ? 16 : 4, renderer.capabilities.getMaxAnisotropy()); }
     else { t.minFilter = T.LinearFilter; t.generateMipmaps = false; }
     return t;
   }

@@ -147,7 +147,7 @@
       const on = e[n] > (antes[n] ? APRETADO - 0.12 : APRETADO); if (on === !!antes[n]) continue; antes[n] = on;
       if (!on) { poner(n, null); if (n === 'SEL' && selT && enCiudad()) { if (now - selT < 700) toque('KeyM'); selT = 0; } continue; }
       if (n === 'SEL' && enCiudad()) { selT = now; continue; }
-      if (n === 'R3' && C.camara && enCiudad()) { C.camara.volver(); continue; }
+      if (n === 'R3' && C.camara && enCiudad()) { toque('KeyV'); continue; }
       if (mesa.length && enMesa(n, mesa)) continue;
       if (t[n] && t[n][0]) poner(n, t[n][0]);
     }
@@ -163,7 +163,7 @@
       const x = e.RIGHT - e.LEFT || e.LX, y = e.DOWN - e.UP || e.LY, zm = e.RT - e.LT; if (x || y) C.mapa.mover(x * 1100 * dt, y * 1100 * dt); if (Math.abs(zm) > 0.06) C.mapa.zoom(Math.exp(zm * 2.6 * dt), undefined, undefined, true);
     }
     if (!anda && !maneja && ctx !== 'mapa') flechas(e, now); else for (const n of ['fx', 'fy']) poner(n, null);
-    if ((anda || maneja) && C.camara && (e.RX || e.RY)) C.camara.girar(e.RX * 2.4 * dt, -e.RY * 0.8 * dt);
+    if ((anda || maneja) && C.camara && (e.RX || e.RY)) C.camara.girar(e.RX * 2.4 * dt, -e.RY * (C.primera && C.primera.activa ? 1.7 : 0.8) * dt);
     if (ctx === 'escena') { if (Math.abs(e.RX) < 0.3) giroListo = true; else if (giroListo && t.gira && !mesa.length && Math.abs(e.RX) > 0.6) { giroListo = false; toque(e.RX < 0 ? 'KeyQ' : 'KeyE'); } }
     // vibra con los choques y las explosiones
     const tb = C && C.motor ? C.motor.sacudon : 0; if (tb > temblo + 0.08 && !C.modal) vibrar(p, clamp(tb * 1.8, 0.2, 1), 120 + tb * 400); temblo = tb;
@@ -285,7 +285,7 @@
     get vibra() { return G.vibra; }, set vibra(v) { G.vibra = !!v; guardar(); const p = elegir(); if (v && p) vibrar(p, 0.7, 200); },
     // para el menú: qué hace cada botón, con los nombres de este joystick
     ayuda() { const N = nombres(elegir()), n = k => '<b>' + N[k] + '</b>';
-      return '<p><b>Palanca izquierda</b> caminar (a fondo, corre) · doblar</p><p><b>Palanca derecha</b> girar la cámara; apretada, vuelve a la vista normal</p>' +
+      return '<p><b>Palanca izquierda</b> caminar (a fondo, corre) · doblar</p><p><b>Palanca derecha</b> girar la cámara; apretada, cambia a primera persona</p>' +
         '<p>A pie: ' + n('A') + ' subir, hablar, entrar · ' + n('RT') + ' o ' + n('X') + ' tirar · ' + n('LB') + ' ' + n('RB') + ' cambiar arma</p>' +
         '<p>Manejando: ' + n('RT') + ' acelera · ' + n('LT') + ' frena · ' + n('A') + ' freno de mano · ' + n('B') + ' bocina · ' + n('Y') + ' bajarse</p>' +
         '<p>En avión: ' + n('A') + ' subir · ' + n('X') + ' bajar</p>' +

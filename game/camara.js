@@ -11,12 +11,14 @@
     try { usada = localStorage.getItem(LS) === '1'; } catch (e) { /* sin storage */ }
     const uso = () => { if (!usada) { usada = true; try { localStorage.setItem(LS, '1'); } catch (e) { /* nada */ } } };
     // volver por el lado más corto
-    function volver() { cam.giro = Math.atan2(Math.sin(cam.giro), Math.cos(cam.giro)); giro = 0; tilt = cam.TILT0; }
+    const primera = () => C.primera && C.primera.activa;
+    function volver() { if (primera()) { C.primera.centrar(); return; } cam.giro = Math.atan2(Math.sin(cam.giro), Math.cos(cam.giro)); giro = 0; tilt = cam.TILT0; }
 
     // ---------------------------------------------------------------- arrastrar sobre la ciudad
     const cv = document.getElementById('screen3d'); cv.style.touchAction = 'none'; cv.style.cursor = 'grab';
     let pid = null, px = 0, py = 0;
     cv.addEventListener('pointerdown', e => {
+      if (C.primera && C.primera.activa && C.primera.conMouse) return; // primera.js captura el mouse
       if (pid !== null || C.state !== 'play' || C.modal || C.paused) return;
       pid = e.pointerId; px = e.clientX; py = e.clientY; cv.style.cursor = 'grabbing';
       try { cv.setPointerCapture(pid); } catch (_) { /* puntero sintético */ }
@@ -24,6 +26,7 @@
     cv.addEventListener('pointermove', e => {
       if (e.pointerId !== pid) return;
       const k = 3.2 / Math.min(innerWidth, innerHeight); // cruzar el lado corto de la pantalla: media vuelta
+      if (primera()) { C.primera.mirar(-(e.clientX - px) * k, (e.clientY - py) * k); px = e.clientX; py = e.clientY; return; }
       giro += (e.clientX - px) * k; tilt = clamp(tilt - (e.clientY - py) * k * 0.5, MIN, MAX); px = e.clientX; py = e.clientY; uso();
     });
     const soltar = e => { if (e.pointerId === pid) { pid = null; cv.style.cursor = 'grab'; } };
@@ -41,7 +44,7 @@
     const mini = document.getElementById('minimap'), aguja = br.firstChild;
     let visto = false;
     function brujula() {
-      const v = Math.abs(cam.giro) > 0.02 || Math.abs(cam.tilt - cam.TILT0) > 0.02;
+      const v = primera() || Math.abs(cam.giro) > 0.02 || Math.abs(cam.tilt - cam.TILT0) > 0.02;
       if (v) {
         if (!visto) { const r = mini.getBoundingClientRect(); br.style.left = r.left + 'px'; br.style.top = r.top + 'px'; }
         aguja.style.transform = 'rotate(' + (-cam.giro / G).toFixed(1) + 'deg)';
@@ -51,9 +54,10 @@
     addEventListener('resize', () => { visto = false; });
 
     // ---------------------------------------------------------------- teclas y cuadro
-    C.hooks.keydown.push(e => { if (e.code !== 'KeyV') return false; volver(); return true; });
+    C.hooks.keydown.push(e => { if (e.code !== 'KeyV') return false; if (C.primera) { if (!e.repeat) C.primera.cambiar(); } else volver(); return true; });
     let aviso = 9;
     C.hooks.update.push(dt => {
+      if (primera()) { brujula(); return; }
       const t = (C.isDown('KeyC') ? 1 : 0) - (C.isDown('KeyX') ? 1 : 0);
       if (t) { giro += t * 1.9 * dt; uso(); }
       // desde un avión ya se ve muchísimo: menos inclinación, para no dibujar media ciudad
@@ -64,7 +68,7 @@
       brujula();
       if (!usada && aviso > 0 && (aviso -= dt) <= 0 && !(C.missions && C.missions.active)) C.showMsg('ARRASTRÁ PARA GIRAR LA CÁMARA', 3);
     });
-    C.camara = { volver, girar(g, t) { giro += g; tilt = clamp(tilt + t, MIN, MAX); uso(); }, poner(g, t) { giro = g; if (t !== undefined) tilt = clamp(t, MIN, MAX); }, get girando() { return pid !== null; } };
+    C.camara = { volver, girar(g, t) { if (primera()) { C.primera.mirar(g, t); return; } giro += g; tilt = clamp(tilt + t, MIN, MAX); uso(); }, poner(g, t) { giro = g; if (t !== undefined) tilt = clamp(t, MIN, MAX); }, get girando() { return pid !== null; } };
   }
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot);
 })();
