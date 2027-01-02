@@ -65,7 +65,7 @@
     for (const s of [1, -1]) if (s < 0 || x1 - x0 > 8) { part(ex - 1.9, s * ey, z0 - 0.6, 0.7, 2.5, 3.4, NE); part(ex - 1.9, s * ey, z0 + 1.45, 0.5, 1.3, 0.8, NE); part(ex - 0.5, s * ey, z0 - 2.2, 2.6, 2.5, 0.7, NE); }
     if (x1 - x0 > 11) part(x0 + 2.4, 0, z0 - 0.9, 0.8, hw * 1.8, 2.8, NE);
     // volante, inclinado, con las manos agarradas: gira con el auto
-    const R = 1.25, en = (a, r = R) => [xw - Math.sin(a) * r * 0.42, ey + Math.cos(a) * r, zw + Math.sin(a) * r * 0.9], n = 14, g0 = -giro * 1.9;
+    const R = 1.25, en = (a, r = R) => [xw - Math.sin(a) * r * 0.42, ey + Math.cos(a) * r, zw + Math.sin(a) * r * 0.9], n = 14, g0 = giro * 1.9; // a la derecha, como las agujas del reloj: el ángulo crece de la izquierda hacia arriba
     for (let i = 0; i < n; i++) { const a = en(g0 + i * 2 * Math.PI / n), b = en(g0 + (i + 1.15) * 2 * Math.PI / n); barra(...a, ...b, 0.17, 0.17, NE); }
     for (const a of [0, Math.PI, -Math.PI / 2]) barra(...en(0, 0), ...en(g0 + a), 0.14, 0.2, GR); part(xw, ey, zw, 0.3, 0.6, 0.5, GR);
     for (const s of [1, -1]) { const m = en(g0 + (s > 0 ? 0.25 : Math.PI - 0.25), R + 0.02), codo = [ex + 0.5, ey + s * 2, ez - 2.9]; barra(...codo, lerp(codo[0], m[0], 0.62), lerp(codo[1], m[1], 0.62), lerp(codo[2], m[2], 0.62), 0.62, 0.62, c(ropa)); barra(lerp(codo[0], m[0], 0.55), lerp(codo[1], m[1], 0.55), lerp(codo[2], m[2], 0.55), ...m, 0.46, 0.46, c(piel)); part(m[0], m[1], m[2], 0.5, 0.5, 0.55, c(piel), 1.04); }
@@ -207,7 +207,7 @@
     }
     function boca(d, h) { va.set(d, 3.05, h).applyMatrix4(mv); return [va.x, -va.y, va.z, F.fx, F.fy]; }
 
-    C.primera = { cambiar, centrar, mirar, get activa() { return !!cam.fp; }, get puesta() { return puesta; }, get conMouse() { return !tactil && !!cv.requestPointerLock; }, tactil, F, _: { cabina, poner(a, b) { giro = a; pitch = b; } } };
+    C.primera = { get sens() { return SENS[C.menu && C.menu.opciones.mouse] || 1; }, cambiar, centrar, mirar, get activa() { return !!cam.fp; }, get puesta() { return puesta; }, get conMouse() { return !tactil && !!cv.requestPointerLock; }, tactil, F, _: { cabina, poner(a, b) { giro = a; pitch = b; } } };
     window.PRIMERA = { dibujar, boca };
   }
   if (window.Chipa) boot(); else addEventListener('chipa-ready', boot);
